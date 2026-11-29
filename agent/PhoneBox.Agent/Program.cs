@@ -173,6 +173,13 @@ builder.Services.AddSingleton(sp => new HostFailure(() => sp.GetServices<IHosted
 builder.Services.AddHostedService(sp => sp.GetRequiredService<HostFailure>());
 
 var app = builder.Build();
+
+// Spectrum bars in Now playing mode follow the shown player's own sound (ControlDeck maps it to its processes)
+{
+    var spectrumDeck = app.Services.GetRequiredService<ControlDeck>();
+    var spectrumMedia = app.Services.GetRequiredService<MediaMonitor>();
+    app.Services.GetRequiredService<SpectrumAnalyzer>().PlayerPids = () => spectrumDeck.ShownPlayerPids(spectrumMedia.Peek());
+}
 // #710: a local port another program holds, or one Windows reserves, stopped the agent as it started, silently, and the
 // background services' cancellations buried the reason in the log. Checked before anything starts, so the reason is the only line.
 var portProblem = Lan.PortProblem(Port, IPAddress.Loopback);
