@@ -178,10 +178,6 @@ people who proposed or prototyped something are credited in the [changelog](../C
 - **All apps on Windows, favourites and a screen to open on** ([#947](https://github.com/ersinkoc/phonebox/issues/947)):
   three pull requests: All apps on Windows (opened by the agent's own id), a star that edits the widget's `pinned`
   list, then a per-widget option to move the started app's window to a chosen screen.
-- **Settings as a grouped index** ([#967](https://github.com/ersinkoc/phonebox/issues/967)): the cards grouped by area
-  beside one open setting at `#s/<area>/<setting>`, each closed entry showing its value (secrets as "Set" / "Not set")
-  and a filter over names and values; the six existing hashes, the landing page and the single Save are unchanged.
-  UI only.
 - **Automatic page rotation** ([#971](https://github.com/ersinkoc/phonebox/issues/971), PR
   [#972](https://github.com/ersinkoc/phonebox/pull/972)): off by default, every 5–3600 s through a chosen set of each
   phone's own pages; quiet steps (no countdown, vibration or wake), skipped while touched, paused, on the night screen
