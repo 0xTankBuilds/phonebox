@@ -40,6 +40,10 @@
 - Linux, Device batteries: a mouse or keyboard on a Logitech receiver no longer shows as "This laptop". UPower's
   device type now decides the kind before the `battery_` name does, a battery that supplies no power is a peripheral,
   a phone gets the phone icon, and UPower's `computer` kind is "other" (#936, [0xTankBuilds](https://github.com/0xTankBuilds)).
+- Phone app install and update: only for the Android user on the phone's screen. Without that, Android installed the
+  app for every user and profile, so it also appeared in Samsung's Dual Messenger and Secure Folder; an app that is
+  only in such a profile is now left alone by updates, and the log says so (#960, report by
+  [harafuhub](https://github.com/harafuhub)).
 
 ## 0.10.2 — 2026-11-30
 

@@ -232,7 +232,19 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
                 {
                     if (!cfg.Get().UsesUsbDevice(serial)) continue;
                     attempted = true;
-                    var output = await InstallAsync(adbExe, serial, apk, replace: false, ct);
+                    // for the user on the screen only, not every user and profile on the phone (#960)
+                    if (await ForegroundUserAsync(adbExe, serial, ct) is not { } user)
+                    {
+                        failed.Add($"installing on {serial} failed: adb did not say which Android user is on the screen");
+                        continue;
+                    }
+                    // "pm path", behind MissingApp, looks at user 0: the user on the screen may have the app already
+                    if (AppInstalledFor(await InstalledDumpAsync(adbExe, serial, ct), user) == true)
+                    {
+                        log.LogInformation("phone app is already installed on {Serial} for Android user {User}", serial, user);
+                        continue;
+                    }
+                    var output = await InstallAsync(adbExe, serial, apk, replace: false, user, ct);
                     if (!output.Contains("Success")) failed.Add($"installing on {serial} failed: {output.Trim().Split('\n').LastOrDefault()}");
                     else log.LogInformation("phone app {Version} installed on {Serial}", _latest.Version, serial);
                 }
@@ -281,17 +293,25 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
             string output;
             try
             {
-                // asked here every time: the adb loop's "app missing" also covers a "pm path" that failed, so it is no proof
-                var dump = await InstalledDumpAsync(adbExe, serial, ct);
+                // asked here every time: the adb loop's "app missing" also covers a "pm path" that failed, so it is no proof.
+                // Only for the user on the screen: an app in Dual Messenger or Secure Folder alone is left alone (#960).
+                var user = await ForegroundUserAsync(adbExe, serial, ct);
+                var dump = user is null ? "" : await InstalledDumpAsync(adbExe, serial, ct);
                 if (!cfg.Get().UsesUsbDevice(serial)) continue;
-                var installed = AppInstalledOn(dump);
+                var installed = user is { } u ? AppInstalledFor(dump, u) : null;
                 // no answer from the phone: not installed on a guess, and it stays pending, so the next round asks again
                 if (installed is null)
                 {
-                    SkipOnce(serial, "adb did not say which app version it has; it is tried again later");
+                    SkipOnce(serial, "adb did not say which Android user is on the screen or which app version it has; it is tried again later");
                     continue;
                 }
                 attempted.Add(serial);
+                if (installed == false && AppInstalledOn(dump) == true)
+                {
+                    withoutApp.Add(serial);
+                    SkipOnce(serial, $"the PhoneBox app is installed only in another Android user or profile, not for user {user}; it is left alone");
+                    continue;
+                }
                 if (installed == false)
                 {
                     withoutApp.Add(serial);
@@ -305,7 +325,7 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
                     log.LogInformation("phone app on {Serial} is already {Version}", serial, _latest.Version);
                     continue;
                 }
-                output = await InstallAsync(adbExe, serial, apk, replace: true, ct);
+                output = await InstallAsync(adbExe, serial, apk, replace: true, user!.Value, ct);
             }
             catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
             {
@@ -713,9 +733,14 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
     /// splice failed: EINVAL" every time, but installs a pushed APK (#353). A refusal by the package manager
     /// (INSTALL_FAILED_..., INSTALL_PARSE_FAILED_...) is not a transfer problem and is not tried again.
     /// </summary>
-    private async Task<string> InstallAsync(string adbExe, string serial, string apk, bool replace, CancellationToken ct)
+    /// <param name="user">
+    /// The Android user to install for. Without --user, "pm install" installs for every user on the phone, Samsung's
+    /// Dual Messenger and Secure Folder included (#960).
+    /// </param>
+    private async Task<string> InstallAsync(string adbExe, string serial, string apk, bool replace, int user, CancellationToken ct)
     {
-        string[] args = replace ? ["-s", serial, "install", "-r"] : ["-s", serial, "install"];
+        string[] args = replace ? ["-s", serial, "install", "-r", "--user", user.ToString(System.Globalization.CultureInfo.InvariantCulture)]
+            : ["-s", serial, "install", "--user", user.ToString(System.Globalization.CultureInfo.InvariantCulture)];
         using var installing = adb.Installing(); // the USB loop doesn't restart the adb server meanwhile (it would end this)
         var output = await Run(adbExe, [.. args, apk], ct);
         if (!RetryWithoutStreaming(output)) return output;
@@ -729,6 +754,43 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
     {
         try { return await Run(adbExe, ["-s", serial, "shell", "dumpsys", "package", "net.oxog.phonebox.deskpanel"], ct, TimeSpan.FromSeconds(20)); }
         catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested) { return ""; }
+    }
+
+    /// <summary>
+    /// The Android user on the phone's screen ("am get-current-user", Android 7 and later), 0 where that command does
+    /// not exist (Android 5 and 6, which answer with their usage text), and null when adb gave no answer.
+    /// </summary>
+    private static async Task<int?> ForegroundUserAsync(string adbExe, string serial, CancellationToken ct)
+    {
+        try { return ForegroundUser(await Run(adbExe, ["-s", serial, "shell", "am", "get-current-user"], ct, TimeSpan.FromSeconds(10))); }
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested) { return null; }
+    }
+
+    /// <summary>The user id "am get-current-user" printed; 0 for an Android that has no such command; null for no answer.</summary>
+    internal static int? ForegroundUser(string output)
+    {
+        // a line that is only the id: adb's own lines ("* daemon started successfully") can come with it
+        foreach (var raw in output.Split('\n'))
+        {
+            var t = raw.Trim();
+            if (t.Length is > 0 and <= 9 && t.All(char.IsAsciiDigit)) return int.Parse(t, System.Globalization.CultureInfo.InvariantCulture);
+        }
+        // Android 5 and 6 have no such command and say so with am's usage: one user, 0
+        if (output.Contains("Unknown command", StringComparison.Ordinal) || output.Contains("usage: am", StringComparison.Ordinal)) return 0;
+        return null; // nothing, adb's own error, or anything else: no answer, so nothing is done on a guess
+    }
+
+    /// <summary>
+    /// Whether the app is installed for this Android user: <see cref="AppInstalledOn"/>, narrowed by the per-user lines
+    /// of "dumpsys package" ("User 95: ... installed=true"). Output without such lines (an older Android) counts the app
+    /// as installed for every user; with them, a user without a line doesn't have it.
+    /// </summary>
+    internal static bool? AppInstalledFor(string dumpsys, int user)
+    {
+        if (AppInstalledOn(dumpsys) is not true) return AppInstalledOn(dumpsys);
+        var lines = System.Text.RegularExpressions.Regex.Matches(dumpsys, @"(?m)^\s*User (\d+):.*?\binstalled=(true|false)");
+        if (lines.Count == 0) return true;
+        return lines.Any(m => m.Groups[1].Value == user.ToString(System.Globalization.CultureInfo.InvariantCulture) && m.Groups[2].Value == "true");
     }
 
     internal static bool RetryWithoutStreaming(string output) =>
