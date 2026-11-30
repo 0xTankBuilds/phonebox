@@ -9,6 +9,10 @@
   sending you to the desktop settings you are already in (#914, #933, reports by [Ruu-D](https://github.com/Ruu-D)
   and [herbet1020](https://github.com/herbet1020)).
 
+- Now Playing: seeking with the arrow keys or Page Up / Page Down while a song plays works again. The panel sent a
+  position with a fraction, which the agent refused, so the song stayed where it was; every seek from the bar is now
+  sent in whole milliseconds (#939, [IzhanGV](https://github.com/IzhanGV)).
+
 ## 0.10.2 — 2026-11-30
 
 - **Prayer times** widget (Time category): computes the five daily Islamic prayer times offline in the panel with a

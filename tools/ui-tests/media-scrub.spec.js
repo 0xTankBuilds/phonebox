@@ -121,6 +121,16 @@ test('the bar works from the keyboard: arrows move by five seconds and show the 
   expect((await seeks(page))[0]).toBeLessThan(36500);
 });
 
+// While a song plays, its position is counted on from the last sample and has a fraction; /api/media/seek takes a whole
+// number and answers 400 to anything else.
+test('a seek counted on from a playing song is sent in whole milliseconds', async ({ page }) => {
+  await apply(page, track(30000.25, { ageMs: 123.4 }));
+  await bar(page).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(async () => (await seeks(page)).length).toBe(1);
+  expect(Number.isInteger((await seeks(page))[0])).toBe(true);
+});
+
 // The panel runs on Chromium 80+, but :focus-visible is 86+. A browser that does not know a pseudo-class drops the whole
 // rule it is in, so the bubble's rules must not share a selector list with it, or the bubble never shows on those phones.
 test('the bubble rules do not share a selector list with :focus-visible', async ({ page }) => {

@@ -168,7 +168,9 @@ W.media = {
     const endScrub = (commit) => {
       clearTimeout(seekTimer);
       if (!scrub) return;
-      const { ms, key } = scrub;
+      const { key } = scrub;
+      // whole milliseconds: the agent refuses a fraction, and a time counted on from the playing song has one
+      const ms = Math.round(scrub.ms);
       scrub = null;
       bar.classList.remove('scrubbing');
       if (!commit || !canScrub() || key !== trackKey()) return; // checked again: the song may have changed since it was held
