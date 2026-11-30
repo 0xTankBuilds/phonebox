@@ -443,3 +443,87 @@ test('Control Deck settings update on input without blur and Smart Stack canvas 
   expect(dropRes.id).toMatch(/^card-/);
   expect(dropRes.focus).toBe(25);
 });
+
+// Three hold buttons do not fit side by side in a small widget: they take as many rows as they need.
+test('power buttons in a small widget do not lie on top of each other', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 360 });
+  await page.goto('/panel/style.css');
+  await page.evaluate(() => {
+    localStorage.clear();
+    localStorage.setItem('pb-demo-config', JSON.stringify({ night: { enabled: false }, shortcuts: [],
+      pages: [{ id: 'controls', title: 'Controls', widgets: [{ id: 'control', type: 'power-controls', x: 0, y: 0, w: 3, h: 2, options: {} }] }] }));
+  });
+  await page.goto('/panel/');
+  const buttons = page.getByRole('button', { name: /Hold:/ });
+  await expect(buttons).toHaveCount(3);
+  const boxes = await buttons.evaluateAll((all) => all.map((b) => b.getBoundingClientRect().toJSON()));
+  for (const [i, a] of boxes.entries()) {
+    for (const b of boxes.slice(i + 1)) {
+      const overlaps = a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+      expect(overlaps).toBe(false);
+    }
+  }
+});
+
+// A small widget has room for one button, so a drag that starts on a button has to scroll, and must not count as holding it.
+test.describe('power buttons under a finger', () => {
+  test.use({ hasTouch: true });
+
+  test('a drag on a button scrolls to the others without firing it, and holding still fires', async ({ page }) => {
+    await page.setViewportSize({ width: 800, height: 360 });
+    await page.goto('/panel/style.css');
+    await page.evaluate(() => {
+      localStorage.clear();
+      localStorage.setItem('pb-demo-config', JSON.stringify({ night: { enabled: false }, shortcuts: [], controls: { allowPower: true },
+        pages: [{ id: 'controls', title: 'Controls', widgets: [{ id: 'control', type: 'power-controls', x: 0, y: 0, w: 3, h: 2, options: {} }] }] }));
+    });
+    await page.goto('/panel/');
+    // the demo refuses power commands, so answer them here and keep what was asked
+    await page.evaluate(() => {
+      window.__power = [];
+      const original = window.fetch;
+      window.fetch = (url, init) => {
+        const asked = new URL(url, location.href);
+        const command = asked.pathname.match(/\/controls\/command\/(power(?:-arm)?)$/);
+        if (!command) return original(url, init);
+        window.__power.push(`${command[1]} ${asked.searchParams.get('id')}`);
+        return Promise.resolve(new Response('{"ok":true,"lease":"test"}', { headers: { 'Content-Type': 'application/json' } }));
+      };
+    });
+    const sleep = page.getByRole('button', { name: 'Hold: sleep' });
+    await expect(sleep).toBeEnabled();
+    const grid = page.locator('.deck-power-grid');
+    const fired = () => page.evaluate(() => window.__power.filter((c) => c.startsWith('power ')));
+    const cdp = await page.context().newCDPSession(page);
+    const finger = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+    const middle = async (locator) => { const box = await locator.boundingBox(); return { x: box.x + box.width / 2, y: box.y + box.height / 2 }; };
+
+    // drag up from the first button and rest the finger for longer than a hold takes
+    const from = await middle(sleep);
+    await finger('touchStart', from.x, from.y);
+    for (let step = 1; step <= 8; step++) await finger('touchMove', from.x, from.y - step * 12);
+    await page.waitForTimeout(2200);
+    await finger('touchEnd');
+    expect(await grid.evaluate((g) => g.scrollTop)).toBeGreaterThan(0);
+    expect(await fired()).toEqual([]);
+
+    // further drags reach the third button
+    const shutdown = page.getByRole('button', { name: 'Hold: shutdown' });
+    const room = await grid.boundingBox();
+    for (let drag = 0; drag < 6; drag++) {
+      const y = room.y + room.height - 8;
+      await finger('touchStart', from.x, y);
+      for (let step = 1; step <= 6; step++) await finger('touchMove', from.x, y - step * 10);
+      await finger('touchEnd');
+      await page.waitForTimeout(300);
+    }
+    await expect(shutdown).toBeInViewport({ ratio: 0.9 });
+    expect(await fired()).toEqual([]);
+
+    // a finger that stays put still runs the action
+    const at = await middle(shutdown);
+    await finger('touchStart', at.x, at.y);
+    await expect.poll(fired, { timeout: 5000 }).toEqual(['power shutdown']);
+    await finger('touchEnd');
+  });
+});
