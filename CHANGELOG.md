@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.10.4 — 2026-11-30
+
 - Weather: a **Show humidity** option (off by default) adds the relative humidity after the feels-like temperature,
   from the same Open-Meteo request, so nothing new leaves the phone; a forecast without the value shows nothing
   (#977, request by [Varucard](https://github.com/Varucard)).
