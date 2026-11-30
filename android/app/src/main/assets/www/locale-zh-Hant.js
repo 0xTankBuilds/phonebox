@@ -623,6 +623,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.claude.extraDirsAdd": "＋ 新增帳號",
       "s.claude.hookTargets": "「安裝鉤子」和「移除鉤子」會寫入以下檔案：",
       "s.claude.hookTargetMissing": "找不到資料夾，已略過",
+      "s.claude.hookTargetStopped": "發行版未執行",
+      "s.claude.wslHookHint": "在 WSL 中，只有使用鏡像網路（.wslconfig 中的 networkingMode=mirrored）並在發行版中安裝 curl，掛鉤才能連到 PhoneBox。",
       "s.claude.hookRemoveFirst": "刪除帳號前請先移除鉤子：「移除」只會作用於此處列出的資料夾。",
       "s.cursor.watchWsl": "同時監視 WSL 中的 Cursor（透過 Remote - WSL 開啟的專案；絕不會為此啟動已停止的發行版）",
       "s.display.wallpaper": "桌布",

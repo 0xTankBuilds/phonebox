@@ -8,12 +8,20 @@ namespace PhoneBox.Agent;
 /// Claude Code integration: a PermissionRequest hook in ~/.claude/settings.json posts each permission prompt to the
 /// agent, which shows it on the phone and returns Allow / Deny as the hook's output. No answer means no output, and
 /// Claude Code asks in the terminal as usual.
+///
+/// Claude Code inside WSL reads its hooks from the distro's own ~/.claude/settings.json, so with "Also watch Claude
+/// Code in WSL" on the hooks go there too, in the running distros where Claude Code has been used. They call curl
+/// (not curl.exe), which reaches this agent on 127.0.0.1 when WSL shares the loopback with Windows
+/// (networkingMode=mirrored); otherwise curl fails, the hook ends with exit 0, and Claude Code goes on as usual. The
+/// files the hooks went to are remembered (<see cref="WslInstallsPath"/>, see <see cref="WslHookInstalls"/>).
 /// </summary>
 public static class ClaudeHook
 {
     public const string Endpoint = "/api/hooks/claude/permission";
     private static readonly string Home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
     public static readonly string SettingsPath = Path.Combine(Home, ".claude", "settings.json");
+    /// <summary>The settings.json files inside WSL distros the hooks were installed to (a JSON list of paths).</summary>
+    internal static readonly string WslInstallsPath = Path.Combine(AppPaths.ConfigDir, "claude-hook-wsl.json");
 
     /// <summary>
     /// When the user answers a permission prompt in Claude Code's own window, Claude Code does not end the
@@ -375,28 +383,29 @@ public static class ClaudeHook
 
     // --noproxy: a proxy in the user's curl settings (or *_proxy variables) must never receive the request, which
     // carries the command and paths the agent asks about
-    private static string HookCommand(int port, string endpoint) =>
-        $"{(OperatingSystem.IsWindows() ? "curl.exe" : "curl")} -s --noproxy 127.0.0.1 --max-time 3600 -X POST http://127.0.0.1:{port}{endpoint} -H \"Content-Type: application/json\" --data-binary \"@-\"";
+    // Windows runs curl.exe (the hook may run in PowerShell, where curl is Invoke-WebRequest); WSL, Linux and macOS curl
+    private static string HookCommand(int port, string endpoint, bool windows) =>
+        $"{(windows ? "curl.exe" : "curl")} -s --noproxy 127.0.0.1 --max-time 3600 -X POST http://127.0.0.1:{port}{endpoint} -H \"Content-Type: application/json\" --data-binary \"@-\"";
 
     // One event that withdraws a card: short (the agent answers at once) and never blocking Claude Code
-    private static void ConfigureContinued(JsonObject hooks, string ev, bool install, int port) =>
+    private static void ConfigureContinued(JsonObject hooks, string ev, bool install, int port, bool windows) =>
         ConfigureEvent(hooks, ev, ContinuedEndpoint, install, new JsonObject
         {
             ["type"] = "command",
             // "|| exit 0": with PhoneBox closed curl fails (exit 7) after every tool call, and Claude Code would show
             // that as a hook error; a missed withdrawal only leaves the card until the request ends. The same text
             // works in sh, bash and cmd.
-            ["command"] = HookCommand(port, ContinuedEndpoint).Replace("--max-time 3600", "--max-time 3") + " || exit 0",
+            ["command"] = HookCommand(port, ContinuedEndpoint, windows).Replace("--max-time 3600", "--max-time 3") + " || exit 0",
             ["timeout"] = 10,
         });
 
     // The reply hook waits as long as a permission card does. It is installed whatever the switch says: with Reply from
     // the phone off the agent answers at once, so turning the switch on needs no new Install
-    private static void ConfigureStop(JsonObject hooks, bool install, int port, int timeoutSec) =>
+    private static void ConfigureStop(JsonObject hooks, bool install, int port, int timeoutSec, bool windows) =>
         ConfigureEvent(hooks, "Stop", StopEndpoint, install, new JsonObject
         {
             ["type"] = "command",
-            ["command"] = HookCommand(port, StopEndpoint) + " || exit 0",
+            ["command"] = HookCommand(port, StopEndpoint, windows) + " || exit 0",
             ["timeout"] = Math.Clamp(timeoutSec, 10, 3600) + 15,
         });
 
@@ -446,8 +455,31 @@ public static class ClaudeHook
     internal static List<string> SettingsPaths(IEnumerable<ClaudeCredentialDir>? extra, string? defaultPath = null) =>
         Targets(extra, defaultPath).Where(t => t.Exists).Select(t => t.Path).ToList();
 
-    /// <summary>A settings.json Install and Remove reach; Label is null for ~/.claude. Shown in the settings before writing.</summary>
-    public sealed record HookTarget(string? Label, string Path, bool Exists, bool Installed);
+    /// <summary>A settings.json Install and Remove reach; Label is null for ~/.claude and "WSL" for a distro's (Wsl).
+    /// Shown in the settings before writing. Running is false for a distro that is stopped: its file is not read (that
+    /// would start the distro). A recorded distro file counts as installed, running or not, so the page offers Remove.</summary>
+    public sealed record HookTarget(string? Label, string Path, bool Exists, bool Installed, bool Wsl = false, bool Running = true);
+
+    /// <summary>
+    /// Every settings.json Install and Remove reach: <see cref="Targets"/>, then the distros' (see
+    /// <see cref="WslHookInstalls.Targets"/>). WSL is asked only with WSL watching on or after an install there; otherwise
+    /// loading the settings page runs no wsl.exe and reads no \\wsl.localhost share.
+    /// </summary>
+    public static List<HookTarget> AllTargets(ClaudeConfig c) =>
+        AllTargets(c.ExtraCredentialDirs, c.WatchWsl, SettingsPath, () => WslHomes.Running(), WslInstallsPath);
+
+    internal static List<HookTarget> AllTargets(IEnumerable<ClaudeCredentialDir>? extra, bool wsl, string main,
+        Func<IReadOnlyList<WslHomes.Entry>> running, string installsPath)
+    {
+        var list = Targets(extra, main);
+        var remembered = WslHookInstalls.Remembered(installsPath);
+        var (inWsl, stopped) = WslHookInstalls.Targets(wsl, running, remembered, ".claude", "settings.json");
+        // a recorded file counts as installed also once its hooks are gone, while it is still to be made owner-only
+        // again: the page then offers Remove, which tries that again
+        list.AddRange(inWsl.Select(p => new HookTarget("WSL", p, true, Installed(p) || remembered.Contains(p, WslHookInstalls.PathComparer), Wsl: true)));
+        list.AddRange(stopped.Select(p => new HookTarget("WSL", p, true, true, Wsl: true, Running: false)));
+        return list;
+    }
 
     /// <summary>~/.claude first, then each extra folder once however it is spelled. A folder that doesn't exist is listed
     /// but never written: the hook doesn't create it.</summary>
@@ -491,29 +523,65 @@ public static class ClaudeHook
         hooks[ev] is JsonArray groups
         && groups.Any(g => g is JsonObject go && go["hooks"] is JsonArray hs && hs.Any(h => IsOurs(h, endpoint)));
 
-    /// <summary>Adds (or, with install = false, removes) the PhoneBox hook, keeping everything else and a backup.</summary>
-    public static string? Configure(bool install, int port, int timeoutSec, IEnumerable<ClaudeCredentialDir>? extra = null) =>
-        // every file is tried, so one broken settings.json doesn't leave the others without the hook
-        SettingsPaths(extra).Select(p => Configure(install, port, timeoutSec, p)).ToList().FirstOrDefault(e => e is not null);
+    /// <summary>
+    /// Adds (or, with install = false, removes) the PhoneBox hooks in ~/.claude, in each extra config folder and, with
+    /// WSL watching on, in the running distros where Claude Code has been used. Removing also takes them from every
+    /// distro they were installed in, with WSL watching off now too. Keeps everything else and a backup; returns the
+    /// first error, or null.
+    /// </summary>
+    public static string? ConfigureAll(bool install, int port, ClaudeConfig c) =>
+        ConfigureAll(install, port, c.TimeoutSec, c.ExtraCredentialDirs, c.WatchWsl, SettingsPath, () => WslHomes.Running(), WslInstallsPath);
+
+    internal static string? ConfigureAll(bool install, int port, int timeoutSec, IEnumerable<ClaudeCredentialDir>? extra, bool wsl,
+        string main, Func<IReadOnlyList<WslHomes.Entry>> running, string installsPath, Func<IReadOnlyList<string>, string?>? restrict = null) =>
+        WslHookInstalls.ConfigureAll(install, wsl, running, installsPath, ".claude", "settings.json",
+            // every file is tried, so one broken settings.json doesn't leave the others without the hook
+            native: () => SettingsPaths(extra, main).Select(p => Configure(install, port, timeoutSec, p)).ToList().FirstOrDefault(e => e is not null),
+            inDistro: (path, home, wrote) => Configure(install, port, timeoutSec, path, Endpoint, windows: false, reachable: home, wrote: wrote),
+            restrict: restrict);
 
     internal static string? Configure(bool install, int port, int timeoutSec, string path)
         => Configure(install, port, timeoutSec, path, Endpoint);
 
-    internal static string? Configure(bool install, int port, int timeoutSec, string path, string endpoint)
+    /// <summary>
+    /// Adds (or removes) the hooks in one settings.json. <paramref name="windows"/> picks curl.exe or curl (the system's
+    /// own when not given). With <paramref name="reachable"/> (a distro's home), a missing file counts as nothing to
+    /// remove only while that folder can be read: a share that stopped answering could still hold the hooks. Removing
+    /// from a file that has none of PhoneBox's entries leaves it as it is. <paramref name="wrote"/> gets each file
+    /// written: the backup, then the file itself.
+    /// </summary>
+    internal static string? Configure(bool install, int port, int timeoutSec, string path, string endpoint, bool? windows = null,
+        string? reachable = null, Action<string>? wrote = null)
     {
+        var win = windows ?? OperatingSystem.IsWindows();
         try
         {
             JsonObject root;
-            if (File.Exists(path))
+            // read directly: File.Exists also answers false when a distro's share or the file cannot be reached
+            string? text;
+            try { text = File.ReadAllText(path); }
+            catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { text = null; }
+            // a Linux symlink seen through \\wsl.localhost: writing would put a file with only the hooks in its place
+            if (text is null && WslHookInstalls.UnreadableEntry(path))
+                throw new InvalidDataException("settings.json is a link Windows cannot follow; add the hooks inside the distro");
+            if (text is null && !install && reachable is not null)
+                // nothing to remove in a distro, unless the home that should hold it cannot be read either
+                return Directory.Exists(reachable) ? null : $"not removed, {reachable} cannot be reached";
+            // nothing to remove from a missing or empty file: no file is made for it
+            if (!install && string.IsNullOrWhiteSpace(text)) return null;
+            if (text is not null)
             {
-                var text = File.ReadAllText(path);
                 if (string.IsNullOrWhiteSpace(text)) root = new JsonObject();
                 else
                 {
                     root = JsonNode.Parse(text, documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true }) as JsonObject
                            ?? throw new InvalidDataException("settings.json is not a JSON object");
+                    // nothing of PhoneBox's to remove: the file stays as the user wrote it (comments, layout, mode). A hooks
+                    // section of another shape still gets its error below.
+                    if (!install && WellFormed(root) && !HasOurs(root, endpoint)) return null;
                     // owner-only like the replacement below: the file can hold API keys (its "env" section)
                     AppPaths.WriteAllTextPrivate(path + ".phonebox.bak", text);
+                    wrote?.Invoke(path + ".phonebox.bak");
                 }
             }
             else root = new JsonObject();
@@ -539,7 +607,7 @@ public static class ClaudeHook
                     ["hooks"] = new JsonArray(new JsonObject
                     {
                         ["type"] = "command",
-                        ["command"] = HookCommand(port, endpoint),
+                        ["command"] = HookCommand(port, endpoint, win),
                         ["timeout"] = Math.Clamp(timeoutSec, 10, 3600) + 15,
                     }),
                 });
@@ -551,8 +619,8 @@ public static class ClaudeHook
             // only Claude Code's own hook gets the events that withdraw a card answered on the computer
             if (endpoint == Endpoint)
             {
-                foreach (var ev in ContinuedEvents) ConfigureContinued(hooks, ev, install, port);
-                ConfigureStop(hooks, install, port, timeoutSec);
+                foreach (var ev in ContinuedEvents) ConfigureContinued(hooks, ev, install, port, win);
+                ConfigureStop(hooks, install, port, timeoutSec, win);
             }
             if (hooks.Count > 0)
             {
@@ -564,10 +632,31 @@ public static class ClaudeHook
             var tmp = path + ".tmp";
             // created owner-only: moving a 0644 file over the original would widen a private settings file
             AppPaths.WriteAllTextPrivate(tmp, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
-            File.Move(tmp, path, overwrite: true);
+            try { File.Move(tmp, path, overwrite: true); }
+            catch
+            {
+                // a temporary copy left behind would keep the settings in a file nobody looks after
+                try { File.Delete(tmp); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+                throw;
+            }
+            wrote?.Invoke(path);
             return null;
         }
         catch (Exception ex) { return ex.Message; }
+    }
+
+    // a hooks section Install and Remove can work on: absent, or an object whose PermissionRequest is absent or a list
+    private static bool WellFormed(JsonObject root) =>
+        root["hooks"] is null || (root["hooks"] is JsonObject hooks && hooks["PermissionRequest"] is null or JsonArray);
+
+    // any PhoneBox entry for this endpoint (and, for Claude Code's own hook, the withdrawal and reply hooks), in a
+    // hooks section of any shape
+    private static bool HasOurs(JsonObject root, string endpoint)
+    {
+        if (root["hooks"] is not JsonObject hooks) return false;
+        string[] endpoints = endpoint == Endpoint ? [Endpoint, ContinuedEndpoint, StopEndpoint] : [endpoint];
+        return hooks.Any(ev => ev.Value is JsonArray groups && groups.Any(g =>
+            g is JsonObject go && go["hooks"] is JsonArray hs && hs.Any(h => endpoints.Any(e => IsOurs(h, e)))));
     }
 }
 

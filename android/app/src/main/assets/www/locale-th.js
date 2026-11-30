@@ -623,6 +623,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.claude.extraDirsAdd": "＋ เพิ่มบัญชี",
       "s.claude.hookTargets": "การติดตั้งและการลบฮุกจะเขียนไฟล์เหล่านี้:",
       "s.claude.hookTargetMissing": "ไม่พบโฟลเดอร์ ข้ามไป",
+      "s.claude.hookTargetStopped": "ดิสโทรไม่ได้ทำงานอยู่",
+      "s.claude.wslHookHint": "ใน WSL ฮุกจะเข้าถึง PhoneBox ได้ก็ต่อเมื่อใช้เครือข่ายแบบมิเรอร์ (networkingMode=mirrored ใน .wslconfig) และติดตั้ง curl ในดิสโทรแล้วเท่านั้น",
       "s.claude.hookRemoveFirst": "ลบฮุกก่อนลบบัญชี: การลบจะมีผลเฉพาะโฟลเดอร์ที่แสดงไว้ที่นี่",
       "s.cursor.watchWsl": "ติดตาม Cursor ใน WSL ด้วย (โปรเจกต์ที่เปิดด้วย Remote - WSL; จะไม่เริ่มดิสโทรที่หยุดอยู่เพื่อการนี้)",
       "s.display.wallpaper": "ภาพพื้นหลัง",

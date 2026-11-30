@@ -623,6 +623,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.claude.extraDirsAdd": "＋ Додати обліковий запис",
       "s.claude.hookTargets": "«Установити хук» і «Видалити хук» записують у ці файли:",
       "s.claude.hookTargetMissing": "теку не знайдено, пропущено",
+      "s.claude.hookTargetStopped": "дистрибутив не запущено",
+      "s.claude.wslHookHint": "У WSL хуки доходять до PhoneBox лише з дзеркальною мережею (networkingMode=mirrored у .wslconfig) і зі встановленим у дистрибутиві curl.",
       "s.claude.hookRemoveFirst": "Видаліть хук, перш ніж видаляти обліковий запис: «Видалити» діє лише на теки з цього списку.",
       "s.cursor.watchWsl": "Також стежити за Cursor у WSL (проєкти, відкриті через Remote - WSL; зупинений дистрибутив для цього ніколи не запускається)",
       "s.display.wallpaper": "Шпалери",

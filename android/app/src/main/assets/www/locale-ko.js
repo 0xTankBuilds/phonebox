@@ -623,6 +623,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.claude.extraDirsAdd": "＋ 계정 추가",
       "s.claude.hookTargets": "후크 설치와 후크 제거는 다음 파일에 씁니다:",
       "s.claude.hookTargetMissing": "폴더를 찾을 수 없어 건너뜀",
+      "s.claude.hookTargetStopped": "배포판이 실행 중이 아님",
+      "s.claude.wslHookHint": "WSL에서는 미러 네트워킹(.wslconfig의 networkingMode=mirrored)을 쓰고 배포판에 curl이 설치되어 있어야 후크가 PhoneBox에 닿습니다.",
       "s.claude.hookRemoveFirst": "계정을 삭제하기 전에 후크를 제거하세요. 제거는 여기 나열된 폴더에만 적용됩니다.",
       "s.cursor.watchWsl": "WSL의 Cursor도 확인 (Remote - WSL로 연 프로젝트; 중지된 배포판은 이를 위해 절대 시작되지 않음)",
       "s.display.wallpaper": "배경화면",

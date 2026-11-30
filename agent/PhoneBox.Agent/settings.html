@@ -3503,11 +3503,16 @@ function renderClaudeHookTargets(targets) {
   const box = $('claudeHookTargets');
   box.hidden = targets.length < 2;
   if (box.hidden) return;
-  const state = (x) => !x.exists ? t('s.claude.hookTargetMissing') : x.installed ? '✓' : t('s.claude.notInstalled');
+  // a stopped distro's file is not read (that would start the distro), so it says so instead of a ✓
+  const state = (x) => !x.exists ? t('s.claude.hookTargetMissing') : x.running === false ? t('s.claude.hookTargetStopped')
+    : x.installed ? '✓' : t('s.claude.notInstalled');
   box.replaceChildren(h('div', {}, t('s.claude.hookTargets')),
     h('ul', { style: 'margin:4px 0 6px;padding-left:18px' }, ...targets.map((x) => h('li', {},
       x.label ? x.label + ' · ' : '', h('code', {}, x.path), ' — ', state(x)))),
-    h('div', {}, t('s.claude.hookRemoveFirst')));
+    // the note is about the extra accounts; WSL distros' files are remembered, so Remove still finds them
+    targets.some((x, i) => i > 0 && !x.wsl) ? h('div', {}, t('s.claude.hookRemoveFirst')) : '',
+    // with WSL's default NAT networking the hooks cannot reach the agent on 127.0.0.1
+    targets.some((x) => x.wsl) ? h('div', {}, t('s.claude.wslHookHint')) : '');
 }
 // Extra Claude Code accounts: blank rows are dropped by the agent when saving
 function renderClaudeDirs() {

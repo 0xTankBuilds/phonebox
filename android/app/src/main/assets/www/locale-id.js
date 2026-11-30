@@ -623,6 +623,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.claude.extraDirsAdd": "＋ Tambah akun",
       "s.claude.hookTargets": "Pasang hook dan Hapus hook menulis ke file berikut:",
       "s.claude.hookTargetMissing": "folder tidak ditemukan, dilewati",
+      "s.claude.hookTargetStopped": "distro tidak berjalan",
+      "s.claude.wslHookHint": "Di WSL, hook hanya sampai ke PhoneBox dengan jaringan mirrored (networkingMode=mirrored di .wslconfig) dan curl terpasang di distro.",
       "s.claude.hookRemoveFirst": "Hapus hook sebelum menghapus akun: Hapus hanya menjangkau folder yang tercantum di sini.",
       "s.cursor.watchWsl": "Pantau juga Cursor di WSL (proyek yang dibuka dengan Remote - WSL; distro yang berhenti tidak pernah dijalankan untuk ini)",
       "s.display.wallpaper": "Gambar latar",

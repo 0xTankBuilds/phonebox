@@ -623,6 +623,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.claude.extraDirsAdd": "＋ إضافة حساب",
       "s.claude.hookTargets": "يكتب تثبيت الخطاف وإزالته في هذه الملفات:",
       "s.claude.hookTargetMissing": "المجلد غير موجود، تم تخطيه",
+      "s.claude.hookTargetStopped": "التوزيعة لا تعمل",
+      "s.claude.wslHookHint": "في WSL لا تصل الخطافات إلى PhoneBox إلا مع الشبكة المنعكسة (networkingMode=mirrored في .wslconfig) ومع تثبيت curl في التوزيعة.",
       "s.claude.hookRemoveFirst": "أزل الخطاف قبل حذف أي حساب: الإزالة تصل فقط إلى المجلدات المدرجة هنا.",
       "s.cursor.watchWsl": "مراقبة Cursor داخل WSL أيضًا (المشاريع المفتوحة عبر Remote - WSL؛ لا يتم تشغيل توزيعة متوقفة لهذا الغرض أبدًا)",
       "s.display.wallpaper": "خلفية الشاشة",

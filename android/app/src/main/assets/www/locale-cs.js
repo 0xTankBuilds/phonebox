@@ -623,6 +623,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.claude.extraDirsAdd": "＋ Přidat účet",
       "s.claude.hookTargets": "Instalovat hook a Odebrat hook zapisují do těchto souborů:",
       "s.claude.hookTargetMissing": "složka nenalezena, přeskočeno",
+      "s.claude.hookTargetStopped": "distribuce neběží",
+      "s.claude.wslHookHint": "Ve WSL se hooky dostanou k PhoneBoxu jen se zrcadlenou sítí (networkingMode=mirrored v .wslconfig) a s nainstalovaným curl v distribuci.",
       "s.claude.hookRemoveFirst": "Než účet smažete, odeberte hook: Odebrat se dostane jen ke složkám uvedeným zde.",
       "s.cursor.watchWsl": "Sledovat také Cursor ve WSL (projekty otevřené přes Remote - WSL; zastavená distribuce se kvůli tomu nikdy nespouští)",
       "s.display.wallpaper": "Tapeta",

@@ -623,6 +623,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.claude.extraDirsAdd": "＋ खाता जोड़ें",
       "s.claude.hookTargets": "हुक इंस्टॉल करें और हुक हटाएँ इन फ़ाइलों में लिखते हैं:",
       "s.claude.hookTargetMissing": "फ़ोल्डर नहीं मिला, छोड़ा गया",
+      "s.claude.hookTargetStopped": "डिस्ट्रो चल नहीं रहा",
+      "s.claude.wslHookHint": "WSL में हुक PhoneBox तक केवल मिरर्ड नेटवर्किंग (.wslconfig में networkingMode=mirrored) और डिस्ट्रो में curl इंस्टॉल होने पर ही पहुँचते हैं।",
       "s.claude.hookRemoveFirst": "किसी खाते को हटाने से पहले हुक हटाएँ: हटाएँ केवल यहाँ सूचीबद्ध फ़ोल्डरों तक पहुँचता है।",
       "s.cursor.watchWsl": "WSL में Cursor पर भी नज़र रखें (Remote - WSL से खोले गए प्रोजेक्ट; इसके लिए रुका हुआ डिस्ट्रो कभी शुरू नहीं किया जाता)",
       "s.display.wallpaper": "वॉलपेपर",

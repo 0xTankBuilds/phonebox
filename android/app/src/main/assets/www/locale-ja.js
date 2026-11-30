@@ -623,6 +623,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.claude.extraDirsAdd": "＋ アカウントを追加",
       "s.claude.hookTargets": "「フックをインストール」と「フックを削除」は次のファイルに書き込みます：",
       "s.claude.hookTargetMissing": "フォルダーが見つからないため、スキップしました",
+      "s.claude.hookTargetStopped": "ディストリビューションが起動していません",
+      "s.claude.wslHookHint": "WSL では、ミラーモードのネットワーク（.wslconfig の networkingMode=mirrored）を使い、ディストリビューションに curl が入っている場合にだけ、フックが PhoneBox に届きます。",
       "s.claude.hookRemoveFirst": "アカウントを削除する前にフックを削除してください。「削除」はここに表示されたフォルダーにのみ作用します。",
       "s.cursor.watchWsl": "WSL 内の Cursor も監視（Remote - WSL で開いたプロジェクト。停止中のディストリビューションがこのために起動されることはありません）",
       "s.display.wallpaper": "壁紙",

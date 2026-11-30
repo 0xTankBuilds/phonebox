@@ -619,6 +619,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.claude.extraDirsAdd": "＋ Adaugă un cont",
       "s.claude.hookTargets": "„Instalează hookul” și „Elimină hookul” scriu în aceste fișiere:",
       "s.claude.hookTargetMissing": "dosar negăsit, omis",
+      "s.claude.hookTargetStopped": "distribuția nu rulează",
+      "s.claude.wslHookHint": "În WSL, hook-urile ajung la PhoneBox doar cu rețeaua în oglindă (networkingMode=mirrored în .wslconfig) și cu curl instalat în distribuție.",
       "s.claude.hookRemoveFirst": "Elimină hookul înainte să ștergi un cont: „Elimină” ajunge doar la dosarele listate aici.",
       "s.cursor.watchWsl": "Urmărește și Cursor în WSL (proiecte deschise cu Remote - WSL; o distribuție oprită nu este pornită niciodată pentru asta)",
       "s.display.wallpaper": "Imagine de fundal",
