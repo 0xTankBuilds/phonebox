@@ -14739,6 +14739,326 @@
   for (const [lang, entries] of Object.entries(GUBA_CATALOG)) {
     CATALOG[lang] = { ...CATALOG[lang], ...entries };
   }
+  // The Slack widget and its settings (docs/SLACK.md), in every language. "Slack" is a name and stays as it is; "desc" and
+  // "text" are the widget's description and option in the catalog.
+  const SLACK_DESC = "Unread Slack mentions and direct messages: who wrote, where and when (needs a Slack app of your own and its user token; see docs/SLACK.md).";
+  const SLACK_TEXT = "Show message text";
+  const SLACK_I18N = {
+    "en": {
+      "s.slack.enable": "Connect Slack (for the Slack widget)",
+      "s.slack.hint": "Create a Slack app of your own from the manifest in docs/SLACK.md, install it to your workspace and paste its User OAuth Token (it starts with xoxp-). The token is write-only: this page never shows it again. It stays on this computer, goes only to slack.com and never to the phone or the log. Step by step: docs/SLACK.md.",
+      "s.slack.token": "User OAuth Token",
+      "s.slack.removeToken": "Remove the saved token",
+      "s.slack.extraScopes": "This token has scopes the widget does not need: {scopes}. Make the app from the manifest in docs/SLACK.md.",
+      "w.slack.turnOn": "Connect Slack in Settings › General",
+      "w.slack.unread": "{count} unread",
+      "w.slack.stale": "Slack refresh failed; last update {age}",
+      "w.slack.none": "No unread mentions or direct messages"
+    },
+    "tr": {
+      "s.slack.enable": "Slack'i bağla (Slack bileşeni için)",
+      "s.slack.hint": "docs/SLACK.md içindeki manifestten kendi Slack uygulamanızı oluşturun, çalışma alanınıza yükleyin ve User OAuth Token değerini (xoxp- ile başlar) buraya yapıştırın. Belirteç yalnızca yazılabilir: bu sayfa onu bir daha göstermez. Bu bilgisayarda kalır, yalnızca slack.com'a gönderilir; telefona ya da günlüğe asla gitmez. Adım adım: docs/SLACK.md.",
+      "s.slack.token": "Kullanıcı belirteci (User OAuth Token)",
+      "s.slack.removeToken": "Kayıtlı belirteci kaldır",
+      "s.slack.extraScopes": "Bu belirteçte bileşenin ihtiyaç duymadığı kapsamlar var: {scopes}. Uygulamayı docs/SLACK.md içindeki manifestten oluşturun.",
+      "w.slack.turnOn": "Slack'i Ayarlar › Genel bölümünden bağlayın",
+      "w.slack.unread": "{count} okunmamış",
+      "w.slack.stale": "Slack yenilenemedi; son güncelleme: {age}",
+      "w.slack.none": "Okunmamış bahsetme veya doğrudan mesaj yok",
+      "desc": "Okunmamış Slack bahsetmeleri ve doğrudan mesajları: kimin yazdığı, nerede ve ne zaman (kendi Slack uygulamanız ve kullanıcı belirteci gerekir; bkz. docs/SLACK.md).",
+      "text": "Mesaj metnini göster"
+    },
+    "de": {
+      "s.slack.enable": "Slack verbinden (für das Slack-Widget)",
+      "s.slack.hint": "Erstelle aus dem Manifest in docs/SLACK.md eine eigene Slack-App, installiere sie in deinem Workspace und füge hier ihr User OAuth Token ein (es beginnt mit xoxp-). Das Token kann nur geschrieben werden: Diese Seite zeigt es nie wieder an. Es bleibt auf diesem Computer, geht nur an slack.com und nie an das Telefon oder ins Protokoll. Schritt für Schritt: docs/SLACK.md.",
+      "s.slack.token": "Benutzer-Token (User OAuth Token)",
+      "s.slack.removeToken": "Gespeichertes Token entfernen",
+      "s.slack.extraScopes": "Dieses Token hat Berechtigungen, die das Widget nicht braucht: {scopes}. Erstelle die App aus dem Manifest in docs/SLACK.md.",
+      "w.slack.turnOn": "Slack unter Einstellungen › Allgemein verbinden",
+      "w.slack.unread": "{count} ungelesen",
+      "w.slack.stale": "Slack-Aktualisierung fehlgeschlagen; zuletzt aktualisiert: {age}",
+      "w.slack.none": "Keine ungelesenen Erwähnungen oder Direktnachrichten",
+      "desc": "Ungelesene Slack-Erwähnungen und Direktnachrichten: wer geschrieben hat, wo und wann (benötigt eine eigene Slack-App und ihr Benutzer-Token; siehe docs/SLACK.md).",
+      "text": "Nachrichtentext anzeigen"
+    },
+    "fr": {
+      "s.slack.enable": "Connecter Slack (pour le widget Slack)",
+      "s.slack.hint": "Créez votre propre application Slack à partir du manifeste de docs/SLACK.md, installez-la dans votre espace de travail et collez ici son User OAuth Token (il commence par xoxp-). Le jeton est en écriture seule : cette page ne l’affiche plus jamais. Il reste sur cet ordinateur, n’est envoyé qu’à slack.com, et jamais au téléphone ni au journal. Pas à pas : docs/SLACK.md.",
+      "s.slack.token": "Jeton utilisateur (User OAuth Token)",
+      "s.slack.removeToken": "Supprimer le jeton enregistré",
+      "s.slack.extraScopes": "Ce jeton a des portées dont le widget n’a pas besoin : {scopes}. Créez l’application à partir du manifeste de docs/SLACK.md.",
+      "w.slack.turnOn": "Connectez Slack dans Paramètres › Général",
+      "w.slack.unread": "{count} non lus",
+      "w.slack.stale": "Échec de l’actualisation Slack ; dernière mise à jour : {age}",
+      "w.slack.none": "Aucune mention ni aucun message direct non lu",
+      "desc": "Mentions et messages directs Slack non lus : qui a écrit, où et quand (nécessite votre propre application Slack et son jeton utilisateur ; voir docs/SLACK.md).",
+      "text": "Afficher le texte des messages"
+    },
+    "es": {
+      "s.slack.enable": "Conectar Slack (para el widget de Slack)",
+      "s.slack.hint": "Crea tu propia app de Slack a partir del manifiesto de docs/SLACK.md, instálala en tu espacio de trabajo y pega aquí su User OAuth Token (empieza por xoxp-). El token es de solo escritura: esta página no vuelve a mostrarlo. Se queda en este ordenador, solo se envía a slack.com y nunca al teléfono ni al registro. Paso a paso: docs/SLACK.md.",
+      "s.slack.token": "Token de usuario (User OAuth Token)",
+      "s.slack.removeToken": "Quitar el token guardado",
+      "s.slack.extraScopes": "Este token tiene permisos que el widget no necesita: {scopes}. Crea la app a partir del manifiesto de docs/SLACK.md.",
+      "w.slack.turnOn": "Conecta Slack en Ajustes › General",
+      "w.slack.unread": "{count} sin leer",
+      "w.slack.stale": "Falló la actualización de Slack; última actualización: {age}",
+      "w.slack.none": "No hay menciones ni mensajes directos sin leer",
+      "desc": "Menciones y mensajes directos de Slack sin leer: quién escribió, dónde y cuándo (requiere tu propia app de Slack y su token de usuario; consulta docs/SLACK.md).",
+      "text": "Mostrar el texto de los mensajes"
+    },
+    "it": {
+      "s.slack.enable": "Collega Slack (per il widget Slack)",
+      "s.slack.hint": "Crea una tua app Slack dal manifest in docs/SLACK.md, installala nel tuo workspace e incolla qui il suo User OAuth Token (inizia con xoxp-). Il token è di sola scrittura: questa pagina non lo mostra mai più. Resta su questo computer, viene inviato solo a slack.com e mai al telefono o al log. Passo passo: docs/SLACK.md.",
+      "s.slack.token": "Token utente (User OAuth Token)",
+      "s.slack.removeToken": "Rimuovi il token salvato",
+      "s.slack.extraScopes": "Questo token ha ambiti che al widget non servono: {scopes}. Crea l’app dal manifest in docs/SLACK.md.",
+      "w.slack.turnOn": "Collega Slack in Impostazioni › Generali",
+      "w.slack.unread": "{count} non letti",
+      "w.slack.stale": "Aggiornamento Slack non riuscito; ultimo aggiornamento: {age}",
+      "w.slack.none": "Nessuna menzione o messaggio diretto non letto",
+      "desc": "Menzioni e messaggi diretti Slack non letti: chi ha scritto, dove e quando (richiede una tua app Slack e il suo token utente; vedi docs/SLACK.md).",
+      "text": "Mostra il testo dei messaggi"
+    },
+    "pt": {
+      "s.slack.enable": "Ligar o Slack (para o widget do Slack)",
+      "s.slack.hint": "Crie a sua própria app do Slack a partir do manifesto em docs/SLACK.md, instale-a no seu espaço de trabalho e cole aqui o respetivo User OAuth Token (começa por xoxp-). O token é só de escrita: esta página nunca mais o mostra. Fica neste computador, só é enviado para slack.com e nunca para o telemóvel nem para o registo. Passo a passo: docs/SLACK.md.",
+      "s.slack.token": "Token de utilizador (User OAuth Token)",
+      "s.slack.removeToken": "Remover o token guardado",
+      "s.slack.extraScopes": "Este token tem âmbitos de que o widget não precisa: {scopes}. Crie a app a partir do manifesto em docs/SLACK.md.",
+      "w.slack.turnOn": "Ligue o Slack em Definições › Geral",
+      "w.slack.unread": "{count} por ler",
+      "w.slack.stale": "Falha ao atualizar o Slack; última atualização: {age}",
+      "w.slack.none": "Sem menções nem mensagens diretas por ler",
+      "desc": "Menções e mensagens diretas do Slack por ler: quem escreveu, onde e quando (requer uma app do Slack sua e o respetivo token de utilizador; ver docs/SLACK.md).",
+      "text": "Mostrar o texto das mensagens"
+    },
+    "pt-BR": {
+      "s.slack.enable": "Conectar ao Slack (para o widget do Slack)",
+      "s.slack.hint": "Crie seu próprio app do Slack a partir do manifesto em docs/SLACK.md, instale-o no seu workspace e cole aqui o User OAuth Token dele (começa com xoxp-). O token é somente gravação: esta página nunca mais o mostra. Ele fica neste computador, vai só para slack.com e nunca para o telefone nem para o log. Passo a passo: docs/SLACK.md.",
+      "s.slack.token": "Token de usuário (User OAuth Token)",
+      "s.slack.removeToken": "Remover o token salvo",
+      "s.slack.extraScopes": "Este token tem escopos de que o widget não precisa: {scopes}. Crie o app a partir do manifesto em docs/SLACK.md.",
+      "w.slack.turnOn": "Conecte o Slack em Configurações › Geral",
+      "w.slack.unread": "{count} não lidas",
+      "w.slack.stale": "Falha ao atualizar o Slack; última atualização: {age}",
+      "w.slack.none": "Nenhuma menção ou mensagem direta não lida",
+      "desc": "Menções e mensagens diretas do Slack não lidas: quem escreveu, onde e quando (requer um app do Slack seu e o token de usuário dele; veja docs/SLACK.md).",
+      "text": "Mostrar o texto das mensagens"
+    },
+    "ro": {
+      "s.slack.enable": "Conectează Slack (pentru widgetul Slack)",
+      "s.slack.hint": "Creează-ți propria aplicație Slack din manifestul din docs/SLACK.md, instaleaz-o în spațiul tău de lucru și lipește aici User OAuth Token-ul ei (începe cu xoxp-). Tokenul poate fi doar scris: această pagină nu îl mai afișează niciodată. Rămâne pe acest computer, merge doar la slack.com și niciodată la telefon sau în jurnal. Pas cu pas: docs/SLACK.md.",
+      "s.slack.token": "Token de utilizator (User OAuth Token)",
+      "s.slack.removeToken": "Elimină tokenul salvat",
+      "s.slack.extraScopes": "Acest token are permisiuni de care widgetul nu are nevoie: {scopes}. Creează aplicația din manifestul din docs/SLACK.md.",
+      "w.slack.turnOn": "Conectează Slack în Setări › General",
+      "w.slack.unread": "{count} necitite",
+      "w.slack.stale": "Reîmprospătarea Slack a eșuat; ultima actualizare: {age}",
+      "w.slack.none": "Nicio mențiune sau mesaj direct necitit",
+      "desc": "Mențiuni și mesaje directe Slack necitite: cine a scris, unde și când (necesită o aplicație Slack proprie și tokenul ei de utilizator; vezi docs/SLACK.md).",
+      "text": "Afișează textul mesajelor"
+    },
+    "nl": {
+      "s.slack.enable": "Slack verbinden (voor de Slack-widget)",
+      "s.slack.hint": "Maak met het manifest in docs/SLACK.md je eigen Slack-app, installeer die in je workspace en plak hier het User OAuth Token ervan (begint met xoxp-). Het token is alleen-schrijven: deze pagina toont het nooit meer. Het blijft op deze computer, gaat alleen naar slack.com en nooit naar de telefoon of het logboek. Stap voor stap: docs/SLACK.md.",
+      "s.slack.token": "Gebruikerstoken (User OAuth Token)",
+      "s.slack.removeToken": "Opgeslagen token verwijderen",
+      "s.slack.extraScopes": "Dit token heeft scopes die de widget niet nodig heeft: {scopes}. Maak de app met het manifest in docs/SLACK.md.",
+      "w.slack.turnOn": "Verbind Slack via Instellingen › Algemeen",
+      "w.slack.unread": "{count} ongelezen",
+      "w.slack.stale": "Slack vernieuwen mislukt; laatst bijgewerkt: {age}",
+      "w.slack.none": "Geen ongelezen vermeldingen of directe berichten",
+      "desc": "Ongelezen Slack-vermeldingen en directe berichten: wie schreef, waar en wanneer (vereist een eigen Slack-app en het gebruikerstoken ervan; zie docs/SLACK.md).",
+      "text": "Berichttekst tonen"
+    },
+    "pl": {
+      "s.slack.enable": "Połącz Slack (dla widżetu Slack)",
+      "s.slack.hint": "Utwórz własną aplikację Slack z manifestu w docs/SLACK.md, zainstaluj ją w swoim obszarze roboczym i wklej tutaj jej User OAuth Token (zaczyna się od xoxp-). Token jest tylko do zapisu: ta strona nigdy więcej go nie pokaże. Zostaje na tym komputerze, trafia tylko do slack.com i nigdy do telefonu ani do dziennika. Krok po kroku: docs/SLACK.md.",
+      "s.slack.token": "Token użytkownika (User OAuth Token)",
+      "s.slack.removeToken": "Usuń zapisany token",
+      "s.slack.extraScopes": "Ten token ma zakresy, których widżet nie potrzebuje: {scopes}. Utwórz aplikację z manifestu w docs/SLACK.md.",
+      "w.slack.turnOn": "Połącz Slack w Ustawienia › Ogólne",
+      "w.slack.unread": "Nieprzeczytane: {count}",
+      "w.slack.stale": "Odświeżanie Slack nie powiodło się; ostatnia aktualizacja: {age}",
+      "w.slack.none": "Brak nieprzeczytanych wzmianek i wiadomości bezpośrednich",
+      "desc": "Nieprzeczytane wzmianki i wiadomości bezpośrednie ze Slacka: kto napisał, gdzie i kiedy (wymaga własnej aplikacji Slack i jej tokenu użytkownika; zobacz docs/SLACK.md).",
+      "text": "Pokazuj treść wiadomości"
+    },
+    "ru": {
+      "s.slack.enable": "Подключить Slack (для виджета Slack)",
+      "s.slack.hint": "Создайте собственное приложение Slack по манифесту из docs/SLACK.md, установите его в своё рабочее пространство и вставьте сюда его User OAuth Token (начинается с xoxp-). Токен можно только записать: эта страница больше никогда его не покажет. Он остаётся на этом компьютере, отправляется только на slack.com и никогда не попадает на телефон или в журнал. Пошагово: docs/SLACK.md.",
+      "s.slack.token": "Токен пользователя (User OAuth Token)",
+      "s.slack.removeToken": "Удалить сохранённый токен",
+      "s.slack.extraScopes": "У этого токена есть разрешения, которые виджету не нужны: {scopes}. Создайте приложение из манифеста в docs/SLACK.md.",
+      "w.slack.turnOn": "Подключите Slack в Настройки › Общие",
+      "w.slack.unread": "Непрочитанных: {count}",
+      "w.slack.stale": "Не удалось обновить Slack; последнее обновление: {age}",
+      "w.slack.none": "Нет непрочитанных упоминаний и личных сообщений",
+      "desc": "Непрочитанные упоминания и личные сообщения Slack: кто написал, где и когда (нужно собственное приложение Slack и его токен пользователя; см. docs/SLACK.md).",
+      "text": "Показывать текст сообщений"
+    },
+    "el": {
+      "s.slack.enable": "Σύνδεση Slack (για το widget Slack)",
+      "s.slack.hint": "Δημιούργησε τη δική σου εφαρμογή Slack από το manifest στο docs/SLACK.md, εγκατάστησέ τη στο workspace σου και επικόλλησε εδώ το User OAuth Token της (ξεκινά με xoxp-). Το token γράφεται μόνο: αυτή η σελίδα δεν το ξαναδείχνει ποτέ. Μένει σε αυτόν τον υπολογιστή, πηγαίνει μόνο στο slack.com και ποτέ στο τηλέφωνο ή στο αρχείο καταγραφής. Βήμα προς βήμα: docs/SLACK.md.",
+      "s.slack.token": "Token χρήστη (User OAuth Token)",
+      "s.slack.removeToken": "Αφαίρεση του αποθηκευμένου token",
+      "s.slack.extraScopes": "Αυτό το token έχει δικαιώματα που δεν χρειάζεται το widget: {scopes}. Δημιούργησε την εφαρμογή από το manifest στο docs/SLACK.md.",
+      "w.slack.turnOn": "Ενεργοποίησε το Slack στις Ρυθμίσεις › Γενικά",
+      "w.slack.unread": "{count} μη αναγνωσμένα",
+      "w.slack.stale": "Αποτυχία ενημέρωσης Slack· τελευταία ενημέρωση: {age}",
+      "w.slack.none": "Καμία μη αναγνωσμένη αναφορά ή άμεσο μήνυμα",
+      "desc": "Μη αναγνωσμένες αναφορές και άμεσα μηνύματα Slack: ποιος έγραψε, πού και πότε (χρειάζεται δική σου εφαρμογή Slack και το token χρήστη της· δες docs/SLACK.md).",
+      "text": "Εμφάνιση κειμένου μηνυμάτων"
+    },
+    "vi": {
+      "s.slack.enable": "Kết nối Slack (cho tiện ích Slack)",
+      "s.slack.hint": "Tạo ứng dụng Slack của riêng bạn từ manifest trong docs/SLACK.md, cài nó vào workspace của bạn rồi dán User OAuth Token của nó vào đây (bắt đầu bằng xoxp-). Token chỉ ghi: trang này sẽ không bao giờ hiển thị lại. Token nằm trên máy tính này, chỉ được gửi tới slack.com và không bao giờ tới điện thoại hay nhật ký. Hướng dẫn từng bước: docs/SLACK.md.",
+      "s.slack.token": "Token người dùng (User OAuth Token)",
+      "s.slack.removeToken": "Xóa token đã lưu",
+      "s.slack.extraScopes": "Token này có các phạm vi mà tiện ích không cần: {scopes}. Hãy tạo ứng dụng từ manifest trong docs/SLACK.md.",
+      "w.slack.turnOn": "Bật Slack trong Cài đặt › Chung",
+      "w.slack.unread": "{count} chưa đọc",
+      "w.slack.stale": "Không thể làm mới Slack; cập nhật lần cuối: {age}",
+      "w.slack.none": "Không có lượt nhắc hay tin nhắn trực tiếp chưa đọc",
+      "desc": "Lượt nhắc và tin nhắn trực tiếp Slack chưa đọc: ai viết, ở đâu và khi nào (cần ứng dụng Slack của riêng bạn và token người dùng của nó; xem docs/SLACK.md).",
+      "text": "Hiện nội dung tin nhắn"
+    },
+    "zh": {
+      "s.slack.enable": "连接 Slack（用于 Slack 小组件）",
+      "s.slack.hint": "用 docs/SLACK.md 中的清单创建你自己的 Slack 应用，把它安装到你的工作区，然后在这里粘贴它的 User OAuth Token（以 xoxp- 开头）。令牌只能写入：此页面不会再显示它。它保留在此电脑上，只发送到 slack.com，绝不会发送到手机或写入日志。分步说明：docs/SLACK.md。",
+      "s.slack.token": "用户令牌（User OAuth Token）",
+      "s.slack.removeToken": "删除已保存的令牌",
+      "s.slack.extraScopes": "此令牌有小组件不需要的权限范围：{scopes}。请用 docs/SLACK.md 中的清单创建应用。",
+      "w.slack.turnOn": "请在 设置 › 常规 中连接 Slack",
+      "w.slack.unread": "{count} 条未读",
+      "w.slack.stale": "Slack 刷新失败；上次更新：{age}",
+      "w.slack.none": "没有未读的提及或私信",
+      "desc": "未读的 Slack 提及和私信：谁发的、在哪里和时间（需要你自己的 Slack 应用及其用户令牌；见 docs/SLACK.md）。",
+      "text": "显示消息文字"
+    },
+    "ja": {
+      "s.slack.enable": "Slack を接続 (Slack ウィジェット用)",
+      "s.slack.hint": "docs/SLACK.md のマニフェストから自分用の Slack アプリを作成し、ワークスペースにインストールして、その User OAuth Token (xoxp- で始まる) をここに貼り付けます。トークンは書き込み専用です。このページで再び表示されることはありません。トークンはこのコンピューターに保存され、slack.com にだけ送られ、スマートフォンやログには送られません。手順: docs/SLACK.md。",
+      "s.slack.token": "ユーザートークン (User OAuth Token)",
+      "s.slack.removeToken": "保存済みのトークンを削除",
+      "s.slack.extraScopes": "このトークンにはウィジェットに不要なスコープがあります: {scopes}。docs/SLACK.md のマニフェストからアプリを作成してください。",
+      "w.slack.turnOn": "設定 › 一般 で Slack を接続",
+      "w.slack.unread": "未読 {count} 件",
+      "w.slack.stale": "Slack の更新に失敗しました。最終更新: {age}",
+      "w.slack.none": "未読のメンションやダイレクトメッセージはありません",
+      "desc": "未読の Slack メンションとダイレクトメッセージ: 送信者、場所、時刻 (自分の Slack アプリとそのユーザートークンが必要です。docs/SLACK.md を参照)。",
+      "text": "メッセージ本文を表示"
+    },
+    "ko": {
+      "s.slack.enable": "Slack 연결 (Slack 위젯용)",
+      "s.slack.hint": "docs/SLACK.md의 매니페스트로 나만의 Slack 앱을 만들고 워크스페이스에 설치한 다음, 해당 앱의 User OAuth Token(xoxp-로 시작)을 여기에 붙여 넣으세요. 토큰은 쓰기 전용이라 이 페이지에 다시 표시되지 않습니다. 토큰은 이 컴퓨터에 남고 slack.com으로만 전송되며, 휴대폰이나 로그로는 절대 전송되지 않습니다. 단계별 안내: docs/SLACK.md.",
+      "s.slack.token": "사용자 토큰 (User OAuth Token)",
+      "s.slack.removeToken": "저장된 토큰 삭제",
+      "s.slack.extraScopes": "이 토큰에는 위젯에 필요 없는 범위가 있습니다: {scopes}. docs/SLACK.md의 매니페스트로 앱을 만드세요.",
+      "w.slack.turnOn": "설정 › 일반에서 Slack 연결",
+      "w.slack.unread": "읽지 않음 {count}개",
+      "w.slack.stale": "Slack 새로 고침 실패; 마지막 업데이트: {age}",
+      "w.slack.none": "읽지 않은 멘션이나 다이렉트 메시지가 없습니다",
+      "desc": "읽지 않은 Slack 멘션과 다이렉트 메시지: 보낸 사람, 위치, 시간 (나만의 Slack 앱과 사용자 토큰 필요; docs/SLACK.md 참조).",
+      "text": "메시지 내용 표시"
+    },
+    "id": {
+      "s.slack.enable": "Sambungkan Slack (untuk widget Slack)",
+      "s.slack.hint": "Buat aplikasi Slack milik Anda sendiri dari manifes di docs/SLACK.md, pasang ke workspace Anda, lalu tempelkan User OAuth Token-nya di sini (diawali xoxp-). Token hanya dapat ditulis: halaman ini tidak akan menampilkannya lagi. Token tetap di komputer ini, hanya dikirim ke slack.com dan tidak pernah ke ponsel atau log. Langkah demi langkah: docs/SLACK.md.",
+      "s.slack.token": "Token pengguna (User OAuth Token)",
+      "s.slack.removeToken": "Hapus token tersimpan",
+      "s.slack.extraScopes": "Token ini memiliki cakupan yang tidak diperlukan widget: {scopes}. Buat aplikasi dari manifes di docs/SLACK.md.",
+      "w.slack.turnOn": "Sambungkan Slack di Pengaturan › Umum",
+      "w.slack.unread": "{count} belum dibaca",
+      "w.slack.stale": "Gagal menyegarkan Slack; pembaruan terakhir: {age}",
+      "w.slack.none": "Tidak ada sebutan atau pesan langsung yang belum dibaca",
+      "desc": "Sebutan dan pesan langsung Slack yang belum dibaca: siapa yang menulis, di mana, dan kapan (memerlukan aplikasi Slack milik Anda dan token penggunanya; lihat docs/SLACK.md).",
+      "text": "Tampilkan teks pesan"
+    },
+    "th": {
+      "s.slack.enable": "เชื่อมต่อ Slack (สำหรับวิดเจ็ต Slack)",
+      "s.slack.hint": "สร้างแอป Slack ของคุณเองจาก manifest ใน docs/SLACK.md ติดตั้งลงในเวิร์กสเปซของคุณ แล้ววาง User OAuth Token ของแอปนั้นที่นี่ (ขึ้นต้นด้วย xoxp-) โทเค็นเขียนได้อย่างเดียว หน้านี้จะไม่แสดงโทเค็นอีก โทเค็นอยู่บนคอมพิวเตอร์เครื่องนี้ ส่งไปยัง slack.com เท่านั้น และไม่ส่งไปยังโทรศัพท์หรือบันทึกเลย ทีละขั้นตอน: docs/SLACK.md",
+      "s.slack.token": "โทเค็นผู้ใช้ (User OAuth Token)",
+      "s.slack.removeToken": "ลบโทเค็นที่บันทึกไว้",
+      "s.slack.extraScopes": "โทเค็นนี้มีขอบเขตที่วิดเจ็ตไม่ต้องใช้: {scopes} สร้างแอปจากแมนิเฟสต์ใน docs/SLACK.md",
+      "w.slack.turnOn": "เชื่อมต่อ Slack ใน การตั้งค่า › ทั่วไป",
+      "w.slack.unread": "ยังไม่ได้อ่าน {count}",
+      "w.slack.stale": "รีเฟรช Slack ไม่สำเร็จ อัปเดตล่าสุด: {age}",
+      "w.slack.none": "ไม่มีการกล่าวถึงหรือข้อความส่วนตัวที่ยังไม่ได้อ่าน",
+      "desc": "การกล่าวถึงและข้อความส่วนตัวใน Slack ที่ยังไม่ได้อ่าน: ใครเขียน ที่ไหน และเมื่อใด (ต้องใช้แอป Slack ของคุณเองและโทเค็นผู้ใช้ของแอป ดู docs/SLACK.md)",
+      "text": "แสดงเนื้อหาข้อความ"
+    },
+    "uk": {
+      "s.slack.enable": "Підключити Slack (для віджета Slack)",
+      "s.slack.hint": "Створіть власний застосунок Slack з маніфесту в docs/SLACK.md, установіть його у свій робочий простір і вставте сюди його User OAuth Token (починається з xoxp-). Токен можна лише записати: ця сторінка більше ніколи його не покаже. Він залишається на цьому комп’ютері, надсилається лише на slack.com і ніколи не потрапляє на телефон чи в журнал. Крок за кроком: docs/SLACK.md.",
+      "s.slack.token": "Токен користувача (User OAuth Token)",
+      "s.slack.removeToken": "Видалити збережений токен",
+      "s.slack.extraScopes": "Цей токен має дозволи, які віджету не потрібні: {scopes}. Створіть застосунок із маніфесту в docs/SLACK.md.",
+      "w.slack.turnOn": "Підключіть Slack у Параметри › Загальні",
+      "w.slack.unread": "Непрочитаних: {count}",
+      "w.slack.stale": "Не вдалося оновити Slack; останнє оновлення: {age}",
+      "w.slack.none": "Немає непрочитаних згадок чи особистих повідомлень",
+      "desc": "Непрочитані згадки й особисті повідомлення Slack: хто написав, де і коли (потрібен власний застосунок Slack і його токен користувача; див. docs/SLACK.md).",
+      "text": "Показувати текст повідомлень"
+    },
+    "hi": {
+      "s.slack.enable": "Slack जोड़ें (Slack विजेट के लिए)",
+      "s.slack.hint": "docs/SLACK.md के मैनिफ़ेस्ट से अपना खुद का Slack ऐप बनाएँ, उसे अपने वर्कस्पेस में इंस्टॉल करें और उसका User OAuth Token (xoxp- से शुरू होता है) यहाँ चिपकाएँ। टोकन केवल लिखा जा सकता है: यह पेज उसे फिर कभी नहीं दिखाता। यह इसी कंप्यूटर पर रहता है, केवल slack.com पर जाता है और कभी फ़ोन या लॉग में नहीं जाता। चरण दर चरण: docs/SLACK.md.",
+      "s.slack.token": "उपयोगकर्ता टोकन (User OAuth Token)",
+      "s.slack.removeToken": "सहेजा गया टोकन हटाएँ",
+      "s.slack.extraScopes": "इस टोकन में ऐसे स्कोप हैं जिनकी विजेट को ज़रूरत नहीं है: {scopes}। docs/SLACK.md के मैनिफ़ेस्ट से ऐप बनाएँ।",
+      "w.slack.turnOn": "सेटिंग्स › सामान्य में Slack जोड़ें",
+      "w.slack.unread": "{count} अपठित",
+      "w.slack.stale": "Slack रीफ़्रेश विफल; पिछला अपडेट: {age}",
+      "w.slack.none": "कोई अपठित उल्लेख या सीधा संदेश नहीं",
+      "desc": "अपठित Slack उल्लेख और सीधे संदेश: किसने लिखा, कहाँ और कब (आपका अपना Slack ऐप और उसका उपयोगकर्ता टोकन चाहिए; docs/SLACK.md देखें)।",
+      "text": "संदेश का पाठ दिखाएँ"
+    },
+    "cs": {
+      "s.slack.enable": "Připojit Slack (pro widget Slack)",
+      "s.slack.hint": "Vytvořte si vlastní aplikaci Slack z manifestu v docs/SLACK.md, nainstalujte ji do svého pracovního prostoru a vložte sem její User OAuth Token (začíná xoxp-). Token lze jen zapsat: tato stránka ho už nikdy nezobrazí. Zůstává v tomto počítači, posílá se jen na slack.com a nikdy do telefonu ani do protokolu. Krok za krokem: docs/SLACK.md.",
+      "s.slack.token": "Uživatelský token (User OAuth Token)",
+      "s.slack.removeToken": "Odebrat uložený token",
+      "s.slack.extraScopes": "Tento token má oprávnění, která widget nepotřebuje: {scopes}. Vytvořte aplikaci z manifestu v docs/SLACK.md.",
+      "w.slack.turnOn": "Připojte Slack v Nastavení › Obecné",
+      "w.slack.unread": "Nepřečtené: {count}",
+      "w.slack.stale": "Obnovení Slacku selhalo; poslední aktualizace: {age}",
+      "w.slack.none": "Žádné nepřečtené zmínky ani přímé zprávy",
+      "desc": "Nepřečtené zmínky a přímé zprávy ze Slacku: kdo psal, kde a kdy (vyžaduje vlastní aplikaci Slack a její uživatelský token; viz docs/SLACK.md).",
+      "text": "Zobrazit text zpráv"
+    },
+    "ar": {
+      "s.slack.enable": "الاتصال بـ Slack (لعنصر Slack)",
+      "s.slack.hint": "أنشئ تطبيق Slack خاصًا بك من الملف التعريفي في docs/SLACK.md، وثبّته في مساحة عملك، ثم الصق هنا رمز User OAuth Token الخاص به (يبدأ بـ xoxp-). الرمز للكتابة فقط: لن تعرضه هذه الصفحة مرة أخرى. يبقى على هذا الكمبيوتر، ولا يُرسل إلا إلى slack.com، ولا يصل أبدًا إلى الهاتف أو السجل. الخطوات موضّحة في docs/SLACK.md.",
+      "s.slack.token": "رمز المستخدم (User OAuth Token)",
+      "s.slack.removeToken": "إزالة الرمز المحفوظ",
+      "s.slack.extraScopes": "لهذا الرمز صلاحيات لا يحتاجها العنصر: {scopes}. أنشئ التطبيق من الملف التعريفي في docs/SLACK.md.",
+      "w.slack.turnOn": "اتصل بـ Slack من الإعدادات › عام",
+      "w.slack.unread": "{count} غير مقروءة",
+      "w.slack.stale": "فشل تحديث Slack؛ آخر تحديث: {age}",
+      "w.slack.none": "لا توجد إشارات أو رسائل مباشرة غير مقروءة",
+      "desc": "إشارات Slack والرسائل المباشرة غير المقروءة: من كتب، وأين، ومتى (يتطلب تطبيق Slack خاصًا بك ورمز المستخدم الخاص به؛ راجع docs/SLACK.md).",
+      "text": "إظهار نص الرسائل"
+    },
+    "zh-Hant": {
+      "s.slack.enable": "連線 Slack（用於 Slack 小工具）",
+      "s.slack.hint": "用 docs/SLACK.md 中的資訊清單建立你自己的 Slack 應用程式，安裝到你的工作區，然後在這裡貼上它的 User OAuth Token（以 xoxp- 開頭）。權杖只能寫入：此頁面不會再顯示它。它保留在這台電腦上，只會傳送到 slack.com，絕不會傳到手機或寫入記錄檔。逐步說明：docs/SLACK.md。",
+      "s.slack.token": "使用者權杖（User OAuth Token）",
+      "s.slack.removeToken": "移除已儲存的權杖",
+      "s.slack.extraScopes": "此權杖有小工具不需要的權限範圍：{scopes}。請用 docs/SLACK.md 中的資訊清單建立應用程式。",
+      "w.slack.turnOn": "請在 設定 › 一般 中連線 Slack",
+      "w.slack.unread": "{count} 則未讀",
+      "w.slack.stale": "Slack 重新整理失敗；上次更新：{age}",
+      "w.slack.none": "沒有未讀的提及或私訊",
+      "desc": "未讀的 Slack 提及與私訊：誰傳的、在哪裡和時間（需要你自己的 Slack 應用程式及其使用者權杖；見 docs/SLACK.md）。",
+      "text": "顯示訊息文字"
+    }
+  };
+  for (const [lang, { desc, text, ...strings }] of Object.entries(SLACK_I18N)) {
+    STRINGS[lang] = Object.assign(STRINGS[lang] || {}, strings, { 's.slack.title': 'Slack', 'w.slack.title': 'Slack' });
+    if (desc) CATALOG[lang] = { ...CATALOG[lang], Slack: 'Slack', [SLACK_DESC]: desc, [SLACK_TEXT]: text };
+  }
   delete window.PhoneBoxLocaleData;
 
   let pref = 'auto';

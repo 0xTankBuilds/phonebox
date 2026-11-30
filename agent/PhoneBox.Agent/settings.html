@@ -772,6 +772,17 @@ nav a.on::before { color: var(--accent); }
       </div>
 
       <div class="card">
+        <h3 data-i18n="s.slack.title">Slack</h3>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="slack.enabled" aria-labelledby="slackEnabledLabel"><span></span></label> <span id="slackEnabledLabel" data-i18n="s.slack.enable">Connect Slack (for the Slack widget)</span></div>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.slack.hint">Create a Slack app of your own from the manifest in docs/SLACK.md, install it to your workspace and paste its User OAuth Token (it starts with xoxp-). The token is write-only: this page never shows it again. It stays on this computer, goes only to slack.com and never to the phone or the log. Step by step: docs/SLACK.md.</p>
+        <div class="grid2">
+          <div class="field"><label for="slackToken" data-i18n="s.slack.token">User OAuth Token</label><input id="slackToken" type="password" autocomplete="new-password" spellcheck="false" placeholder="xoxp-…">
+            <button class="btn sm" id="slackTokenRemove" data-i18n="s.slack.removeToken" hidden>Remove the saved token</button></div>
+        </div>
+        <p id="slackScopes" hidden role="status" style="margin:8px 0 0;font-size:13px;color:var(--warn)"></p>
+      </div>
+
+      <div class="card">
         <h3 data-i18n="s.obs.title">OBS Studio</h3>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="obs.enabled"><span></span></label> <span data-i18n-html="s.obs.enable">Connect to OBS (for the <b>OBS</b> widget, the On air widget and rules)</span></div>
         <p class="hint" style="margin:0 0 12px" data-i18n-html="s.obs.hint">In OBS: Tools › WebSocket Server Settings › <i>Enable WebSocket server</i>; copy the password from <i>Show Connect Info</i>.</p>
@@ -3194,6 +3205,30 @@ $('mqttPassword').oninput = () => {
   changed();
 };
 $('mqttPasswordRemove').onclick = () => { cfg.mqtt.password = ''; $('mqttPassword').value = ''; renderMqtt(); changed(); };
+// Slack: the token is write-only like the MQTT password ("tokenSet" instead); "Remove" sends an empty one
+function renderSlack() {
+  const saved = !!cfg.slack.tokenSet && cfg.slack.token !== '';
+  $('slackToken').value = typeof cfg.slack.token === 'string' ? cfg.slack.token : '';
+  $('slackToken').placeholder = saved ? '••••••••' : 'xoxp-…';
+  $('slackTokenRemove').hidden = !saved;
+}
+$('slackToken').oninput = () => {
+  if ($('slackToken').value) cfg.slack.token = $('slackToken').value;
+  // emptied again: the stored one stays, unless it was removed first (Remove is hidden then) and stays removed
+  else if (cfg.slack.tokenSet && $('slackTokenRemove').hidden) cfg.slack.token = '';
+  else delete cfg.slack.token;
+  changed();
+};
+$('slackTokenRemove').onclick = () => { cfg.slack.token = ''; $('slackToken').value = ''; renderSlack(); changed(); };
+// a token with scopes outside the manifest: the agent lists them in /api/slack/scopes (local only) once it has asked Slack about the token
+async function renderSlackScopes() {
+  if (document.hidden || !cfg?.slack) return;
+  let extra = [];
+  try { if (cfg.slack.enabled) extra = (await (await fetch('/api/slack/scopes', { cache: 'no-store' })).json())?.extraScopes || []; } catch (_) {}
+  $('slackScopes').textContent = extra.length ? t('s.slack.extraScopes', { scopes: extra.join(', ') }) : '';
+  $('slackScopes').hidden = !extra.length;
+}
+setInterval(renderSlackScopes, 10000);
 const mqttError = (kind) => t('s.mqtt.err.' + (['dns', 'refused', 'timeout'].includes(kind) ? 'network' : ['tls', 'auth', 'config'].includes(kind) ? kind : 'other'));
 let mqttTestedAt = 0;
 $('mqttTest').onclick = async () => {
@@ -4731,6 +4766,8 @@ function bindForm() {
   });
   bindCodexBar();
   renderMqtt();
+  renderSlack();
+  renderSlackScopes();
   renderClaudeDirs();
   renderBridge();
   renderClaudeAnswers();
@@ -4887,6 +4924,7 @@ function fillDefaults() {
     showSeconds: true, weekStart: 'monday', vibrate: true, finishToast: true, finishSound: false, approvalSound: false, finishSoundVolume: 70, volumeKeys: true, artTint: true, nightWhenUnreachable: false, unreachableNightDelayMin: 5, proximityWake: true, orientation: 'landscape', tabletRows: false, theme: 'default', accent: '#2dd4bf' })) cfg.display[k] ??= v;
   cfg.charge ??= { enabled: false, min: 50, max: 80, method: 'ha' };
   cfg.steam ??= { enabled: false };
+  cfg.slack ??= { enabled: false };
   cfg.stocks ??= [];
   cfg.workBuddy = { sessions: false, phoneApprovals: false, onlyWhenAway: false, timeoutSec: 90, ...cfg.workBuddy };
   // Pi and Gentle Shell ask through the same hook; the switches are what tells the two prompts apart

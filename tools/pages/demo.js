@@ -881,6 +881,21 @@
       ],
       activity: [{ id: '76561198000000001', name: 'Ada', hasAvatar: true, kind: 'playing', game: 'Hades II', at: now() - 180000 }],
     } });
+    // Slack: the agent's last list of unread mentions and direct messages (made up; the agent never sends ids or links),
+    // with the text only while a Slack widget on an enabled page has "Show message text" on, like the agent
+    if (path === '/api/slack') {
+      const text = shownWidgets(await config()).some((w) => w.type === 'slack' && w.options?.text === true);
+      const item = (kind, sender, conversation, ago, said) => ({ kind, sender, conversation, at: now() - ago, text: text ? said : null });
+      return json({ enabled: true, snapshot: {
+        connected: true, error: null, updated: now() - 20000, count: 4, capped: false,
+        items: [
+          item('dm', 'Ada', 'Ada', 120000, 'Can you look at the <build> logs before the 3 pm sync?'),
+          item('mention', 'Linus', '#releases', 900000, '@demo the release notes are ready for review'),
+          item('dm', 'Grace', 'grace, alan, demo', 3600000, 'Lunch on Friday?'),
+          item('mention', 'Alan', '#design', 7200000, '@demo which icon did we pick for the panel?'),
+        ],
+      } });
+    }
     // the Steam library as the agent reads it from Steam's files: made-up games, covers drawn below
     if (path === '/api/steam/library') {
       const c = await config();

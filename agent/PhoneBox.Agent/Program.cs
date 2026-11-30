@@ -147,6 +147,7 @@ AddMonitor<DockerMonitor>(builder.Services);
 AddMonitor<ObsMonitor>(builder.Services);
 AddMonitor<DiscordMonitor>(builder.Services);
 AddMonitor<SteamMonitor>(builder.Services);
+AddMonitor<SlackMonitor>(builder.Services);
 AddMonitor<MqttConnection>(builder.Services);
 builder.Services.AddSingleton<SteamLibrary>();
 // covers from the Steam store for the games found outside Steam: asked only while a widget's option is on (checked per request)
@@ -445,6 +446,7 @@ app.MapGet("/api/settings", (HttpRequest req, ConfigStore cfg, HttpResponse res)
     if (req.HttpContext.Connection.LocalPort == Port && !desktopSettingsFetch && settings["steam"] is JsonObject steam) steam.Remove("apiKey");
     // the MQTT password is write-only for everyone, the desktop settings page included: it gets "passwordSet" instead
     MqttConfig.Redact(settings);
+    SlackConfig.Redact(settings); // the Slack token too: "tokenSet" instead
     res.Headers["X-Config-Version"] = cfg.Version.ToString();
     return Results.Text(settings.ToJsonString(ConfigStore.WriteOpts), "application/json; charset=utf-8");
 });
@@ -468,6 +470,9 @@ app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck
         body = JsonSerializer.Serialize(proposed, ConfigStore.WriteOpts);
     // the page never has the MQTT password: a save without one keeps it, an empty one removes it
     if (MqttConfig.KeepPassword(proposed, cfg.Get().Mqtt))
+        body = JsonSerializer.Serialize(proposed, ConfigStore.WriteOpts);
+    // the same for the Slack token
+    if (SlackConfig.KeepToken(proposed, cfg.Get().Slack))
         body = JsonSerializer.Serialize(proposed, ConfigStore.WriteOpts);
     if (proposed?.Steam is { } steam)
     {
@@ -853,6 +858,21 @@ app.MapGet("/api/steam", (SteamMonitor steam, ConfigStore cfg) =>
 app.MapGet("/api/steam/avatar", async (string id, SteamMonitor steam, CancellationToken ct) =>
     await steam.AvatarAsync(id, ct) is { } img
         ? Results.File(img.Data, img.Type, lastModified: null, entityTag: null, enableRangeProcessing: false) : Results.NotFound());
+
+// Slack unread mentions and direct messages: the cached snapshot only (a phone request never calls Slack). The token
+// stays on the computer; the message text goes out only while an enabled Slack widget has "Show message text" on.
+app.MapGet("/api/slack", (SlackMonitor slack, ConfigStore cfg, HttpResponse res) =>
+{
+    res.Headers.CacheControl = "no-store";
+    var current = cfg.Get();
+    return Results.Json(new { enabled = current.Slack.Enabled, snapshot = slack.Snapshot(SlackMonitor.TextWanted(current)) });
+});
+// The token's scopes outside the manifest, for the settings page's warning: not allowed over the LAN, so never on the phone.
+app.MapGet("/api/slack/scopes", (SlackMonitor slack, HttpResponse res) =>
+{
+    res.Headers.CacheControl = "no-store";
+    return Results.Json(new { extraScopes = slack.ExtraScopes() });
+});
 
 // Steam library from Steam's own files on this computer (no API key, no account): installed games, covers, the game
 // being played. Nothing is read while no Steam library widget is on an enabled page.
