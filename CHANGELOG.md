@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.10.3 — 2026-11-30
+
 - Settings: **Connect Spotify** no longer looks like it does nothing. Saving rebuilt the section, which closed the
   Spotify part and put the sign-in link at the top of the Control Deck card, out of view; now the part stays open and
   the link appears under its buttons. The redirect address is shown from the start, with click to copy, since
