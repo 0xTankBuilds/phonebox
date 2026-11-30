@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using PhoneBox.Agent;
 using Xunit;
@@ -560,6 +561,76 @@ public sealed class ClaudeQuotaScheduleTests : IDisposable
         Assert.Equal(desktopOnly, QuotaMonitor.PickCredentials(desktopOnly, null));
         Assert.Equal(desktopOnly, QuotaMonitor.PickCredentials(desktopOnly, "not json"));
         Assert.Null(QuotaMonitor.PickCredentials(null, null));
+        // #994: no file, and a Keychain item without a sign-in: that item, so the card says so
+        Assert.Equal("""{"mcpOAuth":{}}""", QuotaMonitor.PickCredentials(null, """{"mcpOAuth":{}}"""));
+        Assert.Null(QuotaMonitor.PickCredentials(null, "not json"));
+        Assert.Null(QuotaMonitor.PickCredentials(null, "[1]"));
+    }
+
+    [Fact]
+    public async Task AKeychainItemWithoutASignInKeepsTheCardAndTheLogNamesOnlyItsKeys()
+    {
+        // Claude Code 2.1.x can leave the plain item holding only MCP sign-ins (#994)
+        _keychain = """{"mcpOAuth":{"srv|0123":{"accessToken":"mcp-secret","refreshToken":"mcp-refresh"}}}""";
+        var log = new ListLog();
+        var agent = new QuotaMonitor(log)
+        {
+            ClaudeCachePath = Path.Combine(_dir, "claude-quota.json"),
+            CredentialsPath = Creds, // no file
+            HttpHandler = _api,
+            ReadKeychain = () => _keychain,
+        };
+        await agent.ClaudeTickAsync(_t0, default);
+        Assert.Equal(QuotaMonitor.KeychainNoSignIn, Claude(agent).Error);
+        Assert.Equal(0, _api.Calls);
+        var line = Assert.Single(log.Lines);
+        Assert.Contains("mcpOAuth", line);
+        Assert.DoesNotContain("mcp-secret", string.Join("\n", log.Lines));
+        Assert.DoesNotContain("srv|0123", string.Join("\n", log.Lines)); // top-level names only
+
+        // the same state again: said once
+        await agent.ClaudeTickAsync(_t0 + Minute, default);
+        Assert.Single(log.Lines);
+
+        // a plan without a token: the existing message
+        _keychain = """{"claudeAiOauth":{"subscriptionType":"max"}}""";
+        await agent.ClaudeTickAsync(_t0 + 2 * Minute, default);
+        Assert.Equal(QuotaMonitor.NoCliSignIn, Claude(agent).Error);
+        Assert.Equal(2, log.Lines.Count);
+
+        // signing in shows the quota on the next read
+        _keychain = SignInJson("keychain-token", _t0 + 3_600_000);
+        _api.Respond(HttpStatusCode.OK, Usage);
+        await agent.ClaudeTickAsync(_t0 + 3 * Minute, default);
+        Assert.Equal("keychain-token", _api.LastToken);
+        Assert.DoesNotContain("keychain-token", string.Join("\n", log.Lines));
+    }
+
+    [Fact]
+    public async Task NoKeychainItemAndNoFileIsStillNotSetUpAndSaidOnce()
+    {
+        _keychain = null;
+        var log = new ListLog();
+        var agent = new QuotaMonitor(log)
+        {
+            ClaudeCachePath = Path.Combine(_dir, "claude-quota.json"),
+            CredentialsPath = Creds,
+            HttpHandler = _api,
+            ReadKeychain = () => _keychain,
+        };
+        await agent.ClaudeTickAsync(_t0, default);
+        await agent.ClaudeTickAsync(_t0 + 31 * Minute, default);
+        Assert.DoesNotContain(agent.Snapshot(), p => p.Id == "claude");
+        Assert.Single(log.Lines);
+    }
+
+    private sealed class ListLog : ILogger<QuotaMonitor>
+    {
+        public List<string> Lines { get; } = [];
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+            => Lines.Add(formatter(state, exception));
     }
 
     [Fact]

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- macOS, AI quotas: the Claude card no longer disappears when Claude Code's Keychain item holds no claude.ai sign-in
+  (only MCP sign-ins, say); it says so, and `agent.log` names once what the item holds, by its top-level key names
+  and never a value. The token is still only read, never refreshed (#994, report by
+  [lucahenke](https://github.com/lucahenke)).
+
 ## 0.10.4 — 2026-11-30
 
 - Weather: a **Show humidity** option (off by default) adds the relative humidity after the feels-like temperature,

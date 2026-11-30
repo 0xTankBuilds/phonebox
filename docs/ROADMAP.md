@@ -23,6 +23,17 @@ people who proposed or prototyped something are credited in the [changelog](../C
   pairing link" documented in SETUP.md with a "send it only to your own device" note; in the app, "Paste a pairing
   link" (clipboard read on tap, only a complete link, the same confirmation with the check code). No short typed code:
   it can't carry the certificate fingerprint.
+- **Follow the computer lock, sleep and resume on Windows** ([#997](https://github.com/ersinkoc/phonebox/issues/997)):
+  the macOS lock option on Windows too, off by default, over adb on the phone chosen in **Phone to use** only: lock
+  sleeps it, unlock wakes it and brings the panel forward; suspend sends one best-effort sleep key, and resume wakes
+  again a phone the agent put to sleep itself (after unlock when the lock option is on). Never past a secure lock
+  screen. Shutdown stays with Standby `data`: no process starts once the session is ending (#179). Over Wi-Fi, with
+  Standby on, a locked session makes the panel drop its screen hold until unlock.
+- **Notifications: unread count** ([#991](https://github.com/ersinkoc/phonebox/issues/991)): one "last seen" time stored
+  with the notes on the phone; a count in the widget title and a dot on unread notes, read after about 3 s on the open
+  page (screen on, no night screen) or a tap; notes stored before the update count as read. A widget option, off by
+  default, adds a dot on the page's dot / page-bar entry and a count beside the night clock for unread `warn` / `error`
+  notes. Panel only.
 
 ## Contributions in progress
 
@@ -278,10 +289,14 @@ Agreed in principle, not being built in-house. Say so on the issue before starti
   ([#215](https://github.com/ersinkoc/phonebox/issues/215)): needs a documented Antigravity hook that waits for an
   answer, like the one Claude Code has. A permission gate built on undocumented internals could approve the wrong
   thing after an Antigravity update.
-- **Power standby on Android 8+** ([#30](https://github.com/ersinkoc/phonebox/issues/30)): continued from
-  [#32](https://github.com/ersinkoc/phonebox/pull/32) in the draft [#430](https://github.com/ersinkoc/phonebox/pull/430).
 
 ## Waiting on a report
+
+- **Where Claude Code 2.1.x keeps a claude.ai sign-in on macOS** ([#994](https://github.com/ersinkoc/phonebox/issues/994)):
+  the plain Keychain item had no `claudeAiOauth` (the card now says so instead of disappearing). Its top-level key
+  names, the `Claude Code-credentials…` service names, `CLAUDE_CONFIG_DIR` / `CLAUDE_SECURESTORAGE_CONFIG_DIR`, and
+  whether Claude Desktop's Code tab runs tell whether it is a suffixed item (then a Keychain read for the matching
+  folder under Other accounts, with a PRIVACY.md change) or Desktop's rewrite (nothing for PhoneBox to read).
 
 - **Screen blackouts with an NVIDIA card while the agent runs** ([#902](https://github.com/ersinkoc/phonebox/issues/902),
   [#924](https://github.com/ersinkoc/phonebox/issues/924), after [#716](https://github.com/ersinkoc/phonebox/issues/716)): rarer with nvidia-smi off, gone with the agent closed.

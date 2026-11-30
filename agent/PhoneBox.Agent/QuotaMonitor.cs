@@ -123,17 +123,48 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
     /// Of the credentials file and the Keychain item, the sign-in whose token expires later. Claude Code on macOS keeps
     /// and renews its sign-in in the Keychain, so a file another tool or an older version left behind can hold a token
     /// that expired hours ago. Only called once the file's token is missing or expired; without a usable Keychain
-    /// sign-in the file is returned unchanged, so a half-written or signed-out file is still reported as before.
+    /// sign-in the file is returned unchanged, so a half-written or signed-out file is still reported as before. With no
+    /// file, a Keychain item that holds JSON without a sign-in is returned too (#994): Claude Code is set up here, so the
+    /// card says it isn't signed in instead of disappearing.
     /// </summary>
     internal static string? PickCredentials(string? file, string? keychain)
     {
         var fileExpiry = SignInExpiry(file);
         var keychainExpiry = SignInExpiry(keychain);
-        if (keychainExpiry is null) return file;
+        if (keychainExpiry is null) return string.IsNullOrEmpty(file) && JsonObject(keychain) ? keychain : file;
         if (fileExpiry is null) return keychain;
         // 0 is "no expiry given": it is never later than a known one, and a known one never beats it
         if (fileExpiry == 0) return file;
         return keychainExpiry == 0 || keychainExpiry > fileExpiry ? keychain : file;
+    }
+
+    private static bool JsonObject(string? json)
+    {
+        if (string.IsNullOrEmpty(json)) return false;
+        try { using var doc = JsonDocument.Parse(json); return doc.RootElement.ValueKind == JsonValueKind.Object; }
+        catch (JsonException) { return false; }
+    }
+
+    /// <summary>
+    /// What Claude Code's Keychain item holds, for the log: names only, never a value (#994). The top-level key names
+    /// tell a Keychain item without a claude.ai sign-in (only `mcpOAuth`, say) from one with it.
+    /// </summary>
+    internal static string KeychainState(string? json)
+    {
+        if (string.IsNullOrEmpty(json)) return "no Claude Code-credentials item, or the security tool failed or timed out";
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object) return "the item is not a JSON object";
+            if (!doc.RootElement.TryGetProperty("claudeAiOauth", out var o) || o.ValueKind != JsonValueKind.Object)
+            {
+                var keys = doc.RootElement.EnumerateObject().Select(k => k.Name).Take(10)
+                    .Select(k => new string(k.Where(c => !char.IsControl(c)).Take(40).ToArray()));
+                return "no claudeAiOauth sign-in; top-level keys: " + (keys.Any() ? string.Join(", ", keys) : "none");
+            }
+            return string.IsNullOrEmpty(Str(o, "accessToken")) ? "claudeAiOauth without an access token" : "a claude.ai sign-in";
+        }
+        catch (JsonException) { return "the item is not JSON"; }
     }
 
     /// <summary>The addresses in the order to try them: IPv4 first, each family keeping its resolver order.</summary>
@@ -513,6 +544,7 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
     private bool _claudeAwaitingToken;  // expired, missing or refused: only the sign-in is read until it changes
     private long _claudeCredsReadAt;
     private int _claudeUnreadable;      // sign-in files in a row that were not valid JSON
+    private string? _keychainState;     // what the Keychain item held last time, so the log says it once (#994)
 
     /// <summary>The shared schedule: when the next request may go out, and the message to show until then.</summary>
     /// <param name="Refused">Fingerprint (a hash prefix, not the token) of the token Anthropic refused, and when.</param>
@@ -523,6 +555,7 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
 
     private enum ClaudeResult { Ok, Limited, Refused, Offline, Unrecognized, Failed }
 
+    internal const string KeychainNoSignIn = "Claude Code's Keychain item has no claude.ai sign-in; run claude to sign in";
     internal const string NoCliSignIn = "No Claude Code sign-in here; Claude Desktop doesn't share its own. Run claude to sign in";
 
     /// <summary>One pass of the usage loop for Claude, at wall-clock time <paramref name="nowMs"/>.</summary>
@@ -562,9 +595,21 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
         }
         // macOS: Claude Code stores the credentials in the login Keychain (read-only access). It is read when there is
         // no file, and when the file's token is missing or expired: a stale file must not hide a renewed Keychain sign-in.
+        var fromKeychain = false;
         if (KeychainReader() is { } readKeychain
             && (json is null || SignInExpiry(json) is not { } fileExpiry || fileExpiry > 0 && fileExpiry - nowMs < ClaudeTokenMarginMs))
-            json = PickCredentials(json, readKeychain());
+        {
+            var keychain = readKeychain();
+            var state = KeychainState(keychain);
+            if (state != _keychainState)
+            {
+                _keychainState = state;
+                log.LogInformation("claude quota: Claude Code's Keychain item: {State}", state);
+            }
+            var picked = PickCredentials(json, keychain);
+            fromKeychain = picked is not null && ReferenceEquals(picked, keychain);
+            json = picked;
+        }
         if (string.IsNullOrEmpty(json))
         {
             // Claude Code is not set up here
@@ -582,7 +627,7 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
             if (creds.RootElement.ValueKind != JsonValueKind.Object
                 || !creds.RootElement.TryGetProperty("claudeAiOauth", out var o) || o.ValueKind != JsonValueKind.Object)
             {
-                _claude = Keep("Claude", "Not signed in to Claude Code");
+                _claude = Keep("Claude", fromKeychain ? KeychainNoSignIn : "Not signed in to Claude Code");
                 _claudeAwaitingToken = true;
                 return;
             }
