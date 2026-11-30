@@ -1193,7 +1193,21 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.cd.plexChoose": "Plex प्लेलिस्ट चुनें…",
       "s.cd.plexNone": "कोई Plex प्लेलिस्ट नहीं मिली। पहले सर्वर का पता और टोकन सहेजें।",
       "s.cd.plexChecking": "जाँच हो रही है…",
-      "s.cd.plexLoading": "लोड हो रहा है…"
+      "s.cd.plexLoading": "लोड हो रहा है…",
+      "s.area.layout": "खाका",
+      "s.area.data": "विजेट और डेटा",
+      "s.area.connections": "कनेक्शन",
+      "s.area.device": "डिवाइस",
+      "s.area.ai": "एआई एजेंट",
+      "s.area.system": "सिस्टम",
+      "s.idx.more": "सभी अनुभाग",
+      "s.idx.nav": "सेटिंग्स",
+      "s.idx.filter": "सेटिंग फ़िल्टर करें",
+      "s.idx.empty": "कोई सेटिंग नहीं मिली",
+      "s.idx.clear": "साफ़ करें",
+      "s.idx.on": "चालू",
+      "s.idx.off": "बंद",
+      "s.idx.unset": "सेट नहीं"
     },
     "catalog": {
       "MQTT": "MQTT",

@@ -1193,7 +1193,21 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.cd.plexChoose": "Plex 재생목록 선택…",
       "s.cd.plexNone": "Plex 재생목록을 찾을 수 없습니다. 먼저 서버 주소와 토큰을 저장하세요.",
       "s.cd.plexChecking": "확인 중…",
-      "s.cd.plexLoading": "불러오는 중…"
+      "s.cd.plexLoading": "불러오는 중…",
+      "s.area.layout": "레이아웃",
+      "s.area.data": "위젯 및 데이터",
+      "s.area.connections": "연결",
+      "s.area.device": "기기",
+      "s.area.ai": "AI 에이전트",
+      "s.area.system": "시스템",
+      "s.idx.more": "모든 섹션",
+      "s.idx.nav": "설정",
+      "s.idx.filter": "설정 필터",
+      "s.idx.empty": "일치하는 설정 없음",
+      "s.idx.clear": "지우기",
+      "s.idx.on": "켜짐",
+      "s.idx.off": "꺼짐",
+      "s.idx.unset": "설정 안 됨"
     },
     "catalog": {
       "MQTT": "MQTT",

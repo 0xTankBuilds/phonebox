@@ -1193,7 +1193,21 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.cd.plexChoose": "Pilih daftar putar Plex…",
       "s.cd.plexNone": "Daftar putar Plex tidak ditemukan. Simpan dulu alamat server dan token.",
       "s.cd.plexChecking": "Memeriksa…",
-      "s.cd.plexLoading": "Memuat…"
+      "s.cd.plexLoading": "Memuat…",
+      "s.area.layout": "Tata Letak",
+      "s.area.data": "Widget & data",
+      "s.area.connections": "Koneksi",
+      "s.area.device": "Perangkat",
+      "s.area.ai": "Agen AI",
+      "s.area.system": "Sistem",
+      "s.idx.more": "Semua bagian",
+      "s.idx.nav": "Pengaturan",
+      "s.idx.filter": "Saring pengaturan",
+      "s.idx.empty": "Tidak ada pengaturan yang cocok",
+      "s.idx.clear": "Bersihkan",
+      "s.idx.on": "Aktif",
+      "s.idx.off": "Nonaktif",
+      "s.idx.unset": "Belum diatur"
     },
     "catalog": {
       "MQTT": "MQTT",

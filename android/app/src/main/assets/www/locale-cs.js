@@ -1193,7 +1193,21 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.cd.plexChoose": "Vyberte playlist Plex…",
       "s.cd.plexNone": "Nebyly nalezeny žádné playlisty Plex. Nejprve uložte adresu serveru a token.",
       "s.cd.plexChecking": "Kontroluje se…",
-      "s.cd.plexLoading": "Načítá se…"
+      "s.cd.plexLoading": "Načítá se…",
+      "s.area.layout": "Layout",
+      "s.area.data": "Widgety a data",
+      "s.area.connections": "Připojení",
+      "s.area.device": "Zařízení",
+      "s.area.ai": "AI agenti",
+      "s.area.system": "Systém",
+      "s.idx.more": "Všechny sekce",
+      "s.idx.nav": "Nastavení",
+      "s.idx.filter": "Filtrovat nastavení",
+      "s.idx.empty": "Žádné nastavení neodpovídá",
+      "s.idx.clear": "Vymazat",
+      "s.idx.on": "Zapnuto",
+      "s.idx.off": "Vypnuto",
+      "s.idx.unset": "Nenastaveno"
     },
     "catalog": {
       "MQTT": "MQTT",

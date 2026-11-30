@@ -13,6 +13,11 @@
   (only MCP sign-ins, say); it says so, and `agent.log` names once what the item holds, by its top-level key names
   and never a value. The token is still only read, never refreshed (#994, report by
   [lucahenke](https://github.com/lucahenke)).
+- Settings: a grouped index of every setting beside one open setting, at `#s/<area>/<setting>` (Back and bookmarks
+  work), each closed entry showing its state (secrets never, only "On" / "Off" or an allowed value such as the
+  weather city) and a filter over names and values. The six old section addresses, the landing page and the single
+  Save are unchanged, and a save or a language change keeps your place (#967, #996,
+  [Pacoaldev](https://github.com/Pacoaldev)).
 
 ## 0.10.4 — 2026-11-30
 

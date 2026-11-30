@@ -1188,7 +1188,21 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.cd.plexChoose": "Alege un playlist Plex…",
       "s.cd.plexNone": "Nu s-au găsit playlisturi Plex. Salvează mai întâi adresa serverului și tokenul.",
       "s.cd.plexChecking": "Se verifică…",
-      "s.cd.plexLoading": "Se încarcă…"
+      "s.cd.plexLoading": "Se încarcă…",
+      "s.area.layout": "Aspect",
+      "s.area.data": "Widgeturi și date",
+      "s.area.connections": "Conexiuni",
+      "s.area.device": "Dispozitiv",
+      "s.area.ai": "Agenți AI",
+      "s.area.system": "Sistem",
+      "s.idx.more": "Toate secțiunile",
+      "s.idx.nav": "Setări",
+      "s.idx.filter": "Filtrează setările",
+      "s.idx.empty": "Nicio setare nu corespunde",
+      "s.idx.clear": "Golește",
+      "s.idx.on": "Pornit",
+      "s.idx.off": "Oprit",
+      "s.idx.unset": "Nesetat"
     },
     "catalog": {
       "MQTT": "MQTT",

@@ -1193,7 +1193,21 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.cd.plexChoose": "Виберіть плейлист Plex…",
       "s.cd.plexNone": "Плейлисти Plex не знайдено. Спершу збережіть адресу сервера й токен.",
       "s.cd.plexChecking": "Перевірка…",
-      "s.cd.plexLoading": "Завантаження…"
+      "s.cd.plexLoading": "Завантаження…",
+      "s.area.layout": "Розкладка",
+      "s.area.data": "Віджети та дані",
+      "s.area.connections": "Підключення",
+      "s.area.device": "Пристрій",
+      "s.area.ai": "ШІ-агенти",
+      "s.area.system": "Система",
+      "s.idx.more": "Усі розділи",
+      "s.idx.nav": "Налаштування",
+      "s.idx.filter": "Фільтр налаштувань",
+      "s.idx.empty": "Жодне налаштування не збігається",
+      "s.idx.clear": "Очистити",
+      "s.idx.on": "Увімкнено",
+      "s.idx.off": "Вимкнено",
+      "s.idx.unset": "Не задано"
     },
     "catalog": {
       "MQTT": "MQTT",

@@ -546,7 +546,21 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.cd.plexChoose": "Bir Plex çalma listesi seçin…",
       "s.cd.plexNone": "Plex çalma listesi bulunamadı. Önce sunucu adresini ve jetonu kaydedin.",
       "s.cd.plexChecking": "Denetleniyor…",
-      "s.cd.plexLoading": "Yükleniyor…"
+      "s.cd.plexLoading": "Yükleniyor…",
+      "s.area.layout": "Düzen",
+      "s.area.data": "Widget'lar ve veriler",
+      "s.area.connections": "Bağlantılar",
+      "s.area.device": "Cihaz",
+      "s.area.ai": "AI ajanları",
+      "s.area.system": "Sistem",
+      "s.idx.more": "Tüm bölümler",
+      "s.idx.nav": "Ayarlar",
+      "s.idx.filter": "Ayarları filtrele",
+      "s.idx.empty": "Eşleşen ayar yok",
+      "s.idx.clear": "Temizle",
+      "s.idx.on": "Açık",
+      "s.idx.off": "Kapalı",
+      "s.idx.unset": "Ayarlanmadı"
     },
     "catalog": {
       "MQTT": "MQTT",

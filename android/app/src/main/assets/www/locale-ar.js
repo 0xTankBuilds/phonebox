@@ -1193,7 +1193,21 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.cd.plexChoose": "اختر قائمة تشغيل Plex…",
       "s.cd.plexNone": "لم يتم العثور على قوائم تشغيل Plex. احفظ عنوان الخادم والرمز أولاً.",
       "s.cd.plexChecking": "جارٍ الفحص…",
-      "s.cd.plexLoading": "جارٍ التحميل…"
+      "s.cd.plexLoading": "جارٍ التحميل…",
+      "s.area.layout": "التخطيط",
+      "s.area.data": "العناصر والبيانات",
+      "s.area.connections": "الاتصالات",
+      "s.area.device": "الجهاز",
+      "s.area.ai": "وكلاء الذكاء الاصطناعي",
+      "s.area.system": "النظام",
+      "s.idx.more": "كل الأقسام",
+      "s.idx.nav": "الإعدادات",
+      "s.idx.filter": "تصفية الإعدادات",
+      "s.idx.empty": "لا توجد إعدادات مطابقة",
+      "s.idx.clear": "مسح",
+      "s.idx.on": "مفعّل",
+      "s.idx.off": "متوقف",
+      "s.idx.unset": "غير محدد"
     },
     "catalog": {
       "MQTT": "MQTT",

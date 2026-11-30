@@ -1193,7 +1193,21 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.cd.plexChoose": "選擇 Plex 播放清單…",
       "s.cd.plexNone": "找不到 Plex 播放清單。請先儲存伺服器位址和權杖。",
       "s.cd.plexChecking": "正在檢查…",
-      "s.cd.plexLoading": "正在載入…"
+      "s.cd.plexLoading": "正在載入…",
+      "s.area.layout": "佈局",
+      "s.area.data": "小工具與資料",
+      "s.area.connections": "連線",
+      "s.area.device": "裝置",
+      "s.area.ai": "AI 代理",
+      "s.area.system": "系統",
+      "s.idx.more": "所有區段",
+      "s.idx.nav": "設定",
+      "s.idx.filter": "篩選設定",
+      "s.idx.empty": "沒有符合的設定",
+      "s.idx.clear": "清除",
+      "s.idx.on": "開啟",
+      "s.idx.off": "關閉",
+      "s.idx.unset": "未設定"
     },
     "catalog": {
       "MQTT": "MQTT",

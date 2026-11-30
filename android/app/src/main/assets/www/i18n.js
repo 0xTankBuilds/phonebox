@@ -443,6 +443,20 @@
       's.nav.webhooks': 'Webhooks',
       's.nav.general': 'General',
       's.nav.advanced': 'Advanced',
+      's.area.layout': 'Layout',
+      's.area.data': 'Widgets & data',
+      's.area.connections': 'Connections',
+      's.area.device': 'Device',
+      's.area.ai': 'AI agents',
+      's.area.system': 'System',
+      's.idx.more': 'All sections',
+      's.idx.nav': 'Settings', // names the list of settings for a screen reader
+      's.idx.filter': 'Filter settings',
+      's.idx.empty': 'No setting matches',
+      's.idx.clear': 'Clear',
+      's.idx.on': 'On',
+      's.idx.off': 'Off',
+      's.idx.unset': 'Not set',
       's.pages.lead': 'Each page is a 12 × 6 grid of widgets. Pick a page on the left, arrange its widgets on the phone below and set their options. Drag pages to reorder them; the first one is the home page the panel returns to when idle. On the phone, swipe, use the volume keys, or tap a dot to go to its page (or slide along the dots to pick one); tap the current dot or the grid button next to the dots, or long-press an empty part of a page, for an overview of all pages.',
       's.pages.layout': 'Layout',
       's.pages.livePreview': 'Live preview',
@@ -1814,6 +1828,7 @@
     },
 
     de: {
+      's.idx.nav': 'Einstellungen',
       's.phoneMic.title': 'Telefonmikrofon',
       's.phoneMic.enable': 'Das Mikrofon des Telefons als Computermikrofon verwenden',
       's.phoneMic.hint': 'Das Mikrofon des Telefons wird in ein virtuelles Kabel wie VB-CABLE abgespielt; Apps wählen das andere Ende des Kabels (CABLE Output) als Mikrofon. Einrichten prüft das Kabel, lädt scrcpy-server 5.0.1 von GitHub, falls er fehlt, und schaltet das Mikrofon ein. Das Telefon muss per USB verbunden sein. Weitere Optionen: Erweitert › JSON (phoneMic).',
@@ -2432,6 +2447,7 @@
     },
 
     fr: {
+      's.idx.nav': 'Paramètres',
       's.phoneMic.title': 'Micro du téléphone',
       's.phoneMic.enable': 'Utiliser le micro du téléphone comme micro de l\'ordinateur',
       's.phoneMic.hint': 'Le micro du téléphone est joué dans un câble virtuel comme VB-CABLE ; les applications choisissent l\'autre extrémité du câble (CABLE Output) comme micro. Configurer vérifie le câble, télécharge scrcpy-server 5.0.1 depuis GitHub s\'il manque et active le micro. Le téléphone doit être branché en USB. Autres options : Avancé › JSON (phoneMic).',
@@ -3050,6 +3066,7 @@
     },
 
     es: {
+      's.idx.nav': 'Ajustes',
       's.phoneMic.title': 'Micrófono del teléfono',
       's.phoneMic.enable': 'Usar el micrófono del teléfono como micrófono del ordenador',
       's.phoneMic.hint': 'El micrófono del teléfono se reproduce en un cable virtual como VB-CABLE; las aplicaciones eligen el otro extremo del cable (CABLE Output) como micrófono. Configurar comprueba el cable, descarga scrcpy-server 5.0.1 de GitHub si falta y activa el micrófono. El teléfono debe estar conectado por USB. Más opciones: Avanzado › JSON (phoneMic).',
@@ -3668,6 +3685,7 @@
     },
 
     it: {
+      's.idx.nav': 'Impostazioni',
       's.phoneMic.title': 'Microfono del telefono',
       's.phoneMic.enable': 'Usa il microfono del telefono come microfono del computer',
       's.phoneMic.hint': 'Il microfono del telefono viene riprodotto in un cavo virtuale come VB-CABLE; le app scelgono l\'altra estremità del cavo (CABLE Output) come microfono. Configura controlla il cavo, scarica scrcpy-server 5.0.1 da GitHub se manca e attiva il microfono. Il telefono deve essere collegato via USB. Altre opzioni: Avanzate › JSON (phoneMic).',
@@ -4286,6 +4304,7 @@
     },
 
     pt: {
+      's.idx.nav': 'Configurações',
       's.phoneMic.title': 'Microfone do telemóvel',
       's.phoneMic.enable': 'Usar o microfone do telemóvel como microfone do computador',
       's.phoneMic.hint': 'O microfone do telemóvel é reproduzido num cabo virtual como o VB-CABLE; as aplicações escolhem a outra ponta do cabo (CABLE Output) como microfone. Configurar verifica o cabo, transfere o scrcpy-server 5.0.1 do GitHub se faltar e liga o microfone. O telemóvel tem de estar ligado por USB. Mais opções: Avançado › JSON (phoneMic).',
@@ -4904,6 +4923,7 @@
     },
 
     'pt-BR': {
+      's.idx.nav': 'Configurações',
       's.phoneMic.title': 'Microfone do celular',
       's.phoneMic.enable': 'Usar o microfone do celular como microfone do computador',
       's.phoneMic.hint': 'O microfone do celular toca em um cabo virtual como o VB-CABLE; os apps escolhem a outra ponta do cabo (CABLE Output) como microfone. Configurar verifica o cabo, baixa o scrcpy-server 5.0.1 do GitHub se estiver faltando e liga o microfone. O celular precisa estar no USB. Mais opções: Avançado › JSON (phoneMic).',
@@ -6022,6 +6042,7 @@
     },
 
     nl: {
+      's.idx.nav': 'Instellingen',
       's.phoneMic.title': 'Telefoonmicrofoon',
       's.phoneMic.enable': 'De microfoon van de telefoon als computermicrofoon gebruiken',
       's.phoneMic.hint': 'De microfoon van de telefoon speelt af in een virtuele kabel zoals VB-CABLE; apps kiezen het andere eind van de kabel (CABLE Output) als microfoon. Instellen controleert de kabel, downloadt scrcpy-server 5.0.1 van GitHub als die ontbreekt en zet de microfoon aan. De telefoon moet via USB verbonden zijn. Meer opties: Geavanceerd › JSON (phoneMic).',
@@ -6640,6 +6661,7 @@
     },
 
     pl: {
+      's.idx.nav': 'Ustawienia',
       's.phoneMic.title': 'Mikrofon telefonu',
       's.phoneMic.enable': 'Używaj mikrofonu telefonu jako mikrofonu komputera',
       's.phoneMic.hint': 'Mikrofon telefonu jest odtwarzany do wirtualnego kabla, takiego jak VB-CABLE; aplikacje wybierają drugi koniec kabla (CABLE Output) jako mikrofon. Konfiguruj sprawdza kabel, pobiera scrcpy-server 5.0.1 z GitHuba, jeśli go brakuje, i włącza mikrofon. Telefon musi być podłączony przez USB. Więcej opcji: Zaawansowane › JSON (phoneMic).',
@@ -7258,6 +7280,7 @@
     },
 
     ru: {
+      's.idx.nav': 'Настройки',
       's.phoneMic.title': 'Микрофон телефона',
       's.phoneMic.enable': 'Использовать микрофон телефона как микрофон компьютера',
       's.phoneMic.hint': 'Звук с микрофона телефона воспроизводится в виртуальный кабель, например VB-CABLE; приложения выбирают другой конец кабеля (CABLE Output) как микрофон. «Настроить» проверяет кабель, скачивает scrcpy-server 5.0.1 с GitHub, если его нет, и включает микрофон. Телефон должен быть подключён по USB. Другие параметры: Дополнительно › JSON (phoneMic).',
@@ -7876,6 +7899,7 @@
     },
 
     el: {
+      's.idx.nav': 'Ρυθμίσεις',
       's.phoneMic.title': 'Μικρόφωνο τηλεφώνου',
       's.phoneMic.enable': 'Χρήση του μικροφώνου του τηλεφώνου ως μικρόφωνο του υπολογιστή',
       's.phoneMic.hint': 'Το μικρόφωνο του τηλεφώνου αναπαράγεται σε ένα εικονικό καλώδιο όπως το VB-CABLE· οι εφαρμογές επιλέγουν την άλλη άκρη του καλωδίου (CABLE Output) ως μικρόφωνο. Η Ρύθμιση ελέγχει το καλώδιο, κατεβάζει το scrcpy-server 5.0.1 από το GitHub αν λείπει και ενεργοποιεί το μικρόφωνο. Το τηλέφωνο πρέπει να είναι συνδεδεμένο με USB. Περισσότερες επιλογές: Για προχωρημένους › JSON (phoneMic).',
@@ -8982,6 +9006,7 @@
       's.opencode.shareSessionTitles': 'Εμφάνιση των τίτλων συνεδριών OpenCode στο τηλέφωνο (το OpenCode τους βγάζει από τη συνομιλία)',
     },
     vi: {
+      's.idx.nav': 'Cài đặt',
       's.phoneMic.title': 'Mic điện thoại',
       's.phoneMic.enable': 'Dùng micro của điện thoại làm micro cho máy tính',
       's.phoneMic.hint': 'Tiếng từ mic điện thoại được phát vào một cáp ảo như VB-CABLE; các ứng dụng chọn đầu kia của cáp (CABLE Output) làm micro. Nút Cài đặt kiểm tra cáp ảo, tải scrcpy-server 5.0.1 từ GitHub nếu chưa có, rồi bật mic. Điện thoại phải cắm qua USB. Thêm tùy chọn: Nâng cao › JSON (phoneMic).',
@@ -10065,6 +10090,7 @@
       's.wh.payloadHintFull': 'Payload JSON có thể mang <code>value</code>, <code>title</code>, <code>sub</code>, <code>unit</code>, <code>icon</code>, <code>color</code>, <code>level</code> (ok / warn / error), <code>progress</code> (0&ndash;1 hoặc 0&ndash;100), <code>items</code> (một danh sách) và <code>ttl</code> (giây). Văn bản thuần hoặc một con số cũng dùng được. Thông báo nhận <code>title</code>, <code>text</code>, <code>level</code>, <code>vibrate</code>, <code>seconds</code>, <code>wake</code> (làm sáng màn hình ban đêm) và <code>page</code> (chuyển sang trang đó).',
     },
     zh: {
+      's.idx.nav': '设置',
       's.phoneMic.title': '手机麦克风',
       's.phoneMic.enable': '将手机的麦克风用作电脑麦克风',
       's.phoneMic.hint': '手机麦克风的声音会播放到虚拟音频线(如 VB-CABLE)中;应用选择音频线的另一端(CABLE Output)作为麦克风。“设置”会检查音频线,如缺少则从 GitHub 下载 scrcpy-server 5.0.1,然后开启麦克风。手机须通过 USB 连接。更多选项:高级 › JSON(phoneMic)。',
