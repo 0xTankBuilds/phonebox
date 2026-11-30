@@ -154,6 +154,10 @@ APIs are available. Do not interpret cross-platform compilation as native featur
 
 Listening is an explicit desktop opt-in and a user-started phone action. It streams default-output loopback PCM to the
 phone (on Linux the default output's monitor through `parec`, on PipeWire only, as 16-bit stereo; silence is not sent), stops when its widget leaves view, and allows at most two listeners. The agent streams only to a phone that shows a Listen to PC audio widget on an enabled page, and a slow phone gets the newest audio (old packets are dropped) rather than a growing delay. On Linux the opt-in is its own switch (`controls.linuxListening`, off by default), and KDE Plasma's tray shows the capture as microphone use. Enabling it does not reroute other apps.
+On Windows, **Settings › Control Deck › Output to listen to** can pick another playback device, for example a virtual
+cable (VB-Cable's `CABLE Input`) that applications play into, so their sound reaches the phone without the PC's
+speakers. If the chosen output is not there when listening starts, nothing is sent: the agent does not fall back to
+another one. If it goes away while listening, the phone hears silence until listening stops.
 Listening and all control requests retain existing USB/LAN authentication boundaries. Spotify sign-in and private task
 output are not exposed over LAN. Long control POSTs have a thirty-second phone timeout; after a submitted command
 loses its response, the app reports an unknown result rather than retrying a possibly non-idempotent action over Wi-Fi.

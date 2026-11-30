@@ -20,7 +20,7 @@ const DEMO_NAMES = [
   '⌨️ Terminal', '📝 VS Code', '🌐 Browser', '📁 Files', '🎧 Spotify', '💬 Discord', '✂️ Snip',
   '📊 Task Manager', '🔇 Mute', '🌙 Screen Off', '🔒 Lock', '⚙️ Settings',
   // adapter and device names reported by the machine
-  'Intel(R) Ethernet Controller I225-V', 'Intel(R) Wi-Fi 6E AX211 160MHz', 'WireGuard Tunnel',
+  'Intel(R) Ethernet Controller I225-V', 'Intel(R) Wi-Fi 6E AX211 160MHz', 'WireGuard Tunnel', 'Desk speakers',
   'UMIDIGI BISON · connected now over USB · WebView 134',
   'samsung SM-X200 · seen 2 min ago over Wi-Fi · WebView 134',
   '0.9.16 (up to date)',
