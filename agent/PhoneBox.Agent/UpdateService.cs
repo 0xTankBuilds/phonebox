@@ -165,7 +165,11 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
             {
                 attempted = true;
                 // a phone that refuses the app must not keep the agent itself from updating
-                try { await UpdatePhoneAsync(ct); }
+                try
+                {
+                    // nothing installed and nothing failed, because no phone here has the app: say so next to the update
+                    if (await UpdatePhoneAsync(ct) is { } note) { failed = true; _error = note; }
+                }
                 catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
                 {
                     failed = true;
@@ -248,7 +252,12 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         }
     }
 
-    private async Task UpdatePhoneAsync(CancellationToken ct)
+    /// <summary>
+    /// Replaces the app on the connected phones that have it. A phone without the app is never given it here (#951):
+    /// having USB debugging on is no consent to an install, and Install the phone app is the way to put it there.
+    /// </summary>
+    /// <returns>Why no phone was updated, when the only phones found do not have the app; otherwise null.</returns>
+    private async Task<string?> UpdatePhoneAsync(CancellationToken ct)
     {
         _state = "updating phone app";
         // decided before the download: a phone that already has the new app can report it while the APK downloads,
@@ -259,7 +268,12 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         var connected = adb.Devices.Split(", ", StringSplitOptions.RemoveEmptyEntries);
         var retry = _phoneRetryFor == _latest.Version ? _phoneRetry : [];
         var targets = PhoneTargets(connected, appCurrent, retry);
+        // the phones that "Phone to use" leaves out are not updated: name them, so the log says why
+        foreach (var other in adb.AllDevices.Except(connected).Where(d => !cfg.Get().IgnoredDeviceSerials.Contains(d, StringComparer.Ordinal)))
+            SkipOnce(other, "Settings › Phone connection › Phone to use names another phone");
         var attempted = new HashSet<string>();
+        var updated = 0;
+        var withoutApp = new List<string>();
         var failed = new List<(string Serial, string Why)>();
         foreach (var serial in targets)
         {
@@ -267,12 +281,27 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
             string output;
             try
             {
-                // updated another way meanwhile (by hand, or from a store): nothing to install, and no retry left (#353)
-                var current = AppCurrentOn(await InstalledDumpAsync(adbExe, serial, ct), _latest.Version);
+                // asked here every time: the adb loop's "app missing" also covers a "pm path" that failed, so it is no proof
+                var dump = await InstalledDumpAsync(adbExe, serial, ct);
                 if (!cfg.Get().UsesUsbDevice(serial)) continue;
-                attempted.Add(serial);
-                if (current)
+                var installed = AppInstalledOn(dump);
+                // no answer from the phone: not installed on a guess, and it stays pending, so the next round asks again
+                if (installed is null)
                 {
+                    SkipOnce(serial, "adb did not say which app version it has; it is tried again later");
+                    continue;
+                }
+                attempted.Add(serial);
+                if (installed == false)
+                {
+                    withoutApp.Add(serial);
+                    SkipOnce(serial, "the PhoneBox app is not installed there, and an update never installs it (Settings › General › Install the phone app does)");
+                    continue;
+                }
+                // updated another way meanwhile (by hand, or from a store): nothing to install, and no retry left (#353)
+                if (AppCurrentOn(dump, _latest.Version))
+                {
+                    updated++;
                     log.LogInformation("phone app on {Serial} is already {Version}", serial, _latest.Version);
                     continue;
                 }
@@ -290,6 +319,7 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
                 failed.Add((serial, output.Trim().Split('\n').LastOrDefault() ?? ""));
                 continue;
             }
+            updated++;
             log.LogInformation("phone app on {Serial} updated to {Version}", serial, _latest.Version);
             try { await Run(adbExe, ["-s", serial, "shell", "am", "start", "-n", AdbReverse.PanelActivity], ct); }
             catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
@@ -301,7 +331,21 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         _phoneRetryFor = _latest.Version;
         // a phone that failed keeps the update pending (Status), whatever version the other phones report
         if (failed.Count > 0) throw new InvalidOperationException("phone update failed on " + string.Join("; ", failed.Select(f => $"{f.Serial}: {f.Why}")));
-        if (attempted.Count > 0) AppVersion = _latest.Version;
+        // only a phone that has the new app now says the app is current: a skipped one changes nothing
+        if (updated > 0) AppVersion = _latest.Version;
+        return updated == 0 && withoutApp.Count > 0
+            ? $"The phone app was not updated: {string.Join(", ", withoutApp)} {(withoutApp.Count == 1 ? "does" : "do")} not have it. "
+              + "An update only replaces an installed app; Settings › General › Install the phone app installs it."
+            : null;
+    }
+
+    // the phones already named in the log as skipped for this release, so the once-a-minute loop says it once
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> _skipLogged = new();
+
+    private void SkipOnce(string serial, string why)
+    {
+        if (_skipLogged.TryAdd($"{_latest?.Version}|{serial}|{why}", 0))
+            log.LogInformation("phone app on {Serial} not updated: {Why}", serial, why);
     }
 
     // Next to PhoneBox.app, so the swap is a rename on one volume.
@@ -691,6 +735,16 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         !output.Contains("Success", StringComparison.Ordinal)
         && !output.Contains("INSTALL_FAILED_", StringComparison.Ordinal)
         && !output.Contains("INSTALL_PARSE_FAILED_", StringComparison.Ordinal);
+
+    /// <summary>
+    /// Whether "dumpsys package" output shows the app installed: true with a version in it, false only when the phone
+    /// says it has no such package, and null for anything else (no answer, or an adb error such as "device offline"),
+    /// which leaves the phone pending rather than counting it as a phone without the app.
+    /// </summary>
+    internal static bool? AppInstalledOn(string dumpsys) =>
+        System.Text.RegularExpressions.Regex.IsMatch(dumpsys, @"versionName=\S") ? true
+        : dumpsys.Contains("Unable to find package", StringComparison.Ordinal) ? false
+        : null;
 
     /// <summary>The app's version in "dumpsys package" output is the latest release or newer.</summary>
     internal static bool AppCurrentOn(string dumpsys, string latest) =>

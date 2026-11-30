@@ -8,7 +8,11 @@
   Spotify asks for it when the app is created, and **Check Spotify connection** says "Not connected" instead of
   sending you to the desktop settings you are already in (#914, #933, reports by [Ruu-D](https://github.com/Ruu-D)
   and [herbet1020](https://github.com/herbet1020)).
-
+- Phone app updates: an update now only replaces the app on a phone that has it. A phone on adb without the app,
+  such as a second phone or an Android TV with network debugging on, was given a first install when it was the one
+  chosen in **Phone to use**; now it is skipped, the log names each phone the update skips and why, and the
+  update says so when no phone with the app is connected. **Install the phone app** stays the only way to install it
+  (#951, report by [harafuhub](https://github.com/harafuhub)).
 - Now Playing: seeking with the arrow keys or Page Up / Page Down while a song plays works again. The panel sent a
   position with a fraction, which the agent refused, so the song stayed where it was; every seek from the bar is now
   sent in whole milliseconds (#939, [IzhanGV](https://github.com/IzhanGV)).
