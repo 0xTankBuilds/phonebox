@@ -579,10 +579,25 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
 
     private IReadOnlyList<string> Chosen() => config?.Get().Ping.Adapters ?? [];
 
-    /// <summary>Whether the network meters count this adapter: the chosen ones by name, or else the automatic choice.</summary>
-    internal static bool Counted(string name, string description, NetworkInterfaceType type, IReadOnlyList<string> chosen)
+    /// <summary>
+    /// What Windows says about an interface (MIB_IF_ROW2.InterfaceAndOperStatusFlags): a hardware adapter, a filter
+    /// module on top of one, and whether a connector is present. Null off Windows, or when Windows does not say.
+    /// </summary>
+    internal readonly record struct IfFlags(bool Hardware, bool Filter, bool Connector);
+
+    /// <summary>
+    /// Whether the network meters count this adapter: the chosen ones by name, or else the automatic choice. Since .NET 9
+    /// the adapter list on Windows also holds the NDIS filter modules stacked on an adapter ("…-WFP Native MAC Layer
+    /// LightWeight Filter-0000", "…-QoS Packet Scheduler-0000", Npcap) and the hidden WAN Miniports. They look like
+    /// connected Ethernet, and a filter row carries its adapter's own byte counters, so the same traffic was added up
+    /// four or five times (#968, #169, #636). A filter row is never counted, not even when picked by name; in the
+    /// automatic choice, neither is a row that is neither hardware nor has a connector.
+    /// </summary>
+    internal static bool Counted(string name, string description, NetworkInterfaceType type, IReadOnlyList<string> chosen, IfFlags? flags = null)
     {
+        if (flags is { Filter: true }) return false;
         if (chosen.Count > 0) return chosen.Contains(name, StringComparer.OrdinalIgnoreCase);
+        if (flags is { Hardware: false, Connector: false }) return false;
         if (type is not (NetworkInterfaceType.Ethernet or NetworkInterfaceType.Wireless80211 or NetworkInterfaceType.GigabitEthernet)) return false;
         var d = description + " " + name;
         if (!OperatingSystem.IsWindows() && (name.StartsWith("docker") || name.StartsWith("veth") || name.StartsWith("br-")
@@ -593,11 +608,57 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
             || d.Contains("Bluetooth", StringComparison.OrdinalIgnoreCase));
     }
 
-    /// <summary>Connected adapters for Settings › Ping & network (names and descriptions only; local page).</summary>
+    /// <summary>
+    /// Connected adapters for Settings › Ping & network (names and descriptions only; local page). Filter modules are
+    /// left out: they are layers of an adapter that is listed, and picking one would count nothing.
+    /// </summary>
     public static IReadOnlyList<object> Adapters(IReadOnlyList<string> chosen) => NetworkInterface.GetAllNetworkInterfaces()
         .Where(ni => ni.OperationalStatus == OperationalStatus.Up && ni.NetworkInterfaceType != NetworkInterfaceType.Loopback)
-        .Select(ni => (object)new { name = ni.Name, description = ni.Description, auto = Counted(ni.Name, ni.Description, ni.NetworkInterfaceType, []) })
+        .Select(ni => (ni, flags: FlagsOf(ni.Id)))
+        .Where(x => x.flags is not { Filter: true })
+        .Select(x => (object)new { name = x.ni.Name, description = x.ni.Description, auto = Counted(x.ni.Name, x.ni.Description, x.ni.NetworkInterfaceType, [], x.flags) })
         .ToList();
+
+    // interfaces keep their GUID and their kind, so Windows is asked once per interface; only an answer is kept, so an
+    // interface that was gone for a moment (no answer) is asked again on the next reading instead of passing unfiltered
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, IfFlags> _ifFlags = new();
+
+    /// <summary>The Windows flags of the interface with this id (its GUID), or null off Windows or when not found.</summary>
+    internal static IfFlags? FlagsOf(string id)
+    {
+        if (!OperatingSystem.IsWindows()) return null;
+        if (_ifFlags.TryGetValue(id, out var known)) return known;
+        if (ReadFlags(id) is not { } read) return null;
+        _ifFlags[id] = read;
+        return read;
+    }
+
+    // MIB_IF_ROW2 (netioapi.h) on 64-bit Windows, the only Windows the agent ships for: 1352 bytes, the
+    // InterfaceAndOperStatusFlags byte at 1152 (bit 0 HardwareInterface, bit 1 FilterInterface, bit 2 ConnectorPresent)
+    internal const int IfRow2Size = 1352, IfRow2FlagsOffset = 1152;
+
+    private static IfFlags? ReadFlags(string id)
+    {
+        if (!Guid.TryParse(id, out var guid) || IntPtr.Size != 8) return null;
+        var row = Marshal.AllocHGlobal(IfRow2Size);
+        try
+        {
+            if (ConvertInterfaceGuidToLuid(in guid, out var luid) != 0) return null;
+            for (var i = 0; i < IfRow2Size; i += 8) Marshal.WriteInt64(row, i, 0);
+            Marshal.WriteInt64(row, 0, (long)luid); // InterfaceLuid comes first: GetIfEntry2 looks the row up by it
+            if (GetIfEntry2(row) != 0) return null;
+            var f = Marshal.ReadByte(row, IfRow2FlagsOffset);
+            return new IfFlags(Hardware: (f & 1) != 0, Filter: (f & 2) != 0, Connector: (f & 4) != 0);
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException) { return null; }
+        finally { Marshal.FreeHGlobal(row); }
+    }
+
+    [DllImport("iphlpapi.dll")]
+    private static extern int ConvertInterfaceGuidToLuid(in Guid interfaceGuid, out ulong interfaceLuid);
+
+    [DllImport("iphlpapi.dll")]
+    private static extern int GetIfEntry2(IntPtr row);
 
     private static Dictionary<string, (long Rx, long Tx)> NetBytes(IReadOnlyList<string> chosen)
     {
@@ -605,7 +666,7 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
         foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
         {
             if (ni.OperationalStatus != OperationalStatus.Up) continue;
-            if (!Counted(ni.Name, ni.Description, ni.NetworkInterfaceType, chosen)) continue;
+            if (!Counted(ni.Name, ni.Description, ni.NetworkInterfaceType, chosen, FlagsOf(ni.Id))) continue;
             try
             {
                 var s = ni.GetIPStatistics();
