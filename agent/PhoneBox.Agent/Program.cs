@@ -1134,6 +1134,31 @@ app.MapGet("/api/workbuddy/hook", () => Results.Json(new { installed = WorkBuddy
 app.MapPost("/api/workbuddy/hook", (ConfigStore cfg) => WorkBuddyHook.Configure(true, Port, cfg.Get().WorkBuddy.TimeoutSec) is { } err ? Results.BadRequest(new { error = err }) : Results.Ok());
 app.MapDelete("/api/workbuddy/hook", (ConfigStore cfg) => WorkBuddyHook.Configure(false, Port, cfg.Get().WorkBuddy.TimeoutSec) is { } err ? Results.BadRequest(new { error = err }) : Results.Ok());
 
+// Pi and Gentle Shell approve through a Pi extension PhoneBox writes into the agent's extensions folder: a tool call
+// that changes something waits for the phone, and only a Deny blocks it (no phone, no answer or PhoneBox closed leaves
+// the call alone, so the extension can stop a tool but never run one).
+app.MapPost(PiHook.Endpoint, async (HttpRequest req, ConfigStore cfg, ApprovalStore approvals, SessionMonitor sessions) =>
+{
+    JsonElement input;
+    try { using var doc = await JsonDocument.ParseAsync(req.Body, cancellationToken: req.HttpContext.RequestAborted); input = doc.RootElement.Clone(); }
+    catch (JsonException) { return Results.Text(""); }
+    var output = await PiHook.HandleAsync(input, cfg, approvals, sessions, req.HttpContext.RequestAborted);
+    return output is null ? Results.Text("") : Results.Json(output);
+});
+// installed while any agent folder has the file, so Remove stays reachable when one of them couldn't be written
+app.MapGet("/api/pi/hook", () =>
+{
+    var targets = PiHook.Targets();
+    return Results.Json(new
+    {
+        installed = targets.Any(t => t.Installed),
+        path = (targets.FirstOrDefault(t => t.Installed) ?? targets[0]).Path,
+        paths = targets,
+    });
+});
+app.MapPost("/api/pi/hook", (ConfigStore cfg) => PiHook.ConfigureAll(true, Port, cfg.Get().Claude.TimeoutSec) is { } err ? Results.BadRequest(new { error = err }) : Results.Ok());
+app.MapDelete("/api/pi/hook", (ConfigStore cfg) => PiHook.ConfigureAll(false, Port, cfg.Get().Claude.TimeoutSec) is { } err ? Results.BadRequest(new { error = err }) : Results.Ok());
+
 // Permission prompts waiting for the phone (posted by an AI coding agent hook).
 // now is this agent's clock in epoch ms: the phone's countdown and lock check compare the
 // cards' expiresAt against the agent's now (via its own clock plus the offset), so a phone

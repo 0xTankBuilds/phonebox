@@ -597,6 +597,24 @@ If the phone does not answer, WorkBuddy keeps its own approval flow.
 **Show WorkBuddy sessions** is a separate switch. It reads the live process status files under `~/.workbuddy/sessions`
 and displays the workspace name and activity. No chat titles or conversation text are read from those files.
 
+Pi and Gentle Shell ask through a Pi extension, not another session source: they share one session format and one
+reader, so a machine with both shows one entry each, and the approval options sit in the same permission-prompt card
+under **Pi**. Press *Install hook* and PhoneBox writes `phonebox-approvals.ts` into the extensions folder of each
+agent folder that exists — `~/.pi/agent/extensions` (or `PI_CODING_AGENT_DIR/extensions`) and
+`~/.gentle-shell/agent/extensions` — and *Remove hook* deletes it. A folder that is not there is never created. When
+`PI_CODING_AGENT_DIR` points at Gentle Shell's own folder there is one folder only: it is listed once, as Gentle
+Shell's, and its prompts settle by Gentle Shell's switch. With neither folder on this computer, *Install hook* reports
+an error naming both folders instead of claiming success; *Remove hook* needs no folder and simply has nothing to
+delete. Every `bash` call reaches the phone, a read-only command such as `pwd` included, and so does every file `write`
+and every `edit`; reading and the rest run without asking. The card shows the tool and the command or file, with
+**Allow** and **Deny**. Deny blocks the call and tells Pi why. Everything else — Allow, no
+phone, no answer before the card's time runs out, or PhoneBox not running — leaves the call alone, so an unreachable
+phone can never wedge the agent. Turn on **Ask on the phone for Pi** and **Ask on the phone for Gentle Shell** separately:
+each switch only decides whether that agent's prompts are offered to the phone. Restart the agent, or run `/reload` in
+Pi, after installing. The card waits for Claude's answer time as it is now, but never longer than it was when the
+extension was installed: to wait longer, save the new time, press *Remove hook* and then *Install hook*, and restart
+the agent or run `/reload` again.
+
 Cursor has no permission-prompt hook; its `beforeShellExecution` and `beforeMCPExecution` hooks run before **every**
 shell command and MCP tool call of the agent, also the ones Cursor would run by itself. So Cursor prompts are off until
 you turn on **Ask on the phone for Cursor** and press *Install hook* next to Cursor in **Settings › General › AI coding

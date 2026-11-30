@@ -33,10 +33,10 @@
   // Cursor agent chats on the AI sessions widget (off by default). Windows: "watchWsl" also reads the chats of projects opened over Remote - WSL, in the running distros (off by default). "phoneApprovals" sends the commands and MCP tool calls of the Cursor agent to the phone for Allow / Deny (needs the hook from Settings › General; off by default)
   "cursor": { "sessions": false, "watchWsl": false, "phoneApprovals": false },
   // Pi agent sessions on the AI sessions widget (off by default); "shareSessionTitles" shows each session's Pi-written title
-  "pi": { "sessions": false, "shareSessionTitles": false },
+  "pi": { "sessions": false, "shareSessionTitles": false, "phoneApprovals": false },
   // Gentle Shell sessions on the AI sessions widget (off by default). Gentle Shell is Pi with its own agent
   // folder (~/.gentle-shell/agent), so its sessions are listed as their own entry next to Pi's
-  "gentleShell": { "sessions": false, "shareSessionTitles": false },
+  "gentleShell": { "sessions": false, "shareSessionTitles": false, "phoneApprovals": false },
   // Antigravity chats on the AI sessions widget (off by default)
   "antigravity": { "sessions": false, "shareSessionTitles": false },
   // Live Codex quotas read through the Codex CLI (off by default; Settings › General › AI quotas & CodexBar)

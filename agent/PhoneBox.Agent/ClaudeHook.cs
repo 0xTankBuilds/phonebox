@@ -301,22 +301,41 @@ public static class ClaudeHook
     private static string Detail(string tool, JsonElement ti)
     {
         if (ti.ValueKind != JsonValueKind.Object) return "";
+        // Claude Code names the file file_path (notebook_path for a notebook) and Pi names it path: both read alike
+        var file = Str(ti, "file_path") ?? Str(ti, "notebook_path") ?? Str(ti, "path");
         string? s = tool switch
         {
             "Bash" => Str(ti, "command"),
-            "Edit" or "MultiEdit" or "Read" or "NotebookEdit" => Str(ti, "file_path") ?? Str(ti, "notebook_path"),
-            "Write" => Str(ti, "file_path") is { } f ? f + "\n\n" + Head(Str(ti, "content") ?? "", 12) : null,
+            "Edit" or "MultiEdit" or "Read" or "NotebookEdit" => file,
+            "Write" => file is { } f ? f + "\n\n" + Head(Str(ti, "content") ?? "", 12) : null,
             "WebFetch" => Str(ti, "url"),
             "WebSearch" => Str(ti, "query"),
             _ => null,
         };
-        if (tool is "Edit" && s is not null && Str(ti, "new_string") is { } ns) s += "\n\n" + Head(ns, 12);
+        if (tool is "Edit" or "MultiEdit" && s is not null && NewText(ti) is { Length: > 0 } added) s += "\n\n" + Head(added, 12);
         s ??= JsonSerializer.Serialize(ti, new JsonSerializerOptions { WriteIndented = true });
         return s.Length > 3000 ? s[..3000] + "…" : s;
     }
 
     /// <summary>The longest question card text; a longer one is cut, and then the phone offers no answers.</summary>
     internal const int MaxQuestionDetail = 3000;
+
+    /// <summary>
+    /// The text an edit writes, never the text it removes: Claude Code sends new_string, and Pi sends edits, each with
+    /// the new text as newText.
+    /// </summary>
+    private static string? NewText(JsonElement ti)
+    {
+        // every replacement the input carries, in every shape, so a card can't show one while the tool applies another:
+        // top-level new_string (Claude Code) or newText (Pi before 0.63.2), and each entry of edits (Pi's newText,
+        // Claude Code MultiEdit's new_string)
+        var added = new List<string>();
+        foreach (var t in new[] { Str(ti, "new_string"), Str(ti, "newText") }) if (t is not null) added.Add(t);
+        if (ti.TryGetProperty("edits", out var edits) && edits.ValueKind == JsonValueKind.Array)
+            foreach (var e in edits.EnumerateArray())
+                foreach (var t in new[] { Str(e, "newText"), Str(e, "new_string") }) if (t is not null) added.Add(t);
+        return added.Count == 0 ? null : string.Join("\n\n", added);
+    }
 
     /// <summary>The questions and their choices as plain text: "Header: Question" and one line per choice.</summary>
     internal static string QuestionDetail(JsonElement ti)

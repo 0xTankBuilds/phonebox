@@ -1010,6 +1010,11 @@ nav a.on::before { color: var(--accent); }
         <label class="check"><input type="checkbox" data-bind="opencode.shareSessionTitles"> <span data-i18n="s.opencode.shareSessionTitles">Show OpenCode session titles on the phone (OpenCode draws them from the conversation)</span></label>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="opencode.watchWsl"><span></span></label> <span data-i18n="s.opencode.watchWsl">Also watch OpenCode in WSL</span></div>
         <div class="field" style="max-width:260px"><label data-i18n="s.opencode.countdown">Seconds before Allow always can be pressed (0 = at once)</label><input type="number" min="0" max="60" data-bind="opencode.alwaysCountdownSec" data-type="int"></div>
+
+        <div class="row" style="margin:14px 0 8px"><b style="min-width:92px">Pi</b><button class="btn" id="piHookBtn" data-i18n="s.claude.installHook">Install hook</button><span class="hint" id="piHookState"></span></div>
+        <p class="hint" style="margin:-2px 0 12px" data-i18n="s.pi.approvalsHint">Every bash, write and edit tool call reaches the phone, a read-only command like pwd included. With no phone, no answer, or PhoneBox closed, the call goes ahead as usual. Install hook writes a small Pi extension into each agent folder it finds; Remove hook deletes it.</p>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="pi.phoneApprovals" aria-labelledby="piAskOnPhoneLabel"><span></span></label> <span id="piAskOnPhoneLabel" data-i18n="s.pi.askOnPhone">Ask on the phone for Pi</span></div>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="gentleShell.phoneApprovals" aria-labelledby="gentleShellAskOnPhoneLabel"><span></span></label> <span id="gentleShellAskOnPhoneLabel" data-i18n="s.gentleShell.askOnPhone">Ask on the phone for Gentle Shell</span></div>
       </div>
 
       <div class="card">
@@ -4728,18 +4733,19 @@ async function loadInfo() {
     $('restartBtn').hidden = !lan.restartNeeded;
     renderUpdate(await (await fetch('/api/update')).json());
     renderWebhooks(lan);
-    const [claudeHook, codexHook, cursorHook, workbuddyHook] = await Promise.all([
+    const [claudeHook, codexHook, cursorHook, workbuddyHook, piHook] = await Promise.all([
       fetch('/api/claude/hook').then((r) => r.json()),
       fetch('/api/codex/hook').then((r) => r.json()),
       fetch('/api/cursor/hook').then((r) => r.json()),
       fetch('/api/workbuddy/hook').then((r) => r.json()),
+      fetch('/api/pi/hook').then((r) => r.json()),
     ]);
     // Cursor's hook can sit in several places (Windows and each running WSL distro): list the ones that have it
     cursorHook.path = (cursorHook.paths || []).filter((p) => p.installed).map((p) => p.path).join(', ');
     renderClaudeHookTargets(claudeHook.paths || []);
     // with other accounts, "Installed in" names the files that have it, like Cursor's
     if ((claudeHook.paths || []).length > 1) claudeHook.path = claudeHook.paths.filter((p) => p.installed).map((p) => p.path).join(', ');
-    for (const [name, hk] of [['claude', claudeHook], ['codex', codexHook], ['cursor', cursorHook], ['workbuddy', workbuddyHook]]) {
+    for (const [name, hk] of [['claude', claudeHook], ['codex', codexHook], ['cursor', cursorHook], ['workbuddy', workbuddyHook], ['pi', piHook]]) {
       $(`${name}HookState`).textContent = hk.installed ? t('s.claude.installedIn', { path: hk.path }) : t('s.claude.notInstalled');
       const btn = $(`${name}HookBtn`);
       btn.dataset.i18n = hk.installed ? 's.claude.removeHook' : 's.claude.installHook';
@@ -4770,6 +4776,9 @@ function fillDefaults() {
   cfg.steam ??= { enabled: false };
   cfg.stocks ??= [];
   cfg.workBuddy = { sessions: false, phoneApprovals: false, onlyWhenAway: false, timeoutSec: 90, ...cfg.workBuddy };
+  // Pi and Gentle Shell ask through the same hook; the switches are what tells the two prompts apart
+  cfg.pi = { sessions: false, shareSessionTitles: false, phoneApprovals: false, ...cfg.pi };
+  cfg.gentleShell = { sessions: false, shareSessionTitles: false, phoneApprovals: false, ...cfg.gentleShell };
 }
 
 async function load() {
@@ -4919,7 +4928,7 @@ $('restartBtn').onclick = async () => {
   };
   setTimeout(wait, 1500);
 };
-for (const name of ['codex', 'claude', 'cursor', 'workbuddy']) $(`${name}HookBtn`).onclick = async () => {
+for (const name of ['codex', 'claude', 'cursor', 'workbuddy', 'pi']) $(`${name}HookBtn`).onclick = async () => {
   // the agent installs with the saved settings (the seconds to answer, Cursor's "Also watch Cursor in WSL"): an
   // unsaved change would be silently left out
   if (JSON.stringify(cfg) !== saved) { toast(t('s.js.saveFirst'), true); return; }
@@ -4927,7 +4936,7 @@ for (const name of ['codex', 'claude', 'cursor', 'workbuddy']) $(`${name}HookBtn
   const r = await fetch(`/api/${name}/hook`, { method: remove ? 'DELETE' : 'POST' });
   const j = await r.json().catch(() => ({}));
   const successKey = remove ? 's.approvals.hookRemoved' : name === 'codex' ? 's.approvals.codexHookInstalled' : 's.approvals.hookInstalled';
-  r.ok ? toast(t(successKey, { agent: { codex: 'Codex', cursor: 'Cursor', workbuddy: 'WorkBuddy' }[name] || 'Claude Code' }))
+  r.ok ? toast(t(successKey, { agent: { codex: 'Codex', cursor: 'Cursor', workbuddy: 'WorkBuddy', pi: 'Pi' }[name] || 'Claude Code' }))
     : toast(j.error || t('s.approvals.hookError'), true);
   loadInfo();
 };

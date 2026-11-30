@@ -118,6 +118,21 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   switches are independent: turning one off leaves the other's cache alone. When Pi's folder (`PI_CODING_AGENT_DIR`)
   is the Gentle Shell folder, it is read once, as Gentle Shell; with Gentle Shell off it is still read as Pi's, and
   kept, until Pi's switch is off too.
+- **Pi and Gentle Shell permission prompts** (off by default; **Settings › General › AI coding agent permission
+  prompts › Pi**): *Install hook* writes a small Pi extension (`phonebox-approvals.ts`) into the extensions folder of
+  each agent folder on this computer that already exists (`~/.pi/agent`, or the folder `PI_CODING_AGENT_DIR` names,
+  and `~/.gentle-shell/agent`); it never creates one, and a file someone else wrote at that path is left alone. Once
+  installed, the extension sends the agent, on `127.0.0.1` only, each `bash`, `write` and `edit` tool call of that
+  session: the tool name, its arguments (the command, the file path and its content or the edit) and the working
+  folder. Every other tool call makes no request. What reaches the phone is what the card shows: the command, the
+  file path and its content or the edit, plus the working folder. The extension posts whenever it is installed and PhoneBox runs; while that agent's switch is
+  off, the agent drops the request and no card is shown. What comes back is `{ block, reason }` or nothing: only a
+  Deny blocks the call on this computer, and every other answer (Allow, no phone, no answer within the card's seconds,
+  PhoneBox closed) leaves the call alone, so the extension can stop a tool but never run one. While a card waits for
+  its answer, PhoneBox holds that command or path and the folder in memory only, and drops them when the request ends.
+  PhoneBox writes no file from this and keeps no history of it; its own log records the approval's id, the tool, the
+  project and the answer it gave, never the command, the path or the content. *Remove hook* deletes the file; a Pi or
+  Gentle Shell session that already loaded the hook keeps sending until it runs `/reload` or restarts.
 - **llama-swap stats** (off by default; **Settings › General › llama-swap stats**): while a server address is set, the
   agent asks the [llama-swap](https://github.com/mostlygeek/llama-swap) router you point it at (its `/api/version`,
   `/v1/models` and `/api/metrics/activity` endpoints) on a configurable interval (default: every minute), and keeps
