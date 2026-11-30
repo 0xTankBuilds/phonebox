@@ -2759,14 +2759,34 @@ function finishSwipe(x, y) {
   const dt = Date.now() - swipeStartTime;
 
   if (dt < 700 && Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy) * 1.3) {
-    if (dx < 0 && swipeStartPage === pages.length - 1 && curPage === pages.length - 1) {
-      haptic();
-      goPage(0, true);
-    } else if (dx > 0 && swipeStartPage === 0 && curPage === 0) {
-      haptic();
-      goPage(pages.length - 1, true);
-    }
+    if (dx < 0 && swipeStartPage === pages.length - 1 && curPage === pages.length - 1) wrapTo(0, 1);
+    else if (dx > 0 && swipeStartPage === 0 && curPage === 0) wrapTo(pages.length - 1, -1);
   }
+}
+
+let wrapping = false;
+/**
+ * The jump from one end to the other (dir 1: last to first, -1: first to last). A smooth scroll would rewind across
+ * every page, so the jump stays instant, and the page slides out and the other one in, in the swipe's direction, so it
+ * doesn't look like a cut (#956). No slide with reduced motion.
+ */
+function wrapTo(i, dir) {
+  if (wrapping) return;
+  haptic();
+  if (typeof pager.animate !== 'function' || matchMedia('(prefers-reduced-motion: reduce)').matches) { goPage(i, true); return; }
+  wrapping = true;
+  const at = (s) => `translateX(${s * 8}%)`;
+  // forwards, so the old page stays out of view until the new one starts to come in
+  const out = pager.animate([{ transform: 'none', opacity: 1 }, { transform: at(-dir), opacity: 0 }],
+    { duration: 120, easing: 'ease-in', fill: 'forwards' });
+  const swap = () => {
+    goPage(i, true);
+    const back = pager.animate([{ transform: at(dir), opacity: 0 }, { transform: 'none', opacity: 1 }],
+      { duration: 180, easing: 'ease-out' });
+    out.cancel();
+    back.finished.catch(() => {}).finally(() => { wrapping = false; });
+  };
+  out.finished.then(swap, swap);
 }
 
 pager.addEventListener('touchend', (e) => {

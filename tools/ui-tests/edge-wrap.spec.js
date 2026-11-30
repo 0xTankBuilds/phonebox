@@ -89,3 +89,36 @@ test('the pager has no overscroll effect of its own at the ends', async ({ page 
   await open(page);
   expect(await page.locator('#pager').evaluate((el) => getComputedStyle(el).overscrollBehaviorX)).toBe('none');
 });
+
+// The wrap jumps (a smooth scroll would rewind across every page), with the old page sliding out and the other one in,
+// in the swipe's direction, so it doesn't look like a cut (#956)
+test('a wrap slides the page out and the other one in, and leaves the pager as it was', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__slides = [];
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (frames, opts) {
+      if (this.id === 'pager') window.__slides.push(frames.map((f) => f.transform));
+      return animate.call(this, frames, opts);
+    };
+  });
+  const key = await open(page);
+  await swipeLeft(key);
+  await expect.poll(() => active(page)).toBe(0);
+  // out to the left, in from the right
+  await expect.poll(() => page.evaluate(() => window.__slides)).toEqual([['none', 'translateX(-8%)'], ['translateX(8%)', 'none']]);
+  await expect.poll(() => page.locator('#pager').evaluate((el) => el.getAnimations().length)).toBe(0);
+  expect(await page.locator('#pager').evaluate((el) => [getComputedStyle(el).transform, getComputedStyle(el).opacity])).toEqual(['none', '1']);
+});
+
+test('with reduced motion the wrap is a plain jump', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.addInitScript(() => {
+    window.__slides = 0;
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (...a) { if (this.id === 'pager') window.__slides++; return animate.apply(this, a); };
+  });
+  const key = await open(page);
+  await swipeLeft(key);
+  await expect.poll(() => active(page)).toBe(0);
+  expect(await page.evaluate(() => window.__slides)).toBe(0);
+});
