@@ -138,15 +138,24 @@ W.html = {
 // "kiosk" adds ?kiosk, which kiosk-mode (a Home Assistant add-on) reads to hide the header and the sidebar in this
 // frame only; without kiosk-mode it does nothing.
 const HA_DASH_PATH = /^[\w.~-]+(\/[\w.~-]+)*$/;
+// A dashboard that is open when the panel builds its pages again (the phone turned upright or back, a page or the
+// language changed) moves to the new widget instead of loading and signing in again: destroy() parks its frame, and
+// the widget built for the same place takes it. moveBefore() moves a frame without reloading it (Chromium 133 and
+// later); a WebView without it loads the dashboard again, as before.
+const haParked = new Map(); // "page id / widget id" -> { frame, shown, due, down }
+let haParking = null;
+const framesMove = typeof Element !== 'undefined' && typeof Element.prototype.moveBefore === 'function';
+
 W.hadash = {
   needs: [],
-  create(box, { o, page }) {
+  create(box, { o, page, w }) {
     if (o.transparent !== false) box.classList.add('bare-html');
     const own = httpUrl(o.address);
-    const bases = [...new Set((own ? [own] : [cfg.homeAssistant?.url, ...(cfg.homeAssistant?.alternatives || [])])
+    // read on each check: the other addresses of a .local name may change without the page being built again
+    const addresses = () => [...new Set((own ? [own] : [cfg.homeAssistant?.url, ...(cfg.homeAssistant?.alternatives || [])])
       .map(httpUrl).filter(Boolean).map((b) => b.replace(/\/+$/, '')))];
     const message = (text) => box.replaceChildren(h('div', 'empty', text));
-    if (!bases.length) { message(t('w.hadash.setup')); return { update() {}, destroy() {} }; }
+    if (!addresses().length) { message(t('w.hadash.setup')); return { update() {}, destroy() {} }; }
     if (!webPagesAllowed) { message(tp('A web page needs Android 7 or later')); return { update() {}, destroy() {} }; }
     const path = String(o.dashboard || '').trim().replace(/^\/+|\/+$/g, '');
     const dashboard = '/' + (HA_DASH_PATH.test(path) ? path : 'lovelace');
@@ -166,9 +175,10 @@ W.hadash = {
     const check = async () => {
       if (gone) return;
       if (!visible() || Date.now() < due) { timer = setTimeout(check, 1000); return; }
-      // the address in use first, then the others in order
+      // the address in use first while it is still one to try, then the others in order
       let up = '';
-      for (const base of shown ? [shown, ...bases.filter((b) => b !== shown)] : bases) {
+      const bases = addresses();
+      for (const base of bases.includes(shown) ? [shown, ...bases.filter((b) => b !== shown)] : bases) {
         if (await answers(base)) { up = base; break; }
         if (gone) return;
       }
@@ -179,8 +189,39 @@ W.hadash = {
       due = Date.now() + (up ? 60000 : 15000);
       timer = setTimeout(check, 1000);
     };
+    const parkKey = framesMove && page?.id != null && w?.id != null ? page.id + ' / ' + w.id : '';
+    const parked = parkKey ? haParked.get(parkKey) : null;
+    if (parked) {
+      // after the build: the new box is in the page by then. The frame stays parked until a widget takes it, so a
+      // widget built and destroyed again in the same build leaves it for the one that follows.
+      queueMicrotask(() => {
+        if (haParked.get(parkKey) !== parked || gone || frame || !box.isConnected) return;
+        haParked.delete(parkKey);
+        const same = parked.frame.getAttribute('src') === parked.shown + dashboard + query && addresses().includes(parked.shown);
+        try {
+          if (!same) throw new Error('not taken');
+          box.replaceChildren();
+          box.classList.add('url-html');
+          box.moveBefore(parked.frame, null);
+          // down too: a dashboard parked during an outage still loads again when its server answers
+          frame = parked.frame; shown = parked.shown; due = parked.due; down = parked.down;
+        } catch (_) { parked.frame.remove(); }
+      });
+    }
     check();
-    return { update() {}, destroy() { gone = true; clearTimeout(timer); } };
+    return {
+      update() {},
+      destroy() {
+        gone = true; clearTimeout(timer);
+        if (!parkKey || !frame?.isConnected) return;
+        if (!haParking?.isConnected) { haParking = h('div', 'ha-parking'); haParking.hidden = true; document.body.append(haParking); }
+        try { haParking.moveBefore(frame, null); } catch (_) { return; }
+        const entry = { frame, shown, due, down };
+        haParked.set(parkKey, entry);
+        // not taken by the build that follows (the widget or its page is gone): let it go
+        setTimeout(() => { if (haParked.get(parkKey) === entry) { haParked.delete(parkKey); frame.remove(); } }, 0);
+      },
+    };
   },
 };
 

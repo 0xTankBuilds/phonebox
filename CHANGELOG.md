@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Home Assistant dashboard: an open dashboard no longer loads again every few minutes, nor when the phone turns upright
+  or back. With a `.local` address the agent asked Windows for any address of the name, which often answered with its
+  IPv6 addresses alone; the IPv4 address to try then came and went, and each change built the panel's pages again. The
+  agent now asks for IPv4 and keeps the address it found when a lookup finds none (for six hours at most), and the widget reads the addresses to
+  try without the pages being built again. When the pages are built again anyway (turning the phone, another page or
+  language), the open dashboard moves to the matching widget on the new pages instead of loading and signing in again (with none there, it is closed); a WebView older than
+  Chromium 133 loads it again, as before (#965, [dancho12](https://github.com/dancho12)).
 - macOS, AI quotas: the Claude card no longer disappears when Claude Code's Keychain item holds no claude.ai sign-in
   (only MCP sign-ins, say); it says so, and `agent.log` names once what the item holds, by its top-level key names
   and never a value. The token is still only read, never refreshed (#994, report by

@@ -565,6 +565,63 @@ public class ConfigTests
     public void ALocalNameThatCannotBeFoundHasNoAlternatives() =>
         Assert.Empty(HaAddress.Alternatives("http://nowhere.local:8123", _ => []));
 
+    [Fact]
+    public void ALocalNameThatIsNotFoundOnceKeepsTheAddressesFoundBefore()
+    {
+        var host = $"ha-{Guid.NewGuid():N}.local";
+        var t0 = new DateTime(2026, 11, 29, 12, 0, 0, DateTimeKind.Utc);
+        var answer = new[] { System.Net.IPAddress.Parse("192.168.1.10") };
+        Task<System.Net.IPAddress[]> Dns(string _) => Task.FromResult(answer);
+        Assert.Equal(["192.168.1.10"], HaAddress.Lookup(host, Dns, t0));
+        // ten minutes on, Windows answers with IPv6 only (or nothing): the phone keeps the address it has
+        answer = [System.Net.IPAddress.Parse("fe80::1")];
+        Assert.Equal(["192.168.1.10"], HaAddress.Lookup(host, Dns, t0.AddMinutes(11)));
+        // and the name is looked up again a minute later, with what it has now
+        answer = [System.Net.IPAddress.Parse("192.168.1.20")];
+        Assert.Equal(["192.168.1.10"], HaAddress.Lookup(host, Dns, t0.AddMinutes(11.5)));
+        Assert.Equal(["192.168.1.20"], HaAddress.Lookup(host, Dns, t0.AddMinutes(12.1)));
+    }
+
+    [Fact]
+    public void AnAddressNotFoundAgainIsKeptForSixHoursAtMost()
+    {
+        var host = $"ha-{Guid.NewGuid():N}.local";
+        var t0 = new DateTime(2026, 11, 29, 12, 0, 0, DateTimeKind.Utc);
+        var answer = new[] { System.Net.IPAddress.Parse("192.168.1.10") };
+        Task<System.Net.IPAddress[]> Dns(string _) => Task.FromResult(answer);
+        Assert.Equal(["192.168.1.10"], HaAddress.Lookup(host, Dns, t0));
+        // from now on every lookup fails: the address found at t0 is kept, but not past six hours from then,
+        // as DHCP may have given it to another device by that time
+        answer = [];
+        for (var m = 1.5; m < 6 * 60; m += 1.5) Assert.Equal(["192.168.1.10"], HaAddress.Lookup(host, Dns, t0.AddMinutes(m)));
+        // a failed lookup just before the limit leaves a cache entry that must not outlive the limit either
+        var host2 = $"ha-{Guid.NewGuid():N}.local";
+        answer = [System.Net.IPAddress.Parse("192.168.1.11")];
+        HaAddress.Lookup(host2, Dns, t0);
+        answer = [];
+        Assert.Equal(["192.168.1.11"], HaAddress.Lookup(host2, Dns, t0.AddMinutes(359.5)));
+        Assert.Empty(HaAddress.Lookup(host2, Dns, t0.AddMinutes(360.25)));
+        Assert.Empty(HaAddress.Lookup(host, Dns, t0.AddHours(6).AddMinutes(1)));
+        Assert.Empty(HaAddress.Lookup(host, Dns, t0.AddDays(7)));
+        // found again, it is kept again from then
+        answer = [System.Net.IPAddress.Parse("192.168.1.10")];
+        Assert.Equal(["192.168.1.10"], HaAddress.Lookup(host, Dns, t0.AddDays(7).AddMinutes(2)));
+    }
+
+    [Fact]
+    public void ALocalNameNeverFoundIsLookedUpAgainAfterAMinute()
+    {
+        var host = $"ha-{Guid.NewGuid():N}.local";
+        var t0 = new DateTime(2026, 11, 29, 12, 0, 0, DateTimeKind.Utc);
+        var calls = 0;
+        Task<System.Net.IPAddress[]> Dns(string _) { calls++; return Task.FromResult(Array.Empty<System.Net.IPAddress>()); }
+        Assert.Empty(HaAddress.Lookup(host, Dns, t0));
+        Assert.Empty(HaAddress.Lookup(host, Dns, t0.AddSeconds(30)));
+        Assert.Equal(1, calls);
+        Assert.Empty(HaAddress.Lookup(host, Dns, t0.AddMinutes(1.5)));
+        Assert.Equal(2, calls);
+    }
+
     // The dashboard widget signs in with Home Assistant's own sign-in: the phone gets the server's address, never the token.
     [Fact]
     public void TheDashboardWidgetNeverGetsTheToken()
