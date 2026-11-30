@@ -32,6 +32,14 @@
   no answer before the card's seconds run out, or PhoneBox closed, the call goes ahead as usual, so an unreachable
   phone can never wedge the agent, and reading or any other tool is never sent. Each agent has its own switch and its
   own label on the card (#904, [Pacoaldev](https://github.com/Pacoaldev)).
+- **Shortcuts grid**: a key whose custom icon image was uploaded now shows that picture in Settings › Shortcuts, as
+  the phone's key already did, instead of keeping its emoji; the grid asks only for an uploaded picture, so a
+  program's own icon never stands in for the emoji, and only for the keys that have one, so no request is answered
+  with a 404 on every load, save, Revert or Apply JSON. A picture the browser cannot decode (a damaged file, an SVG it
+  refuses) leaves the emoji on the card instead of the broken-image glyph, and is not asked for again (#921, [Pacoaldev](https://github.com/Pacoaldev)).
+- Linux, Device batteries: a mouse or keyboard on a Logitech receiver no longer shows as "This laptop". UPower's
+  device type now decides the kind before the `battery_` name does, a battery that supplies no power is a peripheral,
+  a phone gets the phone icon, and UPower's `computer` kind is "other" (#936, [0xTankBuilds](https://github.com/0xTankBuilds)).
 
 ## 0.10.2 — 2026-11-30
 
