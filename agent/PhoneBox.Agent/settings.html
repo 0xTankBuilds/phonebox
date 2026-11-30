@@ -1390,6 +1390,7 @@ const PRESETS = [
 let cfg = null;        // settings being edited
 let saved = '';        // last saved JSON (dirty check)
 let cfgVersion = null; // version of the settings file this page loaded; a save over a newer one is refused
+let spotifyOpen = false; // the Spotify connection section stays open across the re-render a save does
 let selKey = 0;
 
 // ---------------------------------------------------------------- helpers
@@ -4082,14 +4083,30 @@ function renderControlSettings() {
     : [field(t('s.cd.audio'),c,'allowListening','checkbox')];
   root.append(...listen,field(t('s.cd.power'),c,'allowPower','checkbox'),field(t('s.cd.radioLogos'),c,'allowOnlineRadioLogos','checkbox'),
     field(t('s.cd.linuxLevels'),c,'linuxLevels','checkbox'),h('p',{class:'hint'},t('s.cd.linuxLevelsHint')));
-  const spotify=h('details',{},h('summary',{},t('s.cd.spotifyConn')));
+  // Spotify wants the redirect address when the app is created, before there is a Client ID: shown from the start (#914)
+  const spotify=h('details',{id:'spotifyConn',ontoggle:()=>{spotifyOpen=spotify.open;}},h('summary',{},t('s.cd.spotifyConn')));
+  spotify.open=spotifyOpen;
+  const redirect=`http://127.0.0.1:${location.port || '8765'}/api/controls/spotify/callback`;
   const auth=h('p',{class:'hint'},t('s.cd.spotifyAuthHint'));
   spotify.append(field(t('s.cd.clientId'),c,'spotifyClientId'),field(t('s.cd.deviceId'),c,'spotifyDevice'),auth,
+    h('p',{class:'hint'},t('s.cd.registerRedirect')+' ',h('code',{class:'cmdline',id:'spotifyRedirect',title:t('s.wh.clickToCopy'),
+      onclick:async(e)=>{
+        // "Copied" only when it was; otherwise the address is selected, ready for Ctrl+C
+        const code=e.currentTarget; // null once the await below has let the event finish
+        try{if(!navigator.clipboard)throw new Error();await navigator.clipboard.writeText(redirect);toast(t('s.wh.copied'));}
+        catch(_){const range=document.createRange();range.selectNodeContents(code);const sel=getSelection();sel.removeAllRanges();sel.addRange(range);}
+      }},redirect)),
     btn(t('s.cd.connect'),async()=>{
+      // saving rebuilds this section: it stays open, and the sign-in link goes under these buttons, not out of view (#933)
+      spotifyOpen=true;
       if(!await save())return; const j=await request('spotify/connect','GET');
-      const live=$('controlSettings');const result=h('p',{},t('s.cd.registerRedirect')+j.redirectUri,h('br'),h('a',{href:j.url,target:'_blank',rel:'noopener'},t('s.cd.continueSpotify')));live.prepend(result);
-    }),btn(t('s.cd.checkConn'),async()=>{const j=await request('spotify/state','GET');auth.textContent=j.connected?t('s.cd.connected'):j.error || t('s.cd.notConnected');}),
-    btn(t('s.cd.disconnect'),async()=>{await request('spotify/disconnect');auth.textContent=t('s.cd.disconnected');}));
+      const slot=$('spotifyResult');
+      if(slot)slot.replaceChildren(h('a',{href:j.url,target:'_blank',rel:'noopener'},t('s.cd.continueSpotify')));
+    }),btn(t('s.cd.checkConn'),async()=>{const j=await request('spotify/state','GET');
+      // "Connect Spotify in desktop settings" is the phone's wording; here it just means not connected yet
+      $('spotifyResult').textContent=j.connected?t('s.cd.connected'):(!j.error || j.error === 'Connect Spotify in desktop settings')?t('s.cd.notConnected'):j.error;}),
+    btn(t('s.cd.disconnect'),async()=>{await request('spotify/disconnect');$('spotifyResult').textContent=t('s.cd.disconnected');}),
+    h('p',{class:'hint',id:'spotifyResult','aria-live':'polite'}));
   root.append(spotify);
   // Plex: the server address and token stay on this computer; the token goes to the server only, never to the player
   const plexStatus=h('p',{class:'hint'});

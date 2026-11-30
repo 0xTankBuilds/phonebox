@@ -14,6 +14,9 @@ people who proposed or prototyped something are credited in the [changelog](../C
 
 ## Contributions in progress
 
+- **Now Playing without a length** ([#932](https://github.com/ersinkoc/phonebox/issues/932)): no "0:00 / 0:00" when a
+  player reports no length (Firefox's MPRIS player); on Linux, among the playing players, one with a length is
+  preferred after the rule that keeps the shown player.
 - **Several Claude Code accounts** ([#538](https://github.com/ersinkoc/phonebox/issues/538)): an opt-in list of extra
   Claude Code folders (`claude.extraCredentialDirs`, `{ label, dir }`), each with its own quota card as
   `claude@<label>`, read-only tokens and no fallback to another account. In three pull requests: the setting and the
@@ -142,9 +145,6 @@ Agreed in principle, not being built in-house. Say so on the issue before starti
 - **Claude Code subagents in AI sessions** ([#928](https://github.com/ersinkoc/phonebox/issues/928)): under their
   session, from the subagent transcripts Claude Code writes next to it: type, elapsed time and state (running, just
   finished, or unknown after a long time); the task description only while session titles are shown. A widget option.
-- **Spotify setup that shows what it needs** ([#914](https://github.com/ersinkoc/phonebox/issues/914)): the redirect
-  address shown from the start with a Copy button, Connect's result next to its button with the section kept open, and
-  a status that reads "Not connected yet" in Settings.
 - **The audio spectrum for Custom HTML widgets** ([#917](https://github.com/ersinkoc/phonebox/issues/917)): band levels
   only, about 15 a second, through `window.phonebox`, for a widget with "Receive the audio spectrum" on (off by
   default); it counts toward the capture like Spectrum bars, only while on screen.

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Settings: **Connect Spotify** no longer looks like it does nothing. Saving rebuilt the section, which closed the
+  Spotify part and put the sign-in link at the top of the Control Deck card, out of view; now the part stays open and
+  the link appears under its buttons. The redirect address is shown from the start, with click to copy, since
+  Spotify asks for it when the app is created, and **Check Spotify connection** says "Not connected" instead of
+  sending you to the desktop settings you are already in (#914, #933, reports by [Ruu-D](https://github.com/Ruu-D)
+  and [herbet1020](https://github.com/herbet1020)).
+
 ## 0.10.2 — 2026-11-30
 
 - **Prayer times** widget (Time category): computes the five daily Islamic prayer times offline in the panel with a
