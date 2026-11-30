@@ -19,6 +19,11 @@ people who proposed or prototyped something are credited in the [changelog](../C
   warning when **Phone to use** names a phone that is not there, and a decision on whether app updates should reach
   the other phones that have the app, not only the chosen one.
 
+- **Pairing without a camera** ([#988](https://github.com/ersinkoc/phonebox/issues/988)): the existing "Copy the
+  pairing link" documented in SETUP.md with a "send it only to your own device" note; in the app, "Paste a pairing
+  link" (clipboard read on tap, only a complete link, the same confirmation with the check code). No short typed code:
+  it can't carry the certificate fingerprint.
+
 ## Contributions in progress
 
 - **Now Playing without a length** ([#932](https://github.com/ersinkoc/phonebox/issues/932)): no "0:00 / 0:00" when a
@@ -52,10 +57,10 @@ people who proposed or prototyped something are credited in the [changelog](../C
   output Listen to PC audio captures, so a virtual cable can feed only the phone (PR
   [#884](https://github.com/ersinkoc/phonebox/pull/884)). Playing on while another page is shown (its own option)
   and a lighter audio transport are judged after that step.
-- **Slack mentions and direct messages** (PR [#901](https://github.com/ersinkoc/phonebox/pull/901)): a read-only widget
-  through the user's own Slack app and token, which stays on the computer; off by default. Message text only with a
-  widget option, off by default and enforced by the agent; links as their host only. In three pull requests: the
-  list, then the toast option, then a refresh button ([#949](https://github.com/ersinkoc/phonebox/issues/949)).
+- **Slack: toast and refresh** ([#949](https://github.com/ersinkoc/phonebox/issues/949)): the read-only list shipped in
+  [#901](https://github.com/ersinkoc/phonebox/pull/901); an optional toast for new items (sender and conversation only,
+  never the text) in [#954](https://github.com/ersinkoc/phonebox/pull/954), then a refresh button in
+  [#955](https://github.com/ersinkoc/phonebox/pull/955).
 - **Minimum size for Custom HTML widgets** ([#916](https://github.com/ersinkoc/phonebox/issues/916)): "Minimum width"
   and "Minimum height" options (grid cells, default the type's 1×1) that the layout editor and the config
   normalization use like a built-in widget's own minimum.
@@ -174,6 +179,10 @@ people who proposed or prototyped something are credited in the [changelog](../C
 ## Open for a contributor
 
 Agreed in principle, not being built in-house. Say so on the issue before starting.
+
+- **A larger pixel shift for OLED** ([#986](https://github.com/ersinkoc/phonebox/issues/986)): a "Pixel shift distance"
+  of 2 px (default), 4 px or 8 px, the same 2-minute loop scaled to it, never past the page margins; the LCD option of
+  #642 uses the same distance. A browser test and strings in all 24 languages.
 
 - **Pages with the mouse wheel** ([#966](https://github.com/ersinkoc/phonebox/issues/966)): a wheel step over the panel
   turns one page like the arrow keys (one per gesture, about 300 ms of quiet before the next); never over a widget that

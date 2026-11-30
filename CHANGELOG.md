@@ -24,6 +24,14 @@
   (the default unless one is picked), so a virtual cable can feed only the phone. A chosen output that is not
   connected answers "unavailable" instead of falling back to the default, and a change of output ends the stream
   (#884, part of #879, [jassu-Workspace](https://github.com/jassu-Workspace)).
+- **Slack** widget: unread mentions and direct messages through your own Slack app and user token, which stays on
+  the computer (write-only in Settings, never sent to the phone). Read-only and off by default; message text only with
+  the widget's **Show message text** option, enforced by the agent, and dropped on the phone and the agent once the
+  list is over an hour old; links show as their host only. Settings warns about scopes beyond the ones needed
+  (#901, #949, [Captain-Sangam](https://github.com/Captain-Sangam)).
+- Now Playing: an **Align** option, as the Clock has. **Center** puts the cover with the track, a shorter progress
+  bar, and the buttons with a shorter volume row in the middle of the card. **Start** (the default) keeps today's
+  layout (#987, #989, [chareca](https://github.com/chareca)).
 
 ## 0.10.3 — 2026-11-30
 

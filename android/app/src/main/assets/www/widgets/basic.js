@@ -109,8 +109,9 @@ W.forecast = {
 
 W.media = {
   needs: ['state', 'fast', 'media'], // 'media': the agent reads the players every second while this is on screen
-  create(box) {
+  create(box, { o }) {
     box.innerHTML = mediaHtml();
+    box.classList.toggle('media-centered', o.align === 'center');
     const q = (s) => box.querySelector(s);
     const img = q('.art'), vol = q('.volr');
     const sourceIcon = q('.m-source-icon');

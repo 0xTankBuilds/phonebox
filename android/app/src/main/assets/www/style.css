@@ -481,6 +481,11 @@ body.night #navCard, body.night #navChip { display: none; }
 .i-mute, .muted-on .i-vol { display: none; }
 .muted-on .i-mute { display: block; color: var(--err); }
 .vol { flex: 1; display: flex; align-items: center; gap: 4px; margin-left: 4px; min-width: 0; }
+/* Align: Center (an option of the widget): the cover with the track, a shorter progress bar, and the buttons with a
+   shorter volume row, all in the middle of the card; a narrow card keeps the bar across its width */
+.w-media.media-centered :is(.m-top, .m-controls) { justify-content: center; }
+.w-media.media-centered .m-progress { align-self: center; width: 70%; min-width: min(100%, 240px); }
+.w-media.media-centered .vol { flex: 0 1 40%; }
 .vol-val { font-size: 11px; color: var(--muted); width: 22px; text-align: right; }
 .volume-unavailable .volr, .w-volume.unavailable .vb { opacity: .35; pointer-events: none; }
 .w-volume.unavailable .vb-v { color: var(--muted); }
