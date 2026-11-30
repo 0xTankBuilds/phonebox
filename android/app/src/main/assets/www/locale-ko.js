@@ -419,6 +419,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.pages.uprightOwn": "이 페이지에는 자체 세로 레이아웃이 있습니다. 세로로 두면 위젯이 여기서 놓은 자리에 표시됩니다.",
       "s.pages.uprightReset": "자동으로 되돌리기",
       "s.pages.uprightLeftOff": "세로 화면에 없는 위젯:",
+      "s.pages.landscapeLeftOff": "가로 화면에 표시되지 않는 항목:",
+      "s.js.leaveOffLandscape": "가로 화면에서 숨기기",
       "s.js.leaveOffUpright": "세로에서 숨기기",
       "s.js.leaveOffUprightHint": "세로에서는 이 위젯이 표시되지 않으며 가로 페이지에는 남아 있습니다",
       "s.lhm.checking": "센서 소스 확인 중…",

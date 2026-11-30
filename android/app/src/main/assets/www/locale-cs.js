@@ -419,6 +419,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.pages.uprightOwn": "Tato stránka má vlastní rozvržení na výšku: na výšku jsou widgety tam, kam je zde umístíte.",
       "s.pages.uprightReset": "Zpět na automatické",
       "s.pages.uprightLeftOff": "Mimo obrazovku na výšku:",
+      "s.pages.landscapeLeftOff": "Nezobrazuje se na šířku:",
+      "s.js.leaveOffLandscape": "Skrýt na šířku",
       "s.js.leaveOffUpright": "Nezobrazovat na výšku",
       "s.js.leaveOffUprightHint": "Na výšku se tento widget nezobrazuje; zůstává na stránce na šířku",
       "s.lhm.checking": "Kontroluje se zdroj dat ze snímačů…",

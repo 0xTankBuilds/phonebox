@@ -419,6 +419,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.pages.uprightOwn": "Ця сторінка має власне вертикальне розташування: вертикально віджети стоять там, де ви їх тут поставили.",
       "s.pages.uprightReset": "Повернути автоматично",
       "s.pages.uprightLeftOff": "Немає на вертикальному екрані:",
+      "s.pages.landscapeLeftOff": "Немає на горизонтальному екрані:",
+      "s.js.leaveOffLandscape": "Приховати в горизонтальному режимі",
       "s.js.leaveOffUpright": "Не показувати вертикально",
       "s.js.leaveOffUprightHint": "Вертикально цей віджет не показується; він лишається на горизонтальній сторінці",
       "s.lhm.checking": "Перевірка джерела даних датчиків…",

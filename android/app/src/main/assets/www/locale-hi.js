@@ -419,6 +419,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.pages.uprightOwn": "इस पेज का अपना खड़ा लेआउट है: खड़ा रखने पर विजेट वहीं रहते हैं जहाँ आप उन्हें यहाँ रखते हैं।",
       "s.pages.uprightReset": "स्वचालित पर लौटें",
       "s.pages.uprightLeftOff": "खड़ी स्क्रीन पर नहीं:",
+      "s.pages.landscapeLeftOff": "लैंडस्केप स्क्रीन पर नहीं:",
+      "s.js.leaveOffLandscape": "लैंडस्केप में छिपाएँ",
       "s.js.leaveOffUpright": "खड़ा होने पर न दिखाएँ",
       "s.js.leaveOffUprightHint": "खड़ा रखने पर यह विजेट नहीं दिखता; यह लेटे पेज पर रहता है",
       "s.lhm.checking": "सेंसर स्रोत की जाँच हो रही है…",

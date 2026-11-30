@@ -419,6 +419,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.pages.uprightOwn": "หน้านี้มีเลย์เอาต์แนวตั้งของตัวเอง: เมื่อตั้งแนวตั้ง วิดเจ็ตจะอยู่ตรงที่คุณวางไว้ที่นี่",
       "s.pages.uprightReset": "กลับไปเป็นอัตโนมัติ",
       "s.pages.uprightLeftOff": "ไม่อยู่บนหน้าจอแนวตั้ง:",
+      "s.pages.landscapeLeftOff": "ไม่แสดงบนหน้าจอแนวนอน:",
+      "s.js.leaveOffLandscape": "ซ่อนในแนวนอน",
       "s.js.leaveOffUpright": "ไม่แสดงเมื่อแนวตั้ง",
       "s.js.leaveOffUprightHint": "เมื่อแนวตั้งวิดเจ็ตนี้จะไม่แสดง แต่ยังอยู่ในหน้าแนวนอน",
       "s.lhm.checking": "กำลังตรวจสอบแหล่งข้อมูลเซ็นเซอร์…",

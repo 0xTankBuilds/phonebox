@@ -419,6 +419,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.pages.uprightOwn": "このページには独自の縦向きレイアウトがあります。縦向きでは、ここで置いた位置にウィジェットが表示されます。",
       "s.pages.uprightReset": "自動に戻す",
       "s.pages.uprightLeftOff": "縦向き画面にないもの:",
+      "s.pages.landscapeLeftOff": "横向き画面に表示しない項目：",
+      "s.js.leaveOffLandscape": "横向きでは非表示",
       "s.js.leaveOffUpright": "縦向きでは表示しない",
       "s.js.leaveOffUprightHint": "縦向きではこのウィジェットは表示されず、横向きのページに残ります",
       "s.lhm.checking": "センサーソースを確認中…",

@@ -19,6 +19,10 @@
 - Panel: swiping past the last page to the first one (or back from the first to the last) no longer cuts straight
   to it: the page slides out and the other one slides in, in the swipe's direction, as a page turn does. With reduced
   motion it stays a plain jump (#956, report by [Lincoln-Murray](https://github.com/Lincoln-Murray)).
+- Pages: a widget can be on one screen only. In a page's custom upright layout, **Leave off landscape** and **Leave
+  off upright** hide a widget on that screen and the list below the canvas puts it back; a widget on both keeps one
+  set of options. The page stays open when the phone rotates. Older phone apps show a widget left off landscape on
+  both screens, and a widget left off upright only on landscape (#897, #905, [OtosanX](https://github.com/OtosanX)).
 
 ## 0.10.2 — 2026-11-30
 

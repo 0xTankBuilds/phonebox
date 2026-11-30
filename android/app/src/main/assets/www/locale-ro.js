@@ -415,6 +415,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.pages.uprightOwn": "Această pagină are propriul aranjament vertical: pe verticală, widgeturile stau unde le pui aici.",
       "s.pages.uprightReset": "Înapoi la automat",
       "s.pages.uprightLeftOff": "Nu sunt pe ecranul vertical:",
+      "s.pages.landscapeLeftOff": "Nu apar în modul orizontal:",
+      "s.js.leaveOffLandscape": "Ascunde în modul orizontal",
       "s.js.leaveOffUpright": "Ascunde pe verticală",
       "s.js.leaveOffUprightHint": "Pe verticală acest widget nu apare; rămâne pe pagina orizontală",
       "s.lhm.checking": "Se verifică sursa senzorilor…",

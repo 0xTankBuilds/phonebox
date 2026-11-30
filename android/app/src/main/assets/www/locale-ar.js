@@ -419,6 +419,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.pages.uprightOwn": "لهذه الصفحة تخطيط عمودي خاص: في الوضع العمودي تبقى العناصر حيث تضعها هنا.",
       "s.pages.uprightReset": "العودة إلى التلقائي",
       "s.pages.uprightLeftOff": "ليست على الشاشة العمودية:",
+      "s.pages.landscapeLeftOff": "غير معروض أفقيًا:",
+      "s.js.leaveOffLandscape": "إخفاء في الوضع الأفقي",
       "s.js.leaveOffUpright": "إخفاء في الوضع العمودي",
       "s.js.leaveOffUprightHint": "في الوضع العمودي لا يظهر هذا العنصر؛ يبقى في الصفحة الأفقية",
       "s.lhm.checking": "جارٍ التحقق من مصدر المستشعرات…",

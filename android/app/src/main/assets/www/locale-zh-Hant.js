@@ -419,6 +419,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.pages.uprightOwn": "此頁面有自己的直向版面：直向時，小工具會在你於此處放置的位置。",
       "s.pages.uprightReset": "恢復自動",
       "s.pages.uprightLeftOff": "不在直向畫面上：",
+      "s.pages.landscapeLeftOff": "未在橫向顯示：",
+      "s.js.leaveOffLandscape": "橫向時隱藏",
       "s.js.leaveOffUpright": "直向時不顯示",
       "s.js.leaveOffUprightHint": "直向時不顯示此小工具；它仍在橫向頁面上",
       "s.lhm.checking": "正在檢查感測器來源…",

@@ -419,6 +419,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.pages.uprightOwn": "Halaman ini punya tata letak tegak sendiri: saat tegak, widget berada di tempat yang Anda letakkan di sini.",
       "s.pages.uprightReset": "Kembali ke otomatis",
       "s.pages.uprightLeftOff": "Tidak ada di layar tegak:",
+      "s.pages.landscapeLeftOff": "Tidak tampil pada layar mendatar:",
+      "s.js.leaveOffLandscape": "Sembunyikan saat mendatar",
       "s.js.leaveOffUpright": "Sembunyikan saat tegak",
       "s.js.leaveOffUprightHint": "Saat tegak widget ini tidak ditampilkan; tetap ada di halaman mendatar",
       "s.lhm.checking": "Memeriksa sumber sensor…",
