@@ -10,7 +10,8 @@ people who proposed or prototyped something are credited in the [changelog](../C
   do what the panel needs ([#41](https://github.com/ersinkoc/phonebox/issues/41); reference
   [#43](https://github.com/ersinkoc/phonebox/pull/43); old iPads in [#222](https://github.com/ersinkoc/phonebox/issues/222)).
 - **Plugin system:** community widgets ([#40](https://github.com/ersinkoc/phonebox/issues/40); reference
-  [#46](https://github.com/ersinkoc/phonebox/pull/46)).
+  [#46](https://github.com/ersinkoc/phonebox/pull/46)). The first stage is declarative, with no `exec` or `http`; data
+  from a script the plugin ships ([#974](https://github.com/ersinkoc/phonebox/issues/974)) is judged after it ships.
 
 - **Choosing the phone, made clearer** ([#951](https://github.com/ersinkoc/phonebox/issues/951)): device names next to
   the serials in **Phone to use** and **Ignored USB devices** (the name set on the phone, else its model), one entry
@@ -40,9 +41,6 @@ people who proposed or prototyped something are credited in the [changelog](../C
 - **T3 Code threads in the AI sessions widget** ([#819](https://github.com/ersinkoc/phonebox/issues/819)): read-only
   and off by default, through the `t3` command T3 Code installs (run from its install path, a time limit, about every
   15 s and only while a T3 Code server runs and a sessions widget is shown); titles only with a second switch.
-- **Claude Code `Stop` hook for WSL sessions** ([#824](https://github.com/ersinkoc/phonebox/issues/824)): the
-  reply card for a finished turn shipped for local sessions ([#830](https://github.com/ersinkoc/phonebox/pull/830));
-  installing the hook for sessions under WSL comes in a separate pull request.
 - **Claude logo as text on every phone** ([#887](https://github.com/ersinkoc/phonebox/issues/887)): `✳` followed by
   U+FE0E (text presentation) in the AI quota card and the AI sessions list, so Samsung's emoji font doesn't draw it as
   a green emoji and the logo keeps its orange; the other provider glyphs checked the same way.
@@ -164,10 +162,38 @@ people who proposed or prototyped something are credited in the [changelog](../C
 - **All apps on Windows, favourites and a screen to open on** ([#947](https://github.com/ersinkoc/phonebox/issues/947)):
   three pull requests: All apps on Windows (opened by the agent's own id), a star that edits the widget's `pinned`
   list, then a per-widget option to move the started app's window to a chosen screen.
+- **Settings as a grouped index** ([#967](https://github.com/ersinkoc/phonebox/issues/967)): the cards grouped by area
+  beside one open setting at `#s/<area>/<setting>`, each closed entry showing its value (secrets as "Set" / "Not set")
+  and a filter over names and values; the six existing hashes, the landing page and the single Save are unchanged.
+  UI only.
+- **Automatic page rotation** ([#971](https://github.com/ersinkoc/phonebox/issues/971), PR
+  [#972](https://github.com/ersinkoc/phonebox/pull/972)): off by default, every 5–3600 s through a chosen set of each
+  phone's own pages; quiet steps (no countdown, vibration or wake), skipped while touched, paused, on the night screen
+  or while a rule holds a page.
 
 ## Open for a contributor
 
 Agreed in principle, not being built in-house. Say so on the issue before starting.
+
+- **Pages with the mouse wheel** ([#966](https://github.com/ersinkoc/phonebox/issues/966)): a wheel step over the panel
+  turns one page like the arrow keys (one per gesture, about 300 ms of quiet before the next); never over a widget that
+  scrolls or uses the wheel itself, not even at the end of its scroll. Panel only, with a browser test.
+- **Website status** ([#979](https://github.com/ersinkoc/phonebox/issues/979)): HTTP checks of URLs set on the computer
+  (names and results to the phone, never the URLs), only while a widget or rule uses them, at least 30 s apart,
+  certificates validated (a pinned fingerprint for self-signed sites), and a "website is down" rule condition. Uptime
+  Kuma users can use its webhook into `/api/push` instead.
+- **Task board: Trello cards** ([#980](https://github.com/ersinkoc/phonebox/issues/980)): a read-only widget of the cards
+  assigned to me by due date, with the key and token kept on the computer, read only while shown or used by a rule;
+  titles, dates, labels and board/list names only. Opening a card on the PC is an option (by id); there's also an
+  "overdue / due today" rule condition. Jira or Linear only as separate issues.
+- **Mail: unread counts** ([#981](https://github.com/ersinkoc/phonebox/issues/981)): IMAP accounts set on the computer
+  (password write-only, TLS validated), folders opened read-only and nothing marked read, counts only; then latest
+  senders and subjects behind a widget option, off by default and never logged; an "unread mail from…" rule matched on
+  the computer. Read only while shown or used by a rule. OAuth providers later, if asked.
+- **Rules: a calendar event starts in N minutes** ([#982](https://github.com/ersinkoc/phonebox/issues/982)): a condition
+  next to "a calendar event is on", from N minutes before an event (optionally matched by title) until it starts,
+  all-day events excluded; with `notify`, a meeting reminder from the calendars already set up. No `/api/remind`: a
+  scheduler calling `/api/notify` covers one-off reminders.
 
 - **Claude Code subagents in AI sessions** ([#928](https://github.com/ersinkoc/phonebox/issues/928)): under their
   session, from the subagent transcripts Claude Code writes next to it: type, elapsed time and state (running, just
@@ -228,6 +254,12 @@ Agreed in principle, not being built in-house. Say so on the issue before starti
   background services' cancellations during that shutdown stay out of the log.
 
 ## Waiting on someone else
+
+- **Windows notifications on the phone** ([#975](https://github.com/ersinkoc/phonebox/issues/975)): the reverse of the
+  phone bridge. Toasts from apps on an allow-list (empty by default, off by default) go to the paired phones like
+  `/api/notify`, in memory only, never logged and not stored on the phone. Windows grants the notification listener to
+  packaged apps, so this likely needs the agent signed (#56) and a package with external location; a prototype comes
+  first.
 
 - **Signed Windows agent** ([#56](https://github.com/ersinkoc/phonebox/issues/56),
   [#69](https://github.com/ersinkoc/phonebox/issues/69)): SignPath Foundation approved the project and the release
