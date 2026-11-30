@@ -54,8 +54,8 @@ W.clock = {
 
 W.weather = {
   needs: ['weather'],
-  create(box) {
-    const wx = wxBlock();
+  create(box, { o }) {
+    const wx = wxBlock({ humidity: o.humidity === true });
     box.append(wx);
     return { update: () => wx.update() };
   },

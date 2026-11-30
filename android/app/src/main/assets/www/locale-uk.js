@@ -1481,6 +1481,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Include cost overview card": "Включити картку огляду вартості",
       "Include the panel phone": "Включити панель телефону",
       "Indicator dots": "Індикаторні точки",
+      "Show humidity": "Показувати вологість",
       "Individual volume and mute controls for running applications.": "Індивідуальні параметри гучності та вимикання для запущених програм.",
       "Inherit / current look": "Успадкувати / поточний вигляд",
       "Input volume and mute controls.": "Керування гучністю та вимиканням.",

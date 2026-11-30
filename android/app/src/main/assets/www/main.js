@@ -710,7 +710,7 @@ export async function loadWeather(force = false) {
   if (!(anyNeeds('weather') || aodWeatherWanted()) || (!PREVIEW && cfgVersion === null && !store.get('cfg', null))) return;
   try {
     const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
-      '&current=temperature_2m,apparent_temperature,weather_code,is_day' +
+      '&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day' +
       '&hourly=temperature_2m,weather_code,precipitation_probability,is_day' +
       '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,daylight_duration,uv_index_max' +
       '&timezone=auto&forecast_days=7' + (wxModel() ? '&models=' + wxModel() : '');
@@ -733,7 +733,8 @@ export async function loadWeather(force = false) {
   }
 }
 
-export function wxLines() {
+/** The forecast as lines of text; humidity only where a widget asks for it (#977). */
+export function wxLines({ humidity = false } = {}) {
   const w = D.weather;
   if (!w || !w.current) return null;
   const c = w.current, d = w.daily || {};
@@ -746,19 +747,22 @@ export function wxLines() {
   const apparent = wxDeg(c.apparent_temperature);
   const feelsLike = t('wx.feelsLike', { deg: apparent })
     .replace(`\u2068${apparent}\u2069°`, () => isolate(apparent + '°'));
+  // nothing at all without a value (a forecast cached before the field was asked for), never "--" or NaN
+  const rh = c.relative_humidity_2m;
+  const wet = humidity && Number.isFinite(rh) ? ' · ' + isolate(`💧 ${Math.round(rh)}%`) : '';
   return {
     icon: wxIcon(c.weather_code, c.is_day),
     temp: wxDeg(c.temperature_2m) + '°',
     desc: `${desc} · ${cfg.weather?.city || ''}`,
-    range: (hi != null ? isolate(`↑${hi}° ↓${lo}°`) + ' · ' : '') + feelsLike,
+    range: (hi != null ? isolate(`↑${hi}° ↓${lo}°`) + ' · ' : '') + feelsLike + wet,
   };
 }
 
-export function wxBlock() {
+export function wxBlock(opts = {}) {
   const e = h('div', 'wx', h('span', 'wx-icon', '·'), h('span', 'wx-temp', '--°'),
     h('div', 'wx-meta', h('span', 'wx-desc', t('w.loading')), h('span', 'wx-range muted')));
   e.update = () => {
-    const l = wxLines();
+    const l = wxLines(opts);
     if (!l) {
       // no forecast: clear the last one too, so an old temperature never sits next to the new message
       e.querySelector('.wx-icon').textContent = '·';

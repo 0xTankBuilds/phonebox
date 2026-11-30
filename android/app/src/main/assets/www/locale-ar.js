@@ -1516,6 +1516,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Include cost overview card": "إدراج بطاقة استعراض عام للتكاليف",
       "Include the panel phone": "يدرج الهاتف",
       "Indicator dots": "النقاط المؤشرة",
+      "Show humidity": "إظهار الرطوبة",
       "Individual volume and mute controls for running applications.": "ضوابط الصوت الفردية وصم التطبيقات العاملة.",
       "Inherit / current look": "الورثة / المظهر الحالي",
       "Input volume and mute controls.": "ضوابط الصوت والمكوث.",

@@ -834,6 +834,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Include cost overview card": "Maliyeti gösteren kart ekle",
       "Include the panel phone": "Panel telefonunu da ekle",
       "Indicator dots": "Gösterge noktaları",
+      "Show humidity": "Nemi göster",
       "Individual volume and mute controls for running applications.": "Çalışan uygulamalar için bireysel ses ve sessiz kontrol.",
       "Inherit / current look": "Miras / mevcut görünüm",
       "Input volume and mute controls.": "Giriş ses ve sessizleştirme kontrolleri.",

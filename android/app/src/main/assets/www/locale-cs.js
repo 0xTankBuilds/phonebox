@@ -1481,6 +1481,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Include cost overview card": "Zahrnout kartu přehledu nákladů",
       "Include the panel phone": "Zahrnout panelový telefon",
       "Indicator dots": "Indikátorové tečky",
+      "Show humidity": "Zobrazit vlhkost",
       "Individual volume and mute controls for running applications.": "Individuální hlasitost a ztlumení ovládání pro spuštěné aplikace.",
       "Inherit / current look": "Zdědit / aktuální vzhled",
       "Input volume and mute controls.": "Vstupní hlasitost a ztlumení ovládací prvky.",

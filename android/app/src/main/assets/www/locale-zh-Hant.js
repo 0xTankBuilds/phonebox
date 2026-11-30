@@ -1481,6 +1481,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Include cost overview card": "包括成本概述卡",
       "Include the panel phone": "包括面板電話",
       "Indicator dots": "指示點",
+      "Show humidity": "顯示濕度",
       "Individual volume and mute controls for running applications.": "執行的應用程式的單獨音量和靜音控制",
       "Inherit / current look": "繼承/目前外觀",
       "Input volume and mute controls.": "輸入音量和靜音控制 。",
