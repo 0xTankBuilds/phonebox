@@ -48,7 +48,8 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
 - **Last Claude quota reading**: `claude-quota.json` next to the log (usage percentages and reset times, no token),
   so the panel can show the last values after a restart, and `claude-quota-schedule.json` (when the next check may
   run, the last error message and, after Anthropic refused a token, a 16-character hash of that token, never the token
-  itself), so a restart doesn't ask Anthropic again sooner than it should.
+  itself), so a restart doesn't ask Anthropic again sooner than it should. Both files belong to the agent; other
+  scripts shouldn't write files of their own under these names.
 - **Log**: `agent.log` in `%LOCALAPPDATA%\PhoneBox` (Windows), `~/.local/share/PhoneBox` (Linux) or
   `~/Library/Application Support/PhoneBox` (macOS).
 - **Phone app**: caches (weather, rates, widget state) in its own app storage. The app asks for `INTERNET`,

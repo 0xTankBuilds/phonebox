@@ -143,6 +143,64 @@ public sealed class ClaudeQuotaScheduleTests : IDisposable
         Assert.Equal(2, _api.Calls);
     }
 
+    // #1012: the previous run's schedule says wait, but its reading can't be shown (the cache is gone, or another tool
+    // wrote its own JSON under that name). The card stays with a short status and nothing is sent before that time.
+    [Theory]
+    [InlineData(null)]
+    [InlineData("""{"something":"else"}""")]
+    public async Task ARestartWithoutAUsableCacheKeepsTheCardUntilTheNextCheck(string? cache)
+    {
+        SignIn("token-1", _t0 + 3_600_000);
+        _api.Respond(HttpStatusCode.OK, Usage);
+        var restarted = Agent();
+        if (cache is not null) File.WriteAllText(restarted.ClaudeCachePath, cache);
+        File.WriteAllText(restarted.ClaudeSchedulePath, $$"""{"nextAt":{{_t0 + 2 * Minute}},"failures":0}""");
+
+        restarted.LoadClaudeCache(_t0);
+        await restarted.ClaudeTickAsync(_t0, default);
+        await restarted.ClaudeTickAsync(_t0 + Minute, default);
+
+        Assert.Equal(0, _api.Calls);
+        var pending = Claude(restarted);
+        Assert.StartsWith("Checking Claude usage; next check at ", pending.Error);
+        Assert.Empty(pending.Limits);
+        Assert.Contains("20x", pending.Plan); // the plan from the sign-in, as on a reading
+
+        await restarted.ClaudeTickAsync(_t0 + 2 * Minute, default);
+        Assert.Equal(1, _api.Calls);
+        Assert.Null(Claude(restarted).Error);
+        Assert.Equal(42, Assert.Single(Claude(restarted).Limits).Percent);
+    }
+
+    [Fact]
+    public async Task ALaterScheduleFromAnotherAgentMovesTheTimeTheCheckingStatusNames()
+    {
+        SignIn("token-1", _t0 + 3_600_000);
+        _api.Respond(HttpStatusCode.OK, Usage);
+        var restarted = Agent();
+        File.WriteAllText(restarted.ClaudeSchedulePath, $$"""{"nextAt":{{_t0 + 2 * Minute}},"failures":0}""");
+        restarted.LoadClaudeCache(_t0);
+        await restarted.ClaudeTickAsync(_t0, default);
+        string At(long ms) => QuotaMonitor.CheckingPrefix + DateTimeOffset.FromUnixTimeMilliseconds(ms).ToLocalTime().ToString("HH:mm");
+        Assert.Equal(At(_t0 + 2 * Minute), Claude(restarted).Error);
+
+        // another agent's failed check pushed the schedule on, still without a reading to share
+        File.WriteAllText(restarted.ClaudeSchedulePath, $$"""{"nextAt":{{_t0 + 5 * Minute}},"failures":0}""");
+        await restarted.ClaudeTickAsync(_t0 + 2 * Minute, default);
+        Assert.Equal(0, _api.Calls);
+        Assert.Equal(At(_t0 + 5 * Minute), Claude(restarted).Error);
+    }
+
+    [Fact]
+    public async Task WithoutASignInAFutureScheduleStillShowsNoCard()
+    {
+        var agent = Agent();
+        File.WriteAllText(agent.ClaudeSchedulePath, $$"""{"nextAt":{{_t0 + 2 * Minute}},"failures":0}""");
+        await agent.ClaudeTickAsync(_t0, default);
+        Assert.DoesNotContain(agent.Snapshot(), p => p.Id == "claude");
+        Assert.Equal(0, _api.Calls);
+    }
+
     [Fact]
     public async Task ARunningAgentUsesTheReadingAnotherOneJustFetched()
     {

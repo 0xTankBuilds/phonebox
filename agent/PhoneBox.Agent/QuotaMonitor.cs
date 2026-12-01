@@ -844,6 +844,11 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
         if (shared.NextAt <= nowMs) return false;
         _claudeNextAt = Math.Max(_claudeNextAt, shared.NextAt);
         if (shared.Error is { Length: > 0 } error) _claude = Keep(plan, error);
+        // No reading to show (the cache is missing or unusable) while the wait runs: keep the card with a short status
+        // instead of dropping it until the next check (#1012). No request goes out before that time. A later deadline
+        // (another agent pushed the schedule on) refreshes the time the status names.
+        else if (_claude is null || _claude is { Limits.Count: 0 } pending && pending.Error?.StartsWith(CheckingPrefix, StringComparison.Ordinal) == true)
+            _claude = Keep(plan, $"{CheckingPrefix}{DateTimeOffset.FromUnixTimeMilliseconds(_claudeNextAt).ToLocalTime():HH:mm}");
         return false;
     }
 
@@ -901,6 +906,9 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
         header?.Delta is { } delta ? delta
         : header?.Date is { } date ? (date - DateTimeOffset.UtcNow is var left && left > TimeSpan.Zero ? left : TimeSpan.Zero)
         : null;
+
+    /// <summary>The status of a Claude card that waits for its first reading (#1012), before the time of the next check.</summary>
+    internal const string CheckingPrefix = "Checking Claude usage; next check at ";
 
     /// <summary>On errors, keeps the last good values and attaches the error.</summary>
     private QuotaProvider Keep(string plan, string error) =>

@@ -13,6 +13,10 @@
   (only MCP sign-ins, say); it says so, and `agent.log` names once what the item holds, by its top-level key names
   and never a value. The token is still only read, never refreshed (#994, report by
   [lucahenke](https://github.com/lucahenke)).
+- AI quotas: the Claude card no longer disappears for up to three minutes after an agent restart when the last
+  reading (`claude-quota.json`) is missing or unusable while the previous run's schedule still says to wait. The card
+  stays with "Checking Claude usage; next check at HH:mm" until then, and still no request goes to Anthropic before
+  that time (#1012, report by [doguknm](https://github.com/doguknm)).
 - Settings: a grouped index of every setting beside one open setting, at `#s/<area>/<setting>` (Back and bookmarks
   work), each closed entry showing its state (secrets never, only "On" / "Off" or an allowed value such as the
   weather city) and a filter over names and values. The six old section addresses, the landing page and the single
