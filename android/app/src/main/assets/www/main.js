@@ -4,6 +4,7 @@
 import { designGrid, gridForViewport, hasUprightLayout, landscapePlace, placeWidget, portraitLayout, uprightPlace, UPRIGHT_COLS, UPRIGHT_ROWS, widgetsOnGrid } from './grid.js';
 import { W } from './registry.js';
 import './appearance.js';
+import { batteryReminder } from './battery-reminder.js';
 import { cached } from './widgets/helpers.js';
 import './widgets/basic.js';
 import './widgets/stack.js';
@@ -109,6 +110,7 @@ export let lastUserTouch = 0;     // last real touch or key (rules wait a while 
 export let wakeUntil = 0;
 export let rulesPaused = null;    // unix ms until which the agent's rules are paused
 export let nightOn = null;
+let refreshBatteryReminder;
 // AOD (#859): the night screen turned on by hand from the overview and kept until it is turned off, with a weather line.
 // Only on the phone: kept in the WebView's storage, and a storage that can't be read means off.
 export let aodOn = !PREVIEW && store.get('aod', false) === true;
@@ -3012,6 +3014,7 @@ export function setNight(on) {
   if (on === nightOn) return;
   nightOn = on;
   document.body.classList.toggle('night', on);
+  refreshBatteryReminder?.();
   applyBrightness(true);
 }
 
@@ -3145,6 +3148,7 @@ export function undim() {
   if (!dimmed) return;
   dimmed = false;
   document.body.classList.remove('dimmed');
+  refreshBatteryReminder?.();
 }
 
 // The dark layer keeps catching this touch until the finger lifts, so the widget under it is not pressed.
@@ -3182,6 +3186,7 @@ export function applyBurnIn() {
   if (dim !== dimmed) {
     dimmed = dim;
     document.body.classList.toggle('dimmed', dim);
+    refreshBatteryReminder?.();
   }
 }
 
@@ -3279,12 +3284,14 @@ export async function loadConfig() {
     const r = await api('/config');
     if (request < appliedConfigRequest || request < writeBarrier) return;
     const before = JSON.stringify(cfg);
+    const previousCharge = cfg.charge;
     const first = cfgVersion === null;
     cfg = { ...DEFAULT_CFG, ...r.config };
     cfgVersion = r.version;
     appliedConfigRequest = request;
     if (first || JSON.stringify(cfg) !== before) {
       store.set('cfg', cfg);
+      if (JSON.stringify(previousCharge) !== JSON.stringify(cfg.charge)) refreshBatteryReminder?.();
       if (JSON.stringify(cfg) !== before) {
         nightBeforeBuild();
         buildLayout();
@@ -3611,6 +3618,20 @@ window.addEventListener('resize', () => {
 });
 setInterval(reportBattery, 30_000);
 setTimeout(reportBattery, 5000);
+
+if (!PREVIEW && bridge?.battery) {
+  const updateReminder = batteryReminder({ store, t, canPresent: () => !nightOn && !dimmed && !idle() });
+  refreshBatteryReminder = () => {
+    const charge = cfg.charge;
+    let battery = null;
+    if (!idle() && charge?.reminders === true && charge.enabled !== true) {
+      // A USB-only panel can still read its own battery after disconnecting from the agent.
+      try { battery = JSON.parse(bridge.battery()); } catch (_) {}
+    }
+    updateReminder(charge, online ? transport() : 'none', battery);
+  };
+  setInterval(refreshBatteryReminder, 10_000);
+}
 
 // index.html's boot watchdog waits for this: reaching the end of the module means the panel got through its first
 // render, so a throw anywhere above shows up as a message there instead of a black screen.

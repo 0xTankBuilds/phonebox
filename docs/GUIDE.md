@@ -814,6 +814,14 @@ that is always plugged in lasts longer. Phones cannot stop charging without root
 where it comes from: a smart plug in Home Assistant, or two shortcuts (for example `uhubctl` for a USB hub with
 switchable ports). The panel keeps running over Wi-Fi while the USB power is off.
 
+For manual charging, turn on **USB battery reminders** in Battery care. The reminders are off by default and use the
+same limits as automatic switching. Reminders pause while automatic switching is on, the panel is dimmed, or the
+night screen is showing. The panel asks you to unplug at the upper limit and reconnect at the lower limit. A panel used only over Wi-Fi or
+Tailscale stays quiet. A panel that started on USB can still ask you to reconnect after it goes offline or falls back
+to Wi-Fi. **Snooze for 15 minutes** hides the current reminder, and **Mute until next USB connection** silences this
+panel until it is next plugged into the PC over USB. **Dismiss reminders after three seconds** closes each visible
+reminder once for that event.
+
 **Device batteries** (Settings › General, Windows) can also show Corsair wireless headsets, mice and keyboards on
 the Device batteries widget. This is off by default: while it is on, PhoneBox asks their USB receiver, or the device
 on its cable, for the battery level and charging state. Nothing is changed on the device, and iCUE keeps working.

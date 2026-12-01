@@ -969,6 +969,8 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         </div>
         <div class="row" style="gap:8px"><button class="btn sm" onclick="chargeTest('off')" data-i18n="s.battery.testOff">Test: power off</button><button class="btn sm" onclick="chargeTest('on')" data-i18n="s.battery.testOn">Test: power on</button>
           <span class="hint" id="chargeState"></span></div>
+        <label class="check"><input type="checkbox" data-bind="charge.reminders"> <span data-i18n="s.battery.reminders">USB battery reminders</span></label>
+        <label class="check"><input type="checkbox" data-bind="charge.reminderAutoDismiss"> <span data-i18n="s.battery.reminderAutoDismiss">Dismiss reminders after three seconds</span></label>
       </div>
 
       <div class="card" data-status="batteries.corsair" data-area="device" id="deviceBatteriesCard">

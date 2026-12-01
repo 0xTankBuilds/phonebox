@@ -15465,6 +15465,38 @@
     STRINGS[lang] = Object.assign(STRINGS[lang] || {}, strings, { 's.slack.title': 'Slack', 'w.slack.title': 'Slack' });
     if (desc) CATALOG[lang] = { ...CATALOG[lang], Slack: 'Slack', [SLACK_DESC]: desc, [SLACK_TEXT]: text, [SLACK_TOAST]: toast };
   }
+  const reminderKeys = ['s.battery.reminders', 's.battery.reminderAutoDismiss',
+    'battery.reminder.plug', 'battery.reminder.unplug', 'battery.reminder.snooze', 'battery.reminder.mute'];
+  const batteryReminders = {
+    en: ['USB battery reminders', 'Dismiss reminders after three seconds', 'Plug in your device', 'Unplug your device', 'Snooze for 15 minutes', 'Mute until next USB connection'],
+    tr: ['USB pil hatırlatmaları', 'Hatırlatmaları üç saniye sonra kapat', 'Cihazı şarja takın', 'Cihazı şarjdan çıkarın', '15 dakika ertele', 'Bir sonraki USB bağlantısına kadar sustur'],
+    de: ['USB-Akkuerinnerungen', 'Erinnerungen nach drei Sekunden ausblenden', 'Gerät anschließen', 'Gerät vom Strom trennen', '15 Minuten später erinnern', 'Bis zur nächsten USB-Verbindung stummschalten'],
+    fr: ['Rappels de batterie USB', 'Fermer les rappels après trois secondes', 'Branchez votre appareil', 'Débranchez votre appareil', 'Rappeler dans 15 minutes', 'Couper jusqu’à la prochaine connexion USB'],
+    es: ['Recordatorios de batería USB', 'Cerrar los recordatorios tras tres segundos', 'Conecta el dispositivo', 'Desconecta el dispositivo', 'Posponer 15 minutos', 'Silenciar hasta la próxima conexión USB'],
+    it: ['Promemoria batteria USB', 'Chiudi i promemoria dopo tre secondi', 'Collega il dispositivo', 'Scollega il dispositivo', 'Rimanda di 15 minuti', 'Silenzia fino alla prossima connessione USB'],
+    pt: ['Lembretes de bateria USB', 'Fechar os lembretes após três segundos', 'Ligue o dispositivo à alimentação', 'Desligue o dispositivo da alimentação', 'Adiar por 15 minutos', 'Silenciar até à próxima ligação USB'],
+    'pt-BR': ['Lembretes de bateria USB', 'Dispensar lembretes após três segundos', 'Conecte o dispositivo à energia', 'Desconecte o dispositivo da energia', 'Adiar por 15 minutos', 'Silenciar até a próxima conexão USB'],
+    ro: ['Mementouri pentru bateria pe USB', 'Închide mementourile după trei secunde', 'Conectați dispozitivul la alimentare', 'Deconectați dispozitivul de la alimentare', 'Amână cu 15 minute', 'Amuțește până la următoarea conexiune USB'],
+    nl: ['USB-batterijherinneringen', 'Herinneringen na drie seconden sluiten', 'Sluit het apparaat aan', 'Koppel het apparaat los', 'Stel 15 minuten uit', 'Dempen tot de volgende USB-verbinding'],
+    pl: ['Przypomnienia o ładowaniu przez USB', 'Zamykaj przypomnienia po trzech sekundach', 'Podłącz urządzenie do ładowania', 'Odłącz urządzenie od ładowania', 'Odłóż na 15 minut', 'Wycisz do następnego połączenia USB'],
+    ru: ['Напоминания о зарядке по USB', 'Закрывать напоминания через три секунды', 'Подключите устройство к питанию', 'Отключите устройство от питания', 'Отложить на 15 минут', 'Отключить до следующего подключения по USB'],
+    el: ['Υπενθυμίσεις φόρτισης USB', 'Κλείσιμο υπενθυμίσεων μετά από τρία δευτερόλεπτα', 'Συνδέστε τη συσκευή στην τροφοδοσία', 'Αποσυνδέστε τη συσκευή από την τροφοδοσία', 'Αναβολή για 15 λεπτά', 'Σίγαση μέχρι την επόμενη σύνδεση USB'],
+    vi: ['Nhắc sạc pin qua USB', 'Đóng lời nhắc sau ba giây', 'Hãy cắm sạc thiết bị', 'Hãy rút sạc thiết bị', 'Hoãn 15 phút', 'Tắt nhắc nhở đến lần kết nối USB tiếp theo'],
+    zh: ['USB 电池提醒', '三秒后关闭提醒', '请连接设备电源', '请拔掉设备电源', '暂停提醒 15 分钟', '静音至下次 USB 连接'],
+    ja: ['USB 充電リマインダー', 'リマインダーを3秒後に閉じる', 'デバイスを電源に接続してください', 'デバイスを電源から外してください', '15分後に再通知', '次のUSB接続までミュート'],
+    ko: ['USB 배터리 알림', '3초 후 알림 닫기', '기기를 전원에 연결하세요', '기기를 전원에서 분리하세요', '15분 후 다시 알림', '다음 USB 연결까지 알림 끄기'],
+    id: ['Pengingat baterai USB', 'Tutup pengingat setelah tiga detik', 'Sambungkan perangkat ke daya', 'Cabut perangkat dari daya', 'Tunda 15 menit', 'Bisukan hingga sambungan USB berikutnya'],
+    th: ['การเตือนแบตเตอรี่ USB', 'ปิดการเตือนหลังจากสามวินาที', 'เสียบสายชาร์จอุปกรณ์', 'ถอดสายชาร์จอุปกรณ์', 'เลื่อนการเตือน 15 นาที', 'ปิดการเตือนจนกว่าจะเชื่อมต่อ USB ครั้งถัดไป'],
+    uk: ['Нагадування про заряджання через USB', 'Закривати нагадування через три секунди', 'Підключіть пристрій до живлення', 'Відключіть пристрій від живлення', 'Відкласти на 15 хвилин', 'Вимкнути до наступного підключення через USB'],
+    hi: ['USB बैटरी रिमाइंडर', 'तीन सेकंड बाद रिमाइंडर बंद करें', 'डिवाइस को चार्जिंग से जोड़ें', 'डिवाइस को चार्जिंग से हटाएँ', '15 मिनट के लिए टालें', 'अगले USB कनेक्शन तक म्यूट करें'],
+    cs: ['Připomínky nabíjení přes USB', 'Zavřít připomínky po třech sekundách', 'Připojte zařízení k napájení', 'Odpojte zařízení od napájení', 'Odložit o 15 minut', 'Ztlumit do příštího připojení USB'],
+    ar: ['تذكيرات بطارية USB', 'إغلاق التذكيرات بعد ثلاث ثوانٍ', 'قم بتوصيل جهازك بالطاقة', 'افصل جهازك عن الطاقة', 'غفوة لمدة 15 دقيقة', 'كتم حتى اتصال USB التالي'],
+    'zh-Hant': ['USB 電池提醒', '三秒後關閉提醒', '請接上裝置電源', '請拔除裝置電源', '暫停提醒 15 分鐘', '靜音至下次 USB 連線'],
+  };
+  for (const [lang, labels] of Object.entries(batteryReminders)) {
+    const strings = STRINGS[lang] || (STRINGS[lang] = {});
+    reminderKeys.forEach((key, index) => { strings[key] = labels[index]; });
+  }
   delete window.PhoneBoxLocaleData;
 
   let pref = 'auto';

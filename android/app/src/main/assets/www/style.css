@@ -258,6 +258,16 @@ body.night #pagePauseOverlay { display: none; }
 }
 #ptitle.on { opacity: 1; transform: translate(-50%, 0); }
 
+.battery-reminder {
+  position: fixed; z-index: 19; top: 56px; left: 50%; transform: translateX(-50%);
+  width: max-content; max-width: calc(100% - 24px); padding: 12px;
+  color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: 0 6px 24px #0008;
+}
+body.controls-top .battery-reminder { top: 84px; }
+.battery-reminder div { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.battery-reminder button { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px; min-height: 44px; }
+
 #overview {
   position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 15; padding: 12px var(--pad-r) 14px var(--pad-l);
   background: #06080b; display: flex; flex-direction: column; gap: 10px;

@@ -5,6 +5,8 @@
   // Only use the phone with this serial number (null = every connected Android device)
   "deviceSerial": null,
   "ignoredDeviceSerials": [],
+  // Optional on-device battery reminders for manual USB charging
+  "charge": { "reminders": false, "reminderAutoDismiss": false },
   "libreHardwareMonitorPort": 8085,
   // Read NVIDIA cards with nvidia-smi (false: never start it; LibreHardwareMonitor or the OS read the GPU instead)
   "nvidiaSmi": true,

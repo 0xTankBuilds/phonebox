@@ -7,6 +7,38 @@ using Xunit;
 public class ConfigTests
 {
     [Fact]
+    public void UsbBatteryRemindersAreOptionalAndPublicWithoutPowerControls()
+    {
+        var old = Load("""{"charge":{"enabled":true,"min":35,"max":95,"entity":"switch.private_charger"}}""");
+        Assert.False(old.Charge.Reminders);
+        Assert.False(old.Charge.ReminderAutoDismiss);
+        Assert.True(old.Charge.Enabled);
+        Assert.Equal(35, old.Charge.Min);
+        Assert.Equal(95, old.Charge.Max);
+
+        var reminders = Load("""{"charge":{"reminders":true,"reminderAutoDismiss":true,"min":35,"max":95,"entity":"switch.private_charger"}}""");
+        var publicCharge = JsonSerializer.SerializeToElement(reminders.ToPublic(), ConfigStore.WriteOpts).GetProperty("charge");
+        Assert.False(publicCharge.GetProperty("enabled").GetBoolean());
+        Assert.True(publicCharge.GetProperty("reminders").GetBoolean());
+        Assert.True(publicCharge.GetProperty("reminderAutoDismiss").GetBoolean());
+        Assert.False(publicCharge.TryGetProperty("entity", out _));
+    }
+
+    [Theory]
+    [InlineData("""{"reminders":null,"reminderAutoDismiss":"true","min":35,"max":95}""", false, false)]
+    [InlineData("""{"reminders":{"value":true},"reminderAutoDismiss":true,"min":35,"max":95}""", false, true)]
+    [InlineData("""{"reminders":true,"reminderAutoDismiss":[true],"min":35,"max":95}""", true, false)]
+    public void InvalidReminderFlagsLeaveSavedConfigurationReadable(string charge, bool reminders, bool autoDismiss)
+    {
+        var config = Load($$$"""{"charge":{{{charge}}},"libreHardwareMonitorPort":18085}""");
+        Assert.Equal(reminders, config.Charge.Reminders);
+        Assert.Equal(autoDismiss, config.Charge.ReminderAutoDismiss);
+        Assert.Equal(35, config.Charge.Min);
+        Assert.Equal(95, config.Charge.Max);
+        Assert.Equal(18085, config.LibreHardwareMonitorPort);
+    }
+
+    [Fact]
     public void NullOrMissingSteamApiKeyKeepsStoredKeyButEmptyCanClearIt()
     {
         var proposed = JsonSerializer.Deserialize<AgentConfig>("{}", ConfigStore.ReadOpts)!;
