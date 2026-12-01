@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.10.6 — 2026-12-02
+
 - Agent memory: reading Codex sessions no longer takes gigabytes. On its first look at a rollout written in the last
   three hours (at every start, whether or not a sessions widget is shown), the agent held the whole file several times
   over; a 44 MB rollout cost 356 MB. It now reads a block at a time and parses only the lines with a counter, so the same
@@ -16,6 +18,8 @@
 - Now playing: a volume drag that ends on the value it began on no longer leaves the slider held. Until the app
   restarted, the slider stopped following the computer's volume and no swipe wrapped from the last page to the first;
   the drag now also ends when the finger lifts (#1054, [usr577](https://github.com/usr577)).
+- Battery care: a USB battery reminder also waits while the permission prompt or a session's details are open, and is
+  no longer dismissed unseen behind them (#1050, [OtosanX](https://github.com/OtosanX)).
 
 ## 0.10.5 — 2026-12-01
 
