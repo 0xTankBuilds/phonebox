@@ -199,7 +199,10 @@ people who proposed or prototyped something are credited in the [changelog](../C
   the default), Fade or Zoom for page changes no finger drags (dots, overview, keys, rules, idle return,
   `/api/goto`), off with `prefers-reduced-motion`; built on #1029, so an animated change never counts as a touch. The
   swipe dimming waits for a follow-up.
-
+- **An author guide for add-ons** ([#1057](https://github.com/ersinkoc/phonebox/issues/1057)): `docs/ADDONS.md` on
+  what an add-on can use today (push API, Pushed value and Custom HTML widgets, `PUT /api/settings`, MQTT), one checked
+  example, and what a README listing needs (license, platforms, what leaves the PC, settings it changes, removal
+  steps). A list of add-ons inside Settings waits for the plugin work in #40.
 
 ## Open for a contributor
 
