@@ -213,6 +213,10 @@ Agreed in principle, not being built in-house. Say so on the issue before starti
   switching of the existing audio widgets (switching stays Windows-only), with their existing options. The separate
   widgets stay. A browser test and strings in all 24 languages.
 
+- **TSX symbols in Stocks** ([#1061](https://github.com/ersinkoc/phonebox/issues/1061)): Tencent's feed has no
+  Toronto quotes, so a second, keyless source whose terms allow this use, asked only for `tsx:` symbols on the
+  watchlist, with the same 15 s cache and limits, a PRIVACY.md row, and parsing tests from a saved response.
+
 - **CPU details** ([#1013](https://github.com/ersinkoc/phonebox/issues/1013)): a widget like GPU details for the
   processor: load and per-core load, temperature, package power and the current clock, from the readers PhoneBox
   already has (LibreHardwareMonitor on Windows, RAPL and sysfs on Linux, what macOS gives without root). Voltage only
