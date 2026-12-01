@@ -1831,6 +1831,8 @@ export let pages = [];       // enabled pages
 export let mounted = [];     // { pi, def, inst, ctx, dirty }
 export let layoutKey = '';
 export let curPage = 0;
+// true until the panel first leaves the page it opened on (see buildLayout)
+let openedOnHome = true;
 let lastHour12 = null;
 
 export const isPortrait = () => window.innerHeight > window.innerWidth * 1.05;
@@ -1925,7 +1927,12 @@ export function buildLayout() {
     sec.dataset.id = p.id;
     pager.appendChild(sec);
   });
-  const idx = Math.max(0, pages.findIndex((p) => p.id === prevId));
+  // a new layout keeps the page that was showing; the first one (the app just opened), or one without that page, starts
+  // on the home page (this device's own, else the one for all devices), the page the idle return and Back key go to.
+  // Until the panel leaves the page it opened on, a new layout goes to the home page too: the first one is built from
+  // the cached settings, and the agent's may name another home page
+  const kept = openedOnHome ? -1 : pages.findIndex((p) => p.id === prevId);
+  const idx = kept >= 0 ? kept : homeIndex();
   if (pagePaused && (pages.length < 2 || (pausedPageId && pages[idx]?.id !== pausedPageId))) {
     pagePaused = false;
     pausedPageId = null;
@@ -2490,6 +2497,7 @@ export function onScroll() {
   if (p === curPage) return;
   const prev = curPage;
   curPage = p;
+  if (prev >= 0) openedOnHome = false;
   if (prev >= 0 && pagePaused) setPagePaused(false, { feedback: false, resume: false });
   updateDots();
   flashTitle();

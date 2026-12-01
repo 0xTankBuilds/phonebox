@@ -38,6 +38,30 @@ test("the device's own home page wins over the global one", async ({ page }) => 
   expect(await homeIndex()).toBe(1);
 });
 
+test('the panel opens on the home page (#1017)', async ({ page }) => {
+  // the device's own home page, the one for all devices, and none (the first page)
+  await load(page, '/panel/?device=monitor', { homePage: 'b' });
+  await expect(page.locator('#dots i').nth(1)).toHaveClass('on');
+  await load(page, '/panel/?device=monitor', { display: { homePage: 'b' } });
+  await expect(page.locator('#dots i').nth(1)).toHaveClass('on');
+  await load(page, '/panel/?device=monitor');
+  await expect(page.locator('#dots i').nth(0)).toHaveClass('on');
+  await expect(page.locator('#dots i.on')).toHaveCount(1);
+});
+
+test("the agent's home page wins over the cached one the app opened with (#1017)", async ({ page }) => {
+  await page.goto('/panel/style.css');
+  await page.evaluate(() => {
+    localStorage.clear();
+    const pages = [{ id: 'a', title: 'A', widgets: [] }, { id: 'b', title: 'B', widgets: [] }];
+    // what the panel kept from its last run names A; the agent now says B
+    localStorage.setItem('cfg', JSON.stringify({ pages, shortcuts: [], night: { enabled: false }, homePage: 'a', display: { idleReturnSec: 0 } }));
+    localStorage.setItem('pb-demo-config', JSON.stringify({ pages, shortcuts: [], night: { enabled: false }, homePage: 'b', display: { idleReturnSec: 0 } }));
+  });
+  await page.goto('/panel/?device=monitor');
+  await expect(page.locator('#dots i').nth(1)).toHaveClass('on');
+});
+
 test('Settings › Phones: a device home page lists its own pages, and empty follows the home page of all devices', async ({ page }) => {
   await page.goto('/settings/#general');
   const card = page.locator('#phoneList .phone-row').first();

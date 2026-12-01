@@ -28,6 +28,10 @@
   weather city) and a filter over names and values. The six old section addresses, the landing page and the single
   Save are unchanged, and a save or a language change keeps your place (#967, #996,
   [Pacoaldev](https://github.com/Pacoaldev)).
+- Panel: the app opens on the home page (the device's own from **Settings › Phones**, else the one in **Page
+  switching**) instead of always on the first page. A layout that changes while the app runs keeps the page showing,
+  as before, and goes to the home page only when that page is gone (#1017, report by
+  [muditdua](https://github.com/muditdua)).
 
 ## 0.10.4 — 2026-11-30
 
