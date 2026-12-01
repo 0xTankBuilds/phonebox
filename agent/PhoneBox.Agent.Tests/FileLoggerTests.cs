@@ -23,6 +23,36 @@ public sealed class FileLoggerTests : IDisposable
         Assert.DoesNotContain("after shutdown", text);
     }
 
+    private static Exception Thrown()
+    {
+        try { throw new System.Net.NetworkInformation.NetworkInformationException(); }
+        catch (Exception ex) { return ex; }
+    }
+
+    /// <summary>#1008: the host's "BackgroundService failed" line had only the message, no type, stack trace or service.</summary>
+    [Fact]
+    public void AnErrorCarriesTheExceptionsTypeAndStackTraceOnce()
+    {
+        var thrown = Thrown();
+        using (var provider = new FileLoggerProvider(_path))
+        {
+            var host = provider.CreateLogger("Microsoft.Extensions.Hosting.Internal.Host");
+            host.LogError(thrown, "BackgroundService failed");
+            host.LogCritical(thrown, "the IHost instance is stopping");
+            // another one from the same place (a request that fails each time): no second trace either
+            host.LogError(Thrown(), "again");
+            provider.CreateLogger("PhoneBox.Agent.Fixture").LogWarning(new IOException("gone"), "a warning");
+        }
+
+        var text = File.ReadAllText(_path);
+        Assert.Contains("BackgroundService failed | System.Net.NetworkInformation.NetworkInformationException", text);
+        Assert.Single(text.Split('\n'), l => l.Contains(nameof(Thrown))); // the stack trace, once
+        Assert.Contains("stopping | NetworkInformationException: ", text);
+        Assert.Contains("again | NetworkInformationException: ", text);
+        // below Error: the type and message, never a trace
+        Assert.EndsWith("a warning | IOException: gone", text.TrimEnd());
+    }
+
     [Fact]
     public async Task DisposingWhileALogIsBeingFormattedDoesNotFailTheCaller()
     {

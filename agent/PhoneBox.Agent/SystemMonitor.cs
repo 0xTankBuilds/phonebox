@@ -61,8 +61,8 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
         _ = Task.Run(() => CpuTempLoop(ct), ct);
 
         var (idle0, total0) = CpuTimes();
-        var net0 = NetBytes(Chosen());
-        var t0 = Stopwatch.GetTimestamp();
+        var net = new NetworkRateSampler(NetBytes, log);
+        net.Sample(Chosen(), Stopwatch.GetTimestamp());
         var tick = 0;
 
         while (!ct.IsCancellationRequested)
@@ -74,11 +74,7 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
             double? cpu = total > 0 ? Math.Clamp(100.0 * (total - (idle1 - idle0)) / total, 0, 100) : null;
             (idle0, total0) = (idle1, total1);
 
-            var net1 = NetBytes(Chosen());
-            var t1 = Stopwatch.GetTimestamp();
-            var secs = Math.Max(0.001, (t1 - t0) / (double)Stopwatch.Frequency);
-            var (down, up) = NetworkRates(net0, net1, secs);
-            (net0, t0) = (net1, t1);
+            var (down, up) = net.Sample(Chosen(), Stopwatch.GetTimestamp());
 
             if (tick++ % 15 == 0) _disks = ReadDisks();
 
@@ -660,6 +656,8 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
     [DllImport("iphlpapi.dll")]
     private static extern int GetIfEntry2(IntPtr row);
 
+    // the interface list itself can throw (NetworkInformationException on macOS while Wi-Fi drops): the caller,
+    // NetworkRateSampler, skips that reading (#1008)
     private static Dictionary<string, (long Rx, long Tx)> NetBytes(IReadOnlyList<string> chosen)
     {
         var counters = new Dictionary<string, (long Rx, long Tx)>();

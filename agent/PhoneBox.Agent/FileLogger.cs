@@ -8,6 +8,10 @@ public sealed class FileLoggerProvider : ILoggerProvider
     private readonly StreamWriter _writer;
     private readonly Lock _lock = new();
     private bool _disposed;
+    // stack traces already written, by the exception's type and the frame it was thrown from: the host logs one failure
+    // two or three times in a row, and an error that repeats (a request failing each time) is traced once per run (#1008)
+    private readonly HashSet<string> _traced = [];
+    private const int MaxTraced = 64;
 
     public FileLoggerProvider() : this(LogPath) { }
 
@@ -38,6 +42,25 @@ public sealed class FileLoggerProvider : ILoggerProvider
             if (!_disposed) _writer.WriteLine(line);
     }
 
+    /// <summary>
+    /// What a line says about its exception: the type and message, and from Error up the stack trace too (the failed
+    /// background service in #1008 left only its message), once per type and throwing frame and for at most
+    /// <see cref="MaxTraced"/> of them, so a repeating error cannot fill the log with traces.
+    /// </summary>
+    internal string Describe(LogLevel level, Exception ex)
+    {
+        var brief = $"{ex.GetType().Name}: {ex.Message}";
+        if (level < LogLevel.Error) return brief;
+        var key = ex.GetType().FullName + " " + (ex.StackTrace ?? "").Split('\n', 2)[0];
+        lock (_lock)
+        {
+            if (_traced.Contains(key)) return brief + " (stack trace logged before)";
+            if (_traced.Count >= MaxTraced) return brief;
+            _traced.Add(key);
+        }
+        return ex.ToString();
+    }
+
     private sealed class FileLogger(FileLoggerProvider owner, string category) : ILogger
     {
         public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
@@ -49,7 +72,7 @@ public sealed class FileLoggerProvider : ILoggerProvider
         {
             if (!IsEnabled(level)) return;
             var cat = category[(category.LastIndexOf('.') + 1)..];
-            owner.Write($"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {level.ToString()[..4].ToLowerInvariant()} {cat}: {fmt(state, ex)}{(ex is null ? "" : " | " + ex.Message)}");
+            owner.Write($"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {level.ToString()[..4].ToLowerInvariant()} {cat}: {fmt(state, ex)}{(ex is null ? "" : " | " + owner.Describe(level, ex))}");
         }
     }
 }

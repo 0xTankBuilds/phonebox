@@ -161,6 +161,9 @@ AddMonitor<ChargeGuard>(builder.Services);
 // the phone's microphone into a virtual cable (off by default)
 AddMonitor<PhoneMic>(builder.Services);
 builder.Services.AddHostedService<Tray>();
+// #1008: names a background service that failed and stopped the host, for the exit code below
+builder.Services.AddSingleton(sp => new HostFailure(() => sp.GetServices<IHostedService>(), sp.GetRequiredService<ILogger<HostFailure>>()));
+builder.Services.AddHostedService(sp => sp.GetRequiredService<HostFailure>());
 
 var app = builder.Build();
 // #710: a local port another program holds, or one Windows reserves, stopped the agent as it started, silently, and the
@@ -1430,17 +1433,29 @@ if (lanPortProblem is not null)
         OperatingSystem.IsWindows() && lanPortProblem == "reserved"
             ? "; `netsh interface ipv4 show excludedportrange protocol=tcp` lists the ports Windows reserves" : ""));
 
+// #1008: a background service that failed stopped the host and the agent exited with 0, so launchd and systemd left it
+// down. HostFailure notes the failed services (and names them in the log) as the host begins stopping; the exit code
+// below says it. Resolved now: Run disposes the services.
+var hostFailure = app.Services.GetRequiredService<HostFailure>();
+
 // macOS, running as PhoneBox.app: the main thread belongs to the menu bar icon and the host runs beside it (MenuBarHost)
-if (!MenuBarHost.TryRun(app, args, endpoint, configDir)) app.Run();
+try
+{
+    if (!MenuBarHost.TryRun(app, args, endpoint, configDir)) app.Run();
+}
+// should the host ever pass the failure it stopped for on (it is logged above), the exit code below still says it
+catch (Exception) when (hostFailure.Failures.Count > 0) { }
 
 // Restart requested from the settings page (e.g. Wi-Fi turned on): hand over to a fresh instance.
 single.ReleaseMutex();
 single.Dispose();
+var restartUnderServiceManager = false;
 if (AppRestart.Requested && (AppRestart.Executable ?? Environment.ProcessPath) is { } exe)
 {
-    if (AppRestart.ServiceManaged(Environment.GetEnvironmentVariable, Environment.ProcessId, AppRestart.ParentName)) Environment.ExitCode = AppRestart.ServiceRestartCode;
+    if (AppRestart.ServiceManaged(Environment.GetEnvironmentVariable, Environment.ProcessId, AppRestart.ParentName)) restartUnderServiceManager = true;
     else System.Diagnostics.Process.Start(AppRestart.StartInfo(exe, args));
 }
+Environment.ExitCode = HostFailure.ExitCodeFor(restartUnderServiceManager, hostFailure.Failures.Count > 0);
 
 static void AddMonitor<T>(IServiceCollection s) where T : class, IHostedService
 {
