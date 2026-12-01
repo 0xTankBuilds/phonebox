@@ -50,7 +50,7 @@ Windows, Linux và macOS. Không cần root, tài khoản PhoneBox hay dịch v�
 <p align="center"><img src="hero-0.6.png" width="900" alt="PhoneBox trên ba chiếc điện thoại hiển thị các trang tự động hóa, trang chủ và lập kế hoạch"><br>
 <sub>Các bố cục ví dụ với dữ liệu demo.</sub></p>
 
-PhoneBox ghép nối một **ứng dụng Android** toàn màn hình với một **tác nhân máy tính (agent)** nhỏ gọn. Hãy xây dựng bảng điều khiển của bạn trong trình chỉnh sửa trực quan chạy trên trình duyệt: **124 widget**, **30 mẫu**, nhiều trang và xem trước trực tiếp. Kết nối nhiều điện thoại, mỗi chiếc với bố cục riêng, hoặc chuyển một chiếc điện thoại giữa các máy tính đã ghép nối.
+PhoneBox ghép nối một **ứng dụng Android** toàn màn hình với một **tác nhân máy tính (agent)** nhỏ gọn. Hãy xây dựng bảng điều khiển của bạn trong trình chỉnh sửa trực quan chạy trên trình duyệt: **140+ widget**, **30 mẫu**, nhiều trang và xem trước trực tiếp. Kết nối nhiều điện thoại, mỗi chiếc với bố cục riêng, hoặc chuyển một chiếc điện thoại giữa các máy tính đã ghép nối.
 
 ## Bạn có thể làm gì
 
@@ -88,7 +88,7 @@ curl -fsSL https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.sh | b
 Trình cài đặt sẽ tải bản phát hành mới nhất, kiểm tra mã băm SHA-256 của nó, đề xuất các thành phần phụ thuộc còn thiếu và tùy chọn khởi động cùng lúc đăng nhập, rồi mở trang cài đặt tại <http://127.0.0.1:8765>. Nó cũng có thể cài ứng dụng Android qua USB.
 Chạy lại trình cài đặt để cập nhật hoặc sửa chữa bản cài đặt mà vẫn giữ nguyên cài đặt và các ghép nối.
 
-> **Ký số trên Windows:** các agent bản phát hành hiện chưa được ký số trong lúc chờ hồ sơ tại SignPath Foundation được duyệt.
+> **Ký số trên Windows:** các agent bản phát hành vẫn chưa được ký số: SignPath Foundation đã chấp nhận PhoneBox và việc ký thử đã hoạt động; bản phát hành sẽ được ký khi chứng chỉ phát hành được cấp.
 > SmartScreen hoặc phần mềm diệt virus có thể cảnh báo hoặc chặn chúng. Xem [chính sách ký mã](#chính-sách-ký-mã)
 > và [cảnh báo khi cài đặt](SETUP.md#quick-start). Chỉ nên cấp quyền gỡ lỗi USB trên những máy tính mà bạn tin tưởng.
 
@@ -203,7 +203,7 @@ Rất hoan nghênh đóng góp; hãy bắt đầu với [CONTRIBUTING.md](../CON
 Ký mã miễn phí do [SignPath.io](https://about.signpath.io/) cung cấp, chứng chỉ do
 [SignPath Foundation](https://signpath.org/) cấp.
 
-- **Agent Windows:** hồ sơ tại SignPath Foundation đang chờ duyệt; các bản phát hành chưa được ký cho đến khi được phê duyệt.
+- **Agent Windows:** SignPath Foundation đã chấp nhận dự án và một bản dựng ký thử đã chạy được; các bản phát hành vẫn chưa được ký cho đến khi Foundation cấp chứng chỉ phát hành.
   Đối tượng ký dự kiến là `PhoneBoxAgent.exe` trong tệp zip bản phát hành `win-x64`, được dựng bởi
   [quy trình phát hành](../.github/workflows/release.yml). Mọi yêu cầu ký đều cần phê duyệt thủ công.
   Thông báo về runtime và thư viện đi kèm nằm trong [THIRD-PARTY-NOTICES.txt](../agent/PhoneBox.Agent/THIRD-PARTY-NOTICES.txt).

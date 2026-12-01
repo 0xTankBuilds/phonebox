@@ -50,7 +50,7 @@
 <p align="center"><img src="hero-0.6.png" width="900" alt="三部手机上的 PhoneBox 示例"><br>
 <sub>使用演示数据的示例布局。</sub></p>
 
-PhoneBox 将全屏 **Android 应用**与轻量级**桌面代理**配对。通过浏览器可视化编辑器打造专属面板：**123 个小组件**、**30 个模板**、多页面以及实时预览。
+PhoneBox 将全屏 **Android 应用**与轻量级**桌面代理**配对。通过浏览器可视化编辑器打造专属面板：**140+ 个小组件**、**30 个模板**、多页面以及实时预览。
 
 ## 主要功能
 
@@ -84,7 +84,7 @@ curl -fsSL https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.sh | b
 
 | USB | 仅 Wi-Fi |
 |---|---|
-| 开启 **开发者选项 → USB 调试**并连接数据线。 | 从[最新发布](https://github.com/ersinkoc/phonebox/releases/latest)安装 APK，开启 **Wi-Fi & Tailscale** 并扫描配对二维码。 |
+| 开启 **开发者选项 → USB 调试**并连接数据线。 | 从[最新发布](https://github.com/ersinkoc/phonebox/releases/latest)安装 APK，开启 **Wi-Fi & Tailscale**，点击 **保存**，再点击顶部的 **重启以应用**，然后扫描配对二维码。 |
 
 ### 3. 自定义面板
 
