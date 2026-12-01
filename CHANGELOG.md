@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Android: while the computer can't be reached, the panel asks for it less often. Its live connection waits 2, 4, 8,
+  16 and then 30 s between attempts instead of 2 s, and its fallback poll waits 2, 4, 8 and then 10 s instead of 1 s;
+  both go back to normal on the first answer (the live connection also when you come back to the app). The app also
+  logs its open file descriptors by kind (socket, pipe, memory and so on; counts only, never a name) each time the
+  count passes 1000 and every 500 after, and after a restart it logs how the previous run ended and its last count, in
+  `adb logcat -s PhoneBox`. This is for a phone that Android stopped for holding too many file descriptors after hours
+  with the computer off; the cause is not found yet (#1035, report by [zmftl](https://github.com/zmftl)). Pairing now
+  also closes its connection when the code is refused or the certificate is wrong.
 - macOS: the agent no longer stops for good when the Wi-Fi drops. While an adapter went away or came back, reading
   the network interfaces for the network meter threw, and that one failed reading stopped the whole agent; it is now
   skipped (the meter keeps its last value, `agent.log` says so once with the exception's type) and read again a

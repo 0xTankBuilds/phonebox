@@ -146,7 +146,8 @@ test('a short outage reconnect resets the delay and a second outage starts it ag
     localStorage.setItem(key, JSON.stringify(cfg));
     window.fetch = window.__demoFetch;
   });
-  await page.clock.runFor(2_000);
+  // after four minutes away the poll asks every 10 s, not every second (#1035)
+  await page.clock.runFor(10_000);
   await expect(page.locator('body')).not.toHaveClass(/(^|\s)offline($|\s)/);
   await page.evaluate(async () => { window.fetch = () => Promise.reject(new TypeError('the agent is not running')); });
   await page.clock.runFor(2_000);

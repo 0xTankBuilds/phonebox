@@ -906,8 +906,10 @@ class AgentLink(private val context: Context) {
         val pinned = pinnedFactory(link.fingerprint)
         var problem: PairFailure = PairFailure.Unreachable(link.pc, link.hosts)
         for (host in link.hosts) {
+            var conn: HttpsURLConnection? = null // closed on every way out, a refused code and a wrong certificate included
             try {
                 val c = URL("https://$host:${link.port}/api/pair/claim").openConnection() as HttpsURLConnection
+                conn = c
                 c.instanceFollowRedirects = false
                 c.sslSocketFactory = pinned
                 c.hostnameVerifier = PINNED_HOSTNAME_VERIFIER // identity is the pinned certificate
@@ -944,6 +946,8 @@ class AgentLink(private val context: Context) {
                 problem = PairFailure.WrongCertificate(link.pc)
             } catch (e: Exception) {
                 // try the next address
+            } finally {
+                conn?.disconnect()
             }
         }
         return problem

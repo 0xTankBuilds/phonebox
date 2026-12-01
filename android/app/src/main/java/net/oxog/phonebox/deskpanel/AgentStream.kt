@@ -13,7 +13,7 @@ class AgentStream(
     /** How long a silent connection may stay open. The panel's stream sends every second; the bridge's only pings every 15 s. */
     private val readTimeoutMs: Int = AgentLink.STREAM_READ_TIMEOUT,
     /** Wait before asking again after a failure: it starts at [retryMinMs], doubles up to [retryMaxMs], and starts over after a
-     *  connection that opened. The defaults keep the panel's fixed 2 s. */
+     *  connection that opened. The defaults give a fixed 2 s; the panel's stream backs off to 30 s (#1035). */
     private val retryMinMs: Long = 2000,
     private val retryMaxMs: Long = 2000,
     /** Wait after the agent answers 403 (the computer's bridge switch is off). */
@@ -164,17 +164,21 @@ class AgentStream(
             // under the gate, like dispatch: stop() then waits for a report in flight, and none is made after it returns (a late
             // one would overwrite the state of a stopped or replacement stream). [onFailure] must not block either.
             else if (failed) synchronized(gate) { if (alive()) onFailure?.invoke(failedWith) }
-            val wait = when {
-                opened -> 300L
-                failedWith == 403 -> refusedRetryMs
-                else -> minOf(retryMaxMs, retryMinMs shl minOf(failures, 16))
-            }
+            val wait = retryWait(opened, failedWith, failures, retryMinMs, retryMaxMs, refusedRetryMs)
             if (!opened) failures++
             if (alive()) try { Thread.sleep(wait) } catch (_: InterruptedException) {}
         }
     }
 
     companion object {
+        /** The wait before the next attempt: short after a connection that opened, [refusedMs] after a 403, else [minMs]
+         *  doubled per failure in a row ([failures] before this one), at most [maxMs]. */
+        fun retryWait(opened: Boolean, failedWith: Int?, failures: Int, minMs: Long, maxMs: Long, refusedMs: Long): Long = when {
+            opened -> 300L
+            failedWith == 403 -> refusedMs
+            else -> minOf(maxMs, minMs shl minOf(failures, 16))
+        }
+
         /** How long the panel's stream stays on Wi-Fi before it looks for USB again. */
         const val WIFI_ROTATE_MS = 60_000L
 
