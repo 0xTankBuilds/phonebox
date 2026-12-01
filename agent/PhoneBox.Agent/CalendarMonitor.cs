@@ -408,13 +408,9 @@ public static class Ics
         lock (Zones)
         {
             if (Zones.TryGetValue(id, out var z)) return z;
-            try { z = TimeZoneInfo.FindSystemTimeZoneById(id); }
-            catch
-            {
-                // "/mozilla.org/20050126_1/Europe/Tallinn" and similar prefixes
-                var tail = string.Join('/', id.Split('/').TakeLast(2));
-                try { z = TimeZoneInfo.FindSystemTimeZoneById(tail); } catch { z = null; }
-            }
+            // a Windows id on macOS/Linux and an IANA id on Windows go through WindowsZones (#1040);
+            // "/mozilla.org/20050126_1/Europe/Tallinn" and similar prefixes are tried by their last two parts
+            z = WindowsZones.Find(id) ?? WindowsZones.Find(string.Join('/', id.Split('/').TakeLast(2)));
             return Zones[id] = z;
         }
     }
