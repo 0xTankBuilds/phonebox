@@ -13,6 +13,9 @@
   in. The agent now asks the Secret Service over D-Bus whether an unlocked item for `agy` is there (its presence only,
   never the secret) and then runs `agy` as it is, as on Windows since #910 (#1049, report by
   [h-amirabadi](https://github.com/h-amirabadi)).
+- Now playing: a volume drag that ends on the value it began on no longer leaves the slider held. Until the app
+  restarted, the slider stopped following the computer's volume and no swipe wrapped from the last page to the first;
+  the drag now also ends when the finger lifts (#1054, [usr577](https://github.com/usr577)).
 
 ## 0.10.5 — 2026-12-01
 
