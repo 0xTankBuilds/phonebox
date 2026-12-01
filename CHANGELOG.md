@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.10.5 — 2026-12-01
+
 - Android: while the computer can't be reached, the panel asks for it less often. Its live connection waits 2, 4, 8,
   16 and then 30 s between attempts instead of 2 s, and its fallback poll waits 2, 4, 8 and then 10 s instead of 1 s;
   both go back to normal on the first answer (the live connection also when you come back to the app). The app also
@@ -64,6 +66,11 @@
   event (its cooldown still applies), also when windows overlap (#982, #995, [Varucard](https://github.com/Varucard)).
 - Simplified Chinese: machine-translated strings rewritten and the terms made consistent across the panel and the
   settings (#1010, [markyu92](https://github.com/markyu92)).
+- Battery care: **USB battery reminders** (off by default) for panels charged over a USB cable without a smart plug.
+  At the upper limit the panel asks you to unplug, at the lower limit to plug in again, with **Snooze for 15 minutes**,
+  **Mute until next USB connection** and an optional three-second auto-dismiss. They arm only on a panel connected over
+  USB, stay quiet while automatic switching is on, and wait while the night screen or dimming is showing. Nothing new
+  leaves the phone (#653, #1045, [OtosanX](https://github.com/OtosanX)).
 
 ## 0.10.4 — 2026-11-30
 
