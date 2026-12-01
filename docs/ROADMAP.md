@@ -183,9 +183,25 @@ people who proposed or prototyped something are credited in the [changelog](../C
   phone's own pages; quiet steps (no countdown, vibration or wake), skipped while touched, paused, on the night screen
   or while a rule holds a page.
 
+- **Phone notifications on the panel** ([#1011](https://github.com/ersinkoc/phonebox/issues/1011)): the phone's own
+  notifications in the panel's Notifications widget on the same phone, for any computer. Off by default, its own switch
+  apart from the Mac bridge, only the apps on the existing allow list ("All apps" doesn't widen it), never sent to the
+  agent or logged, kept only in the widget's existing list of 30 with its Clear button. A browser test and strings in
+  all 24 languages.
+- **Next alarm widget** ([#1003](https://github.com/ersinkoc/phonebox/issues/1003)): the phone's next alarm
+  (`AlarmManager.nextAlarmClock`: usually the Clock app's, but any app can set one) with day and an optional countdown, a tap opens the Clock app's alarms, a **+** its
+  new-alarm screen. Phone app only ("Only in the phone app" elsewhere), re-read every 15 s and when the panel shows
+  again; the alarm never leaves the phone. The one new permission is the normal `SET_ALARM`.
+
 ## Open for a contributor
 
 Agreed in principle, not being built in-house. Say so on the issue before starting.
+
+- **CPU details** ([#1013](https://github.com/ersinkoc/phonebox/issues/1013)): a widget like GPU details for the
+  processor: load and per-core load, temperature, package power and the current clock, from the readers PhoneBox
+  already has (LibreHardwareMonitor on Windows, RAPL and sysfs on Linux, what macOS gives without root). Voltage only
+  where LibreHardwareMonitor reports it; a missing value is left out, not shown as 0. Read only while the widget is
+  shown, with tests for each reader and strings in all 24 languages.
 
 - **A larger pixel shift for OLED** ([#986](https://github.com/ersinkoc/phonebox/issues/986)): a "Pixel shift distance"
   of 2 px (default), 4 px or 8 px, the same 2-minute loop scaled to it, never past the page margins; the LCD option of
@@ -287,6 +303,11 @@ Agreed in principle, not being built in-house. Say so on the issue before starti
   thing after an Antigravity update.
 
 ## Waiting on a report
+
+- **Claude quota on an Enterprise plan** ([#1028](https://github.com/ersinkoc/phonebox/issues/1028)): Anthropic's
+  usage reply for an Enterprise sign-in has neither the `limits` list nor `five_hour` / `seven_day`, so the card says
+  the reply isn't recognized. The reply's key names and value types (no values) decide whether there are limits to
+  show or the card should say that the plan reports none.
 
 - **Where Claude Code 2.1.x keeps a claude.ai sign-in on macOS** ([#994](https://github.com/ersinkoc/phonebox/issues/994)):
   the plain Keychain item had no `claudeAiOauth` (the card now says so instead of disappearing). Its top-level key
