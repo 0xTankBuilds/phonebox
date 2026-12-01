@@ -742,6 +742,26 @@ public sealed class AntigravityTests
         });
     }
 
+    [Theory]
+    // gdbus's answer to Secret Service SearchItems: (unlocked items, locked items), paths only (#1049)
+    [InlineData("([objectpath '/org/freedesktop/secrets/collection/login/12'], @ao [])\n", true)]
+    [InlineData("(['/org/freedesktop/secrets/collection/login/3', '/org/freedesktop/secrets/collection/login/4'], @ao [])", true)]
+    [InlineData("([objectpath '/org/freedesktop/secrets/collection/other/2'], @ao [])", null)]   // agy reads the login collection
+    [InlineData("(@ao [], @ao [])\n", null)]                                                     // no sign-in stored
+    [InlineData("(@ao [], [objectpath '/org/freedesktop/secrets/collection/login/12'])", null)]  // locked: agy would ask to unlock
+    [InlineData("", null)]
+    [InlineData("Error: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown", null)]
+    public void OnlyAnUnlockedSecretServiceItemCountsAsASignIn(string output, bool? signedIn) =>
+        Assert.Equal(signedIn, QuotaMonitor.UnlockedSecretServiceItem(output));
+
+    [Fact]
+    public void TheSecretServiceQueryMatchesTheWindowsTarget()
+    {
+        // go-keyring writes service "gemini", user "antigravity" as "gemini:antigravity" on Windows
+        Assert.Equal("gemini:antigravity", QuotaMonitor.AntigravityCredentialTarget);
+        Assert.Equal("{'service': 'gemini', 'username': 'antigravity'}", QuotaMonitor.AntigravitySecretServiceQuery);
+    }
+
     [Fact]
     public async Task NoStoredSignInIsNotSignedInWithoutRunningAgy()
     {

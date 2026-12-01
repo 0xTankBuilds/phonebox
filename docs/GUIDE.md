@@ -264,7 +264,10 @@ runs `agy -p /usage --output-format json`, without a model prompt, and also find
 PATH: in `%USERPROFILE%\.gemini\bin`, where the current Windows installer and its self-update put it, in
 `%LOCALAPPDATA%\agy\bin` from older Windows installers, and in `~/.gemini/bin` on macOS and Linux. To sign in, run
 `agy` in a terminal, by its full path when its folder is not on PATH (for example `%USERPROFILE%\.gemini\bin\agy.exe`
-or `~/.gemini/bin/agy`). The agent reads measured session and weekly buckets, plus the plan when the local server
+or `~/.gemini/bin/agy`). Before running it, the agent checks only whether the system keyring holds agy's sign-in
+(Credential Manager on Windows, an unlocked Secret Service item on Linux, asked over D-Bus; never the secret). With one,
+`agy` runs as it is; otherwise it runs marked as a remote session, so an unsigned `agy` prints its sign-in prompt
+instead of opening a browser. The agent reads measured session and weekly buckets, plus the plan when the local server
 provides it; CLI reports without plan metadata keep the neutral Antigravity title. Older IDE servers can supply model
 quotas through `GetUserStatus`; unavailable measurements are skipped, and weekly limits are never invented. Refresh
 failures retain the last measurements with an error.

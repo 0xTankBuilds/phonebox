@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Antigravity, Linux: a signed-in `agy` is read again. Its sign-in lives in the Secret Service, which `agy` skips in a
+  session marked as remote over SSH, and the agent marked every run that way outside Windows, so the card said to sign
+  in. The agent now asks the Secret Service over D-Bus whether an unlocked item for `agy` is there (its presence only,
+  never the secret) and then runs `agy` as it is, as on Windows since #910 (#1049, report by
+  [h-amirabadi](https://github.com/h-amirabadi)).
+
 ## 0.10.5 — 2026-12-01
 
 - Android: while the computer can't be reached, the panel asks for it less often. Its live connection waits 2, 4, 8,

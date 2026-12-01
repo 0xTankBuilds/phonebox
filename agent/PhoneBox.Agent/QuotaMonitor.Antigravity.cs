@@ -92,7 +92,7 @@ public sealed partial class QuotaMonitor
         () => FindAntigravityEndpoints(),
         (eps, token) => ReadAntigravityAsync(Http, eps, token, LoopbackTlsHttp),
         FindAntigravityCli,
-        (cli, token) => ReadAntigravityCliOutcomeAsync(cli, token, signedIn: AntigravitySignedInHere()),
+        async (cli, token) => await ReadAntigravityCliOutcomeAsync(cli, token, signedIn: await AntigravitySignedInHereAsync(token)),
         static () => Environment.TickCount64,
         ct);
 
@@ -232,13 +232,15 @@ public sealed partial class QuotaMonitor
     internal const string AntigravityCredentialTarget = "gemini:antigravity";
 
     /// <summary>
-    /// Whether agy is known to have a sign-in in the system keyring: on Windows, whether Credential Manager holds
-    /// <see cref="AntigravityCredentialTarget"/> (only its presence is checked; the secret is freed unread). Null when
-    /// that can't be told (elsewhere, or no such entry: agy may keep a sign-in in its own files instead), and the CLI
-    /// is then run the cautious way.
+    /// Whether agy is known to have a sign-in in the system keyring, checked by its presence only, never its secret:
+    /// on Windows, whether Credential Manager holds <see cref="AntigravityCredentialTarget"/> (the secret is freed
+    /// unread); on Linux, whether the Secret Service holds an unlocked item for it (#1049). Null when that can't be told
+    /// (macOS, no such entry, a locked keyring, no <c>gdbus</c>: agy may keep a sign-in in its own files instead), and the
+    /// CLI is then run the cautious way.
     /// </summary>
-    private static bool? AntigravitySignedInHere()
+    private static async Task<bool?> AntigravitySignedInHereAsync(CancellationToken ct)
     {
+        if (OperatingSystem.IsLinux()) return await AntigravitySecretServiceSignInAsync(ct);
         if (!OperatingSystem.IsWindows()) return null;
         try
         {
@@ -249,6 +251,47 @@ public sealed partial class QuotaMonitor
         catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException) { return null; }
     }
 
+    /// <summary>
+    /// The Secret Service attributes of agy's sign-in: its Windows target <c>gemini:antigravity</c> is the
+    /// <c>service:username</c> form go-keyring writes, which keeps the two as attributes on Linux.
+    /// </summary>
+    internal const string AntigravitySecretServiceQuery = "{'service': 'gemini', 'username': 'antigravity'}";
+
+    /// <summary>
+    /// Asks the Secret Service over D-Bus (<c>gdbus</c>) which items match <see cref="AntigravitySecretServiceQuery"/>.
+    /// <c>SearchItems</c> answers with item paths only, so no secret is read. Only an unlocked item counts: agy run with
+    /// a locked one would ask to unlock the keyring.
+    /// </summary>
+    private static async Task<bool?> AntigravitySecretServiceSignInAsync(CancellationToken ct)
+    {
+        var gdbus = ToolProcess.Find("gdbus");
+        if (gdbus is null) return null;
+        var start = new ProcessStartInfo(gdbus);
+        foreach (var arg in new[] { "call", "--session", "--dest", "org.freedesktop.secrets",
+                     "--object-path", "/org/freedesktop/secrets",
+                     "--method", "org.freedesktop.Secret.Service.SearchItems", AntigravitySecretServiceQuery })
+            start.ArgumentList.Add(arg);
+        try
+        {
+            var result = await ToolProcess.RunAsync(start, TimeSpan.FromSeconds(3), ct, stdin: "");
+            return result.ExitCode == 0 ? UnlockedSecretServiceItem(result.Output) : null;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested) { return null; }
+    }
+
+    /// <summary>
+    /// Reads <c>gdbus</c>'s answer to <c>SearchItems</c>, <c>([objectpath '/…/1'], @ao [])</c>: true when the first
+    /// list (the unlocked items) has one in the <c>login</c> collection, the one agy reads, else null.
+    /// </summary>
+    internal static bool? UnlockedSecretServiceItem(string output)
+    {
+        var text = output.Trim();
+        if (!text.StartsWith('(')) return null;
+        var end = text.IndexOf(']');
+        if (end < 0) return null;
+        return text[..end].Contains("'/org/freedesktop/secrets/collection/login/", StringComparison.Ordinal) ? true : null;
+    }
+
     [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern bool CredReadW(string target, int type, int flags, out IntPtr credential);
 
@@ -257,7 +300,7 @@ public sealed partial class QuotaMonitor
 
     /// <summary>
     /// Reads the CLI's structured usage command and distinguishes an unsigned CLI from transient failures.
-    /// <paramref name="signedIn"/>: whether agy is known to be signed in here (<see cref="AntigravitySignedInHere"/>).
+    /// <paramref name="signedIn"/>: whether agy is known to be signed in here (<see cref="AntigravitySignedInHereAsync"/>).
     /// <list type="bullet">
     /// <item>false: agy is not run at all, since an unsigned agy opens a browser sign-in on Windows and macOS, whatever
     /// <c>BROWSER</c> says (#861).</item>
