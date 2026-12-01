@@ -77,6 +77,43 @@ test('a dimmed Android panel saves the reminder for when it wakes', async ({ pag
   await expect(card).toHaveCount(0);
 });
 
+for (const { name, selector } of [
+  { name: 'permission prompt', selector: '#approval' },
+  { name: 'session backdrop', selector: '.session-backdrop' },
+]) {
+  test(`a ${name} does not consume an unseen reminder`, async ({ page }) => {
+    const card = await setupAndroid(page, { route: 'wifi', level: 95 });
+    await page.evaluate(() => { window.route = 'usb'; });
+    await page.clock.fastForward(10_000);
+    await expect(card).toContainText('Unplug your device');
+
+    await page.evaluate((selector) => {
+      if (selector === '#approval') {
+        window.PhoneBoxDemo.ask({ tool: 'Run command', detail: 'Demo approval' });
+      } else {
+        const backdrop = document.createElement('div');
+        backdrop.className = 'session-backdrop';
+        document.body.append(backdrop);
+      }
+    }, selector);
+    const overlay = page.locator(selector);
+    await expect(overlay).toBeVisible();
+    await page.clock.fastForward(3000);
+    await expect(card).toHaveCount(0);
+    await page.clock.fastForward(10_000);
+    await expect(card).toHaveCount(0);
+
+    if (selector === '#approval') {
+      await overlay.getByRole('button', { name: 'Deny' }).click();
+    } else {
+      await overlay.evaluate((el) => el.remove());
+    }
+    await expect(overlay).toBeHidden();
+    await page.clock.fastForward(10_000);
+    await expect(card).toContainText('Unplug your device');
+  });
+}
+
 test('reminders are opt-in and require a USB charging session', async ({ page }) => {
   const card = await setup(page);
   await reading(page, { level: 100, plugged: true, reminders: false });

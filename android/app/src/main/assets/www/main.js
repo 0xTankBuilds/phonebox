@@ -3639,7 +3639,11 @@ setInterval(reportBattery, 30_000);
 setTimeout(reportBattery, 5000);
 
 if (!PREVIEW && bridge?.battery) {
-  const updateReminder = batteryReminder({ store, t, canPresent: () => !nightOn && !dimmed && !idle() });
+  const updateReminder = batteryReminder({
+    store, t,
+    canPresent: () => !nightOn && !dimmed && !idle() &&
+      $('approval').hidden && !document.querySelector('.session-backdrop'),
+  });
   refreshBatteryReminder = () => {
     const charge = cfg.charge;
     let battery = null;
