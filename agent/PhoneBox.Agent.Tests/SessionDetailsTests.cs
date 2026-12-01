@@ -51,6 +51,63 @@ public sealed class SessionDetailsTests : IDisposable
     }
 
     [Fact]
+    public void ALargeRolloutIsReadWithABoundedBuffer()
+    {
+        // #1048: the first read of a rollout held the whole file several times over (bytes, string, lines); a few
+        // Codex sessions of a hundred megabytes or more took gigabytes at every agent start
+        var file = Rollout();
+        var output = Line("response_item", new { type = "function_call_output", output = new string('o', 256 * 1024) });
+        using (var w = new StreamWriter(file, append: true))
+        {
+            w.Write(Line("turn_context", new { model = "test-model", effort = "high" }));
+            for (var i = 0; i < 160; i++) w.Write(output); // about 40 MB of tool output
+            // one record past the line limit, though it has a marker: skipped, not held
+            w.Write(Line("event_msg", new { type = "agent_message", message = new string('m', SessionMonitor.MaxCodexLineBytes + 10) }));
+            w.Write(Line("event_msg", new { type = "token_count", info = new { total_token_usage = new { total_tokens = 777 } } }));
+        }
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var session = Assert.Single(_monitor.ReadCodex(_root).ToList());
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.Equal(777, session.TotalTokens);
+        Assert.Equal("test-model", session.Model);
+        Assert.True(allocated < 16 * 1024 * 1024, $"allocated {allocated / 1048576} MB for a {new FileInfo(file).Length / 1048576} MB rollout");
+
+        // and the appends after it are still followed from the right place
+        File.AppendAllText(file, Line("event_msg", new { type = "task_complete" }));
+        session = Assert.Single(_monitor.ReadCodex(_root));
+        Assert.Equal("completed", session.Outcome);
+        Assert.Equal(777, session.TotalTokens);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    [InlineData(1000)]
+    public void LinesAreFoundAcrossBlocksAndALongOneIsSkipped(int readSize)
+    {
+        var text = "ab\n" + new string('x', 40) + "\ncd\n\nlong-but-fits\nsixteen-bytes-ok\nseventeen-bytes-x\nef";
+        var lines = new List<string>();
+        using var stream = new TrickleStream(Encoding.UTF8.GetBytes(text), readSize);
+        var complete = SessionMonitor.ForEachLine(stream, 16, l => lines.Add(Encoding.UTF8.GetString(l.Span)));
+        Assert.Equal(["ab", "cd", "", "long-but-fits", "sixteen-bytes-ok"], lines);
+        Assert.Equal(text.LastIndexOf('\n') + 1, complete); // "ef" is still being written: read again next time
+    }
+
+    [Fact]
+    public void ALongLineAtTheEndIsReadAgainFromItsStart()
+    {
+        var text = "ab\n" + new string('x', 40);
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(text));
+        Assert.Equal(3, SessionMonitor.ForEachLine(stream, 16, _ => { }));
+    }
+
+    /// <summary>Hands out at most a few bytes per read, as a file being written can.</summary>
+    private sealed class TrickleStream(byte[] data, int most) : MemoryStream(data)
+    {
+        public override int Read(byte[] buffer, int offset, int count) => base.Read(buffer, offset, Math.Min(count, most));
+    }
+
+    [Fact]
     public void MalformedTokenCountersDoNotHideTheSession()
     {
         var file = Rollout();

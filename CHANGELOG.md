@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Agent memory: reading Codex sessions no longer takes gigabytes. On its first look at a rollout written in the last
+  three hours (at every start, whether or not a sessions widget is shown), the agent held the whole file several times
+  over; a 44 MB rollout cost 356 MB. It now reads a block at a time and parses only the lines with a counter, so the same
+  file costs a few megabytes, and a single record over 4 MB (base instructions, tool output) is skipped unread. The agent
+  also uses the workstation garbage collector instead of the server one, which kept a heap for each core (#1048, report
+  by [BrannMojLop](https://github.com/BrannMojLop)).
 - Antigravity, Linux: a signed-in `agy` is read again. Its sign-in lives in the Secret Service, which `agy` skips in a
   session marked as remote over SSH, and the agent marked every run that way outside Windows, so the card said to sign
   in. The agent now asks the Secret Service over D-Bus whether an unlocked item for `agy` is there (its presence only,
