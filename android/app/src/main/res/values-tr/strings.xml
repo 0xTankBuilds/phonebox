@@ -50,4 +50,5 @@
     <string name="bridge_last_off">Son bildirim: Mac\'in bildirim anahtarı kapalı</string>
     <string name="bridge_last_failed">Son bildirim Mac\'e ulaşamadı; iki dakika saklanır</string>
     <string name="bridge_access_idle">Bildirim erişimine izin verildi, ancak Android dinleyiciyi henüz başlatmadı. Bu ekranı tekrar açın veya PhoneBox\'ın pil ayarını kontrol edin.</string>
+    <string name="no_clock_app">Saat uygulaması bulunamadı</string>
 </resources>

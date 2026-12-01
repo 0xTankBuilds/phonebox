@@ -1,4 +1,4 @@
-import { $, I18n, LOCALE, PREVIEW, alarmWake, buzz, cfg, chime, fmtTime, h, en, haptic, icon, labelled, pad, r1, rich, store, t, tick, toast, tp } from '../main.js';
+import { $, I18n, LOCALE, PREVIEW, alarmWake, bridge, buzz, cfg, chime, clockPeriod, fmtClock, fmtDur, fmtTime, h, en, haptic, icon, idle, labelled, pad, r1, rich, store, t, tick, toast, tp } from '../main.js';
 import { W } from '../registry.js';
 import { dialEl, lines } from './helpers.js';
 const tr = (...args) => t(...args); // some widgets below name a local `t` (a timer element), which hides the translator
@@ -145,6 +145,61 @@ W.timer = {
     };
     renderBtns();
     return { update: render };
+  },
+};
+
+// The phone's next alarm clock, read from Android (Bridge.nextAlarm). The alarm stays the Clock app's own, so it
+// rings even when the panel is closed or the computer is off; this widget only shows it and opens the Clock app.
+W.alarm = {
+  needs: ['tick'],
+  create(box, { o }) {
+    const native = !!(bridge && bridge.nextAlarm && bridge.openAlarms);
+    const time = h('div', 'al-time'), day = h('div', 'al-day'), left = h('div', 'al-left');
+    const add = labelled(h('button', 'pb al-add', icon('plus')), tp('New alarm'));
+    add.hidden = !native;
+    // a native button (named by the alarm it shows) so the alarm list opens from the keyboard too; its click reaches
+    // the box, where a tap anywhere on the widget opens the list
+    const show = h('button', 'al-show', time, day, left);
+    show.type = 'button';
+    show.disabled = !native;
+    box.append(h('div', 'al-head', h('div', 'w-title', o.title || en('Next alarm')), add), show);
+    const open = (create) => { if (!native) return; haptic(); try { bridge.openAlarms(create); } catch (_) {} };
+    box.addEventListener('click', () => open(false));
+    add.addEventListener('click', (e) => { e.stopPropagation(); open(true); });
+    let at = null, readAt = 0, shown = '';
+    // Android has no change callback the panel can hear, so it is read again every 15 s and whenever the panel comes
+    // back (after an alarm was changed in the Clock app)
+    const read = () => {
+      readAt = Date.now();
+      try { const v = JSON.parse(bridge.nextAlarm() || 'null'); at = v && Number.isFinite(v.at) ? v.at : null; } catch (_) { at = null; }
+    };
+    const onVisible = () => { if (!document.hidden) readAt = 0; };
+    document.addEventListener('visibilitychange', onVisible);
+    // AM/PM in the panel's language (like the Clock widget), not always the English one
+    const fmtAt = (d) => fmtClock(d.getHours(), d.getMinutes(), clockPeriod(d));
+    return {
+      update() {
+        const now = Date.now();
+        // nobody sees a paused panel: no reads then, and the first tick back reads at once
+        if (native && idle()) readAt = 0;
+        // now < readAt: the phone's clock was set back, which must not hold the next read off for that long
+        else if (native && (now - readAt > 15000 || now < readAt)) read();
+        const k = JSON.stringify([native, at, Math.floor(now / 30000), fmtAt(new Date(0)), LOCALE]);
+        if (k === shown) return;
+        shown = k;
+        box.classList.toggle('none', !native || !at);
+        if (!native) { time.textContent = '—'; day.textContent = tp('Only in the phone app'); left.textContent = ''; return; }
+        if (!at) { time.textContent = '—'; day.textContent = tp('No alarm set'); left.textContent = tp('Tap to open the Clock app'); return; }
+        const d = new Date(at), today = new Date();
+        const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+        time.textContent = fmtAt(d);
+        day.textContent = d.toDateString() === today.toDateString() ? t('time.today')
+          : d.toDateString() === tomorrow.toDateString() ? t('time.tomorrow')
+            : d.toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'short' });
+        left.textContent = o.countdown === false ? '' : t('time.inDur', { dur: fmtDur(at - now) });
+      },
+      destroy() { document.removeEventListener('visibilitychange', onVisible); },
+    };
   },
 };
 

@@ -1759,6 +1759,17 @@ body.waking::after { opacity: 0; pointer-events: auto; transition: opacity .2s e
 .nu-track { margin-top: 6px; }
 .nu-track i { background: var(--nu, rgb(var(--ambient))); }
 .w-nextup > :not(.nu-title) { flex-shrink: 0; }
+/* Next alarm (widgets/time.js): the phone's next Clock alarm; tap opens the Clock app, + adds an alarm there */
+.w-alarm { padding: 9px 12px; display: flex; flex-direction: column; gap: 2px; cursor: pointer; }
+.al-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0; }
+.al-add { width: 32px; height: 32px; flex-shrink: 0; }
+.al-show { all: unset; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 2px; cursor: inherit; }
+.al-show:focus-visible { outline: 2px solid rgb(var(--ambient)); outline-offset: 2px; border-radius: 6px; }
+.al-time { font-size: clamp(22px, 22cqmin, 72px); font-weight: 700; line-height: 1.05; font-variant-numeric: tabular-nums; margin-top: auto; }
+.al-day { font-size: 13px; font-weight: 600; color: rgb(var(--ambient)); text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.al-left { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: auto; }
+.w-alarm.none .al-time { color: var(--muted); }
+@container (max-height: 110px) { .w-alarm .w-title { display: none; } .al-time { font-size: clamp(18px, 34cqh, 40px); } }
 @container (max-height: 110px) { .w-nextup .w-title { display: none; } .nu-title { -webkit-line-clamp: 1; font-size: clamp(15px, 14cqh, 22px); } .nu-meta { margin-top: 0; } .nu-track { margin-top: auto; } }
 
 /* ---------- moon ---------- */

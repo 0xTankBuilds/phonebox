@@ -50,4 +50,5 @@
     <string name="bridge_last_off">การแจ้งเตือนล่าสุด: สวิตช์การแจ้งเตือนของ Mac ปิดอยู่</string>
     <string name="bridge_last_failed">การแจ้งเตือนล่าสุดส่งไปไม่ถึง Mac ระบบจะเก็บไว้สองนาที</string>
     <string name="bridge_access_idle">อนุญาตการเข้าถึงการแจ้งเตือนแล้ว แต่ Android ยังไม่ได้เริ่มตัวรับฟัง เปิดหน้าจอนี้อีกครั้ง หรือตรวจสอบการตั้งค่าแบตเตอรี่ของ PhoneBox</string>
+    <string name="no_clock_app">ไม่พบแอปนาฬิกา</string>
 </resources>

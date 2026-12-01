@@ -50,4 +50,5 @@
     <string name="bridge_confirm_more">Urmează mai mult text care nu este afișat (caractere: %1$s, rânduri: %2$s).</string>
     <string name="bridge_pair_again">Mac-ul nu mai recunoaște acest telefon: conectează-l o dată prin USB sau asociază-l din nou.</string>
     <string name="bridge_send_unknown">Niciun răspuns de la Mac: textul poate să fi ajuns. Verifică pe Mac înainte de a-l trimite din nou.</string>
+    <string name="no_clock_app">Nu s-a găsit nicio aplicație de ceas</string>
 </resources>

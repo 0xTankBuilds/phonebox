@@ -2,6 +2,7 @@ package net.oxog.phonebox.deskpanel
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.ActivityManager
+import android.app.AlarmManager
 import android.app.AlertDialog
 import android.content.ComponentName
 import android.content.Context
@@ -23,6 +24,7 @@ import android.os.SystemClock
 import android.os.Bundle
 import android.os.Build
 import android.os.VibrationEffect
+import android.provider.AlarmClock
 import android.os.Vibrator
 import android.text.format.DateFormat
 import android.util.Log
@@ -933,6 +935,21 @@ class MainActivity : Activity(), SensorEventListener {
             view.evaluateJavascript(panelBootstrap(), null)
     }
 
+    /**
+     * Sends the next alarm's showIntent, a PendingIntent of the app that set the alarm. From Android 14 the panel has
+     * to lend its own right to start an activity (it is in front, after a tap); without it Android may drop the start.
+     * False when that app cancelled it or the start failed in any other way (it runs on the UI thread, where an
+     * exception would end the panel), so the caller falls back to the Clock app's list.
+     */
+    private fun sendAlarmShowIntent(show: android.app.PendingIntent): Boolean = try {
+        if (Build.VERSION.SDK_INT >= 34) {
+            val options = android.app.ActivityOptions.makeBasic()
+                .setPendingIntentBackgroundActivityStartMode(android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
+            show.send(this, 0, null, null, null, null, options.toBundle())
+        } else show.send()
+        true
+    } catch (_: Exception) { false } // CanceledException, or another app's intent refused (screen pinning…)
+
     inner class Bridge {
         private fun ok(key: String) = key == bridgeKey
 
@@ -1100,6 +1117,37 @@ class MainActivity : Activity(), SensorEventListener {
             runOnUiThread {
                 // with screen pinning on, Android itself refuses to leave the panel; nothing to open is no error either
                 try { startActivity(intent) } catch (_: android.content.ActivityNotFoundException) { }
+            }
+            return true
+        }
+
+        /**
+         * The phone's next alarm clock as {"at": epoch ms}, or "null" when none is set. This is the alarm the Clock app
+         * (or any app using AlarmManager.setAlarmClock) shows in the status bar; Android gives it to every app without a
+         * permission. It stays on the phone: the agent never sees it.
+         */
+        @JavascriptInterface
+        fun nextAlarm(key: String): String {
+            if (!ok(key)) return "null"
+            val next = (getSystemService(Context.ALARM_SERVICE) as? AlarmManager)?.nextAlarmClock ?: return "null"
+            return JSONObject().put("at", next.triggerTime).toString()
+        }
+
+        /**
+         * Opens the next alarm in the app that set it (its AlarmClockInfo.showIntent: the Clock app, Sleep as
+         * Android…), else the Clock app's alarm list; with [create] the Clock app's screen for a new alarm. The alarm
+         * itself stays that app's, so it rings even while the panel is closed or the computer is off.
+         */
+        @JavascriptInterface
+        fun openAlarms(key: String, create: Boolean): Boolean {
+            if (!ok(key)) return false
+            val show = if (create) null else (getSystemService(Context.ALARM_SERVICE) as? AlarmManager)?.nextAlarmClock?.showIntent
+            val intent = Intent(if (create) AlarmClock.ACTION_SET_ALARM else AlarmClock.ACTION_SHOW_ALARMS)
+            runOnUiThread {
+                if (show != null && sendAlarmShowIntent(show)) return@runOnUiThread
+                try { startActivity(intent) }
+                catch (_: android.content.ActivityNotFoundException) { Toast.makeText(this@MainActivity, R.string.no_clock_app, Toast.LENGTH_SHORT).show() }
+                catch (_: SecurityException) { } // screen pinning refusing to leave the panel: no error either
             }
             return true
         }

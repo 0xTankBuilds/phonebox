@@ -56,4 +56,5 @@
     <string name="bridge_confirm_more">More text follows that is not shown (characters: %1$s, lines: %2$s).</string>
     <string name="bridge_pair_again">The Mac no longer knows this phone: connect it by USB once, or pair again.</string>
     <string name="bridge_send_unknown">No answer from the Mac: the text may have arrived. Check on the Mac before sending it again.</string>
+    <string name="no_clock_app">No clock app found</string>
 </resources>
