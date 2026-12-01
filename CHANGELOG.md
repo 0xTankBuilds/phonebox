@@ -28,6 +28,11 @@
   try without the pages being built again. When the pages are built again anyway (turning the phone, another page or
   language), the open dashboard moves to the matching widget on the new pages instead of loading and signing in again (with none there, it is closed); a WebView older than
   Chromium 133 loads it again, as before (#965, [dancho12](https://github.com/dancho12)).
+- Idle return: a swipe that starts on a Custom HTML widget no longer starts the "Back to Home" countdown on arrival.
+  Its touch stays inside the widget's frame, so the panel never saw it; a page change the panel did not make itself
+  now counts as a touch, and so does a tap inside a Custom HTML widget while its page is on screen (it only restarts
+  the idle timer). Switches by rules, webhooks or the idle return itself still leave the timer alone (#1015, report by
+  [Juyn](https://github.com/Juyn)).
 - macOS, AI quotas: the Claude card no longer disappears when Claude Code's Keychain item holds no claude.ai sign-in
   (only MCP sign-ins, say); it says so, and `agent.log` names once what the item holds, by its top-level key names
   and never a value. The token is still only read, never refreshed (#994, report by
