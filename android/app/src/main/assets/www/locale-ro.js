@@ -1873,6 +1873,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Your rules and what they push: on-air sign, webhook values and the notification inbox.": "Regulile tale și ce trimit: semnul „În emisie”, valorile webhook și căsuța de notificări.",
       "a GitHub review is requested": "se cere un review GitHub",
       "a calendar event is on": "are loc un eveniment din calendar",
+      "a calendar event starts in": "un eveniment din calendar începe în",
       "a device battery is below": "bateria unui dispozitiv e sub",
       "a pushed value": "o valoare trimisă",
       "always (use the days and hours below)": "mereu (folosește zilele și orele de mai jos)",

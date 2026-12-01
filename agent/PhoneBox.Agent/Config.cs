@@ -648,11 +648,11 @@ public sealed class RuleConfig
     public string Id { get; set; } = "";
     public string Name { get; set; } = "";
     public bool Enabled { get; set; } = true;
-    /// <summary>session-waiting, session-busy, media-playing, process-running, app-in-front, mic-in-use, camera-in-use, obs-live, calendar-event, cpu-above, cpu-temp-above, phone-battery-temp-above, idle, time, push.</summary>
+    /// <summary>session-waiting, session-busy, media-playing, process-running, app-in-front, mic-in-use, camera-in-use, obs-live, calendar-event, calendar-soon, cpu-above, cpu-temp-above, phone-battery-temp-above, idle, time, push.</summary>
     public string When { get; set; } = "session-waiting";
     /// <summary>App / process names ("zoom|Teams"), a time window ("22:00-07:00") or a push key, depending on <see cref="When"/>.</summary>
     public string? Match { get; set; }
-    /// <summary>CPU percent, or idle minutes.</summary>
+    /// <summary>CPU percent, idle minutes, or the minutes before a calendar event starts.</summary>
     public double? Value { get; set; }
     /// <summary>goto, notify, push, shortcut or night (the phone shows its night screen while the rule is active).</summary>
     public string Then { get; set; } = "goto";
@@ -684,7 +684,7 @@ public sealed class RuleConfig
     public string? Op { get; set; }
     public string? Arg { get; set; }
 
-    public static readonly string[] Triggers = ["session-waiting", "session-busy", "media-playing", "process-running", "app-in-front", "mic-in-use", "camera-in-use", "obs-live", "calendar-event",
+    public static readonly string[] Triggers = ["session-waiting", "session-busy", "media-playing", "process-running", "app-in-front", "mic-in-use", "camera-in-use", "obs-live", "calendar-event", "calendar-soon",
         "cpu-above", "cpu-temp-above", "phone-battery-temp-above", "idle", "time", "push", "quota-above", "review-requested", "ci-failed", "battery-low", "ping-high", "always"];
     public static readonly string[] Actions = ["goto", "notify", "push", "shortcut", "night"];
 }
@@ -1290,7 +1290,8 @@ public sealed partial class ConfigStore(string path)
             var unique = id;
             for (var i = 2; !ruleIds.Add(unique); i++) unique = $"{id}-{i}";
             r.Id = unique;
-            if (r.Value is { } v) r.Value = Math.Clamp(v, 0, r.When switch { "idle" => 1440, "ping-high" => 10000, _ => 100 });
+            if (r.Value is { } v) r.Value = r.When == "calendar-soon" ? RuleEngine.CalendarSoonMinutes(v)
+                : Math.Clamp(v, 0, r.When switch { "idle" => 1440, "ping-high" => 10000, _ => 100 });
             r.Level = r.Level is "ok" or "warn" or "error" ? r.Level : "info";
             r.Priority = Math.Clamp(r.Priority, 0, 9);
             r.ForSec = Math.Clamp(r.ForSec, 0, 3600);

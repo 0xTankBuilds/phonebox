@@ -1878,6 +1878,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Your rules and what they push: on-air sign, webhook values and the notification inbox.": "ルールとそれが押すもの: オンエアサイン, webhook値, ノーティフィケーションインボックス.",
       "a GitHub review is requested": "a GitHub 検討を要請します",
       "a calendar event is on": "カレンダーイベントがある",
+      "a calendar event starts in": "カレンダーイベント開始まで",
       "a device battery is below": "下にデバイスのバッテリーがある",
       "a pushed value": "推奨値を",
       "always (use the days and hours below)": "いつも (下の日時を使って)",

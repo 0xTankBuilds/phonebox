@@ -1878,6 +1878,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Your rules and what they push: on-air sign, webhook values and the notification inbox.": "규칙과 그들이 푸시하는 것: 오프에어 사인, webhook 값 및 알림 받은 편지함.",
       "a GitHub review is requested": "GitHub 리뷰가 요청되었습니다.",
       "a calendar event is on": "달력 이벤트가 열려 있습니다",
+      "a calendar event starts in": "달력 이벤트 시작까지",
       "a device battery is below": "장치 배터리가 아래에 있습니다.",
       "a pushed value": "푸시된 값",
       "always (use the days and hours below)": "항상 (아래의 일과 시간을 사용)",

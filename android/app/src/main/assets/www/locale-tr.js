@@ -1226,6 +1226,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Your rules and what they push: on-air sign, webhook values and the notification inbox.": "Kurallarınız ve neyi bastırıyorlar: havada işaret, webhook değerleri ve bildirim kutusu.",
       "a GitHub review is requested": "GitHub incelemesi isteniyor",
       "a calendar event is on": "bir takvim olayı var",
+      "a calendar event starts in": "bir takvim olayının başlamasına",
       "a device battery is below": "cihaz bataryası aşağıda",
       "a pushed value": "bir itme değeri",
       "always (use the days and hours below)": "her zaman (aşağıdaki günler ve saatleri kullan)",

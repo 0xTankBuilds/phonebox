@@ -1878,6 +1878,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Your rules and what they push: on-air sign, webhook values and the notification inbox.": "Aturanmu dan apa yang mereka lakukan: tanda di udara, nilai webhook dan kotak masuk pemberitahuan.",
       "a GitHub review is requested": "a GitHub review diminta",
       "a calendar event is on": "a calendar event is on",
+      "a calendar event starts in": "acara kalender dimulai dalam",
       "a device battery is below": "baterai perangkat berada di bawah",
       "a pushed value": "nilai yang didorong",
       "always (use the days and hours below)": "selalu (gunakan hari dan jam di bawah)",
