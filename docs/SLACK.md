@@ -110,6 +110,24 @@ The agent sends the text to the phone only while a Slack widget on an enabled pa
 - When the agent cannot get a new list from Slack for more than an hour, the phone gets the old list without the text
   until a poll succeeds again.
 
+### Toasts
+
+Turn on **Toast for new mentions and messages** in the widget's options (off by default) to get a toast on the phone for
+each new unread mention or direct message. The toast says only who wrote and where, for example `Ada · #releases`,
+never the text of the message, also when **Show message text** is on.
+
+- The agent sends the toasts, so they come on whichever page the phone shows, and they go to every connected phone.
+- The first list after the agent starts, after the token changes or after you turn the option on is the starting point:
+  messages already there cause no toast, and neither does an older message found later.
+- A message causes a toast only when its read position says that it is unread. A message that waits for its read
+  position causes no toast until then, so a message that you already read on the computer causes none.
+- Each message causes one toast at most. A message that arrives while the agent is not running causes none.
+- When two or more new messages arrive between two checks, one toast stands for all of them: its title gives their
+  number, for example `Slack (5)`, and it names up to two senders and the number of the other senders, for example
+  `Ann, Bob +1`.
+- The phone keeps its last 30 toasts in its notification list, so the names stay there until newer toasts push them
+  out.
+
 ## What is requested
 
 Every minute, while Slack is on and an enabled page has a Slack widget, the agent calls Slack's Web API at
@@ -139,7 +157,7 @@ kind (mention or direct message), the sender's name, the conversation's name and
 on, also at most 140 characters of plain text, in which a link shows only as its host (or `[link]`) unless its label is
 plain words. No ids, permalinks, pictures or files. The phone keeps the last answer in
 memory while the widget shows it, and writes nothing: the widget asks the agent again every 15 seconds, and the answer
-is never cached.
+is never cached. Only a toast, when that option is on, is kept on the phone, with the names and without the text.
 
 The agent keeps the list in memory only, never in a file or the log. It forgets the list when Slack is turned off, the
 widget is removed, the token changes or Slack refuses the token. See the Slack rows in [PRIVACY.md](../PRIVACY.md).
