@@ -192,10 +192,23 @@ people who proposed or prototyped something are credited in the [changelog](../C
   (`AlarmManager.nextAlarmClock`: usually the Clock app's, but any app can set one) with day and an optional countdown, a tap opens the Clock app's alarms, a **+** its
   new-alarm screen. Phone app only ("Only in the phone app" elsewhere), re-read every 15 s and when the panel shows
   again; the alarm never leaves the phone. The one new permission is the normal `SET_ALARM`.
+- **Choosing the source in Media remote** ([#1043](https://github.com/ersinkoc/phonebox/issues/1043)): an option, off
+  by default, for a compact row of the players the Control Deck already lists; a tap only chooses, through the same
+  `control-player` choice as the Media sources widget, and a pinned `player` option wins. No new endpoint or request.
+- **Page change animations** ([#1044](https://github.com/ersinkoc/phonebox/issues/1044)): Slide (today's behaviour,
+  the default), Fade or Zoom for page changes no finger drags (dots, overview, keys, rules, idle return,
+  `/api/goto`), off with `prefers-reduced-motion`; built on #1029, so an animated change never counts as a touch. The
+  swipe dimming waits for a follow-up.
+
 
 ## Open for a contributor
 
 Agreed in principle, not being built in-house. Say so on the issue before starting.
+
+- **Audio devices card** ([#1037](https://github.com/ersinkoc/phonebox/issues/1037)): one panel-only widget with an
+  Output and a Microphone section from the devices the agent already reports, reusing the rows and the default-device
+  switching of the existing audio widgets (switching stays Windows-only), with their existing options. The separate
+  widgets stay. A browser test and strings in all 24 languages.
 
 - **CPU details** ([#1013](https://github.com/ersinkoc/phonebox/issues/1013)): a widget like GPU details for the
   processor: load and per-core load, temperature, package power and the current clock, from the readers PhoneBox
@@ -303,6 +316,11 @@ Agreed in principle, not being built in-house. Say so on the issue before starti
   thing after an Antigravity update.
 
 ## Waiting on a report
+
+- **The phone app stops after hours without the agent** ([#1035](https://github.com/ersinkoc/phonebox/issues/1035)):
+  Android killed it for too many open file descriptors. The panel now asks an unreachable agent less often, and it logs
+  its open descriptors by kind as the count climbs, and the last count after a restart. That log line tells which
+  kind leaks.
 
 - **Claude quota on an Enterprise plan** ([#1028](https://github.com/ersinkoc/phonebox/issues/1028)): Anthropic's
   usage reply for an Enterprise sign-in has neither the `limits` list nor `five_hour` / `seven_day`, so the card says

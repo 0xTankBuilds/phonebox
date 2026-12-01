@@ -37,6 +37,15 @@
   switching**) instead of always on the first page. A layout that changes while the app runs keeps the page showing,
   as before, and goes to the home page only when that page is gone (#1017, report by
   [muditdua](https://github.com/muditdua)).
+- Slack widget: a **Toast for new mentions and messages** option (off by default) shows one toast per new unread
+  item, naming the sender and the conversation only, never the text. Items already there when the option is turned on
+  count as seen, and two or more new items make one summary toast (#949, #954,
+  [Captain-Sangam](https://github.com/Captain-Sangam)).
+- Rules: a **calendar event starts in N minutes** condition (10 by default, 1–120, optionally matched by title), true
+  from N minutes before the start until the start; all-day events don't count, and a `notify` rule fires at most once per
+  event (its cooldown still applies), also when windows overlap (#982, #995, [Varucard](https://github.com/Varucard)).
+- Simplified Chinese: machine-translated strings rewritten and the terms made consistent across the panel and the
+  settings (#1010, [markyu92](https://github.com/markyu92)).
 
 ## 0.10.4 — 2026-11-30
 
