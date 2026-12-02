@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.10.8 — 2026-12-02
+
 - Docker widget: with both Docker and Podman installed, Podman's containers show again. The agent asked `docker`
   first and moved on to `podman` only when `docker ps` failed, so a running Docker with no containers hid every
   rootless Podman one, without an error. When the first command finds none, the other is asked too, and used for start /
