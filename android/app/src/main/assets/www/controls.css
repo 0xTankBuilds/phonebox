@@ -68,3 +68,18 @@ html.beat-3 .radio-eq i:nth-child(1),html.beat-2 .radio-eq i:nth-child(2),html.b
 .deck-channel-foot{flex-direction:column;justify-content:center}.deck-mute{width:38px;min-width:38px;padding:7px;display:inline-flex;align-items:center;justify-content:center}.deck-mute svg{width:20px;height:20px}
 .deck-chooser .deck-button{min-width:0;white-space:normal;overflow-wrap:anywhere}.deck-chooser-horizontal{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(72px,1fr);grid-template-rows:1fr;overflow-x:auto;overflow-y:hidden}.deck-chooser-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(72px,1fr));align-content:start}.deck-chooser-horizontal .deck-button,.deck-chooser-grid .deck-button{min-height:64px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .deck-vmeter{position:relative;padding-left:22px}.deck-vmeter-alone{min-height:96px}.deck-vmeter .deck-meter-v{position:absolute;left:8px;top:8px;bottom:8px;width:7px;height:auto}.deck-meter-v i{background:linear-gradient(0deg,#34d399 0 79%,#facc15 81% 94%,#fb7185 96%);clip-path:inset(100% 0 0 0)}.deck-meter-v b{position:absolute;left:-1px;right:-1px;height:2px;background:#f8fafc;bottom:0;transition:bottom .15s linear}.deck-muted .deck-meter-v b{opacity:.25}
+
+/* The picker occupies the title row only while a source can be chosen. */
+.deck-media-header{display:flex;flex:none;align-items:center;gap:4px;min-width:0}
+.deck-media-header>.w-title{min-width:0;text-overflow:ellipsis}
+.deck-inline-sources{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px;flex:none;max-width:100%;margin-inline-start:auto}
+.deck-inline-sources>.deck-button{flex:none;min-width:36px;min-height:32px;padding:0 4px;font-size:12px;font-weight:700}
+.w-media-remote:has(>.deck-media-header){gap:3px}
+@container (max-width:150px){
+  .deck-media-header>.w-title{display:none}
+  .deck-inline-sources>.deck-button{min-width:30px;min-height:24px}
+  .deck-media-header~.deck-track{font-size:13px;line-height:1.2}
+  .deck-media-header~.deck-caption{font-size:10px;line-height:1.1}
+  .deck-media-header~.deck-toolbar{gap:3px}
+  .deck-media-header~.deck-toolbar>.deck-button{flex:1;min-width:0;min-height:26px;padding:0}
+}

@@ -54,6 +54,10 @@ preview data and catalog entries do not replace those checks.
 4. Add a template or individual widgets under **Pages**, enable needed control permissions, then Save. Template
    creation does not install external applications or create executable bindings automatically.
 
+Turn on **Show media sources** in the Media remote widget options to put a source picker in its header.
+It shares the standalone **Media sources** selection. Tapping a badge selects a player. Playback continues in its current state. The picker hides for a pinned player or when fewer than two players are available.
+The Control Deck lists only one current player on Linux and macOS, so the picker currently appears only on Windows.
+
 Audio profiles capture endpoint volumes/mutes, per-application volumes/mutes and all Windows default-device roles.
 Application levels match active application names rather than temporary session IDs; closed applications are skipped.
 Applications with several sessions receive the captured application level. Explicit input/output overrides apply after

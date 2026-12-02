@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Media remote: a **Show media sources** option (off by default) puts a row of letter badges for the players the
+  Control Deck lists in the widget's header. A tap only chooses the player, through the same choice as the Media
+  sources widget, and playback stays as it was; the row hides for a pinned player or with fewer than two players. Only
+  Windows lists more than one player today (#1043, #1046, [Mtatle](https://github.com/Mtatle)).
+
 ## 0.10.8 — 2026-12-02
 
 - Docker widget: with both Docker and Podman installed, Podman's containers show again. The agent asked `docker`

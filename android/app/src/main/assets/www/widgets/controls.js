@@ -313,7 +313,49 @@ function hold(box, options, power = null) {
   };
 }
 
-function mediaView(box, options, mode) {
+function inlineMediaSources(heading, choose) {
+  const list = h('div', 'deck-inline-sources');
+  list.setAttribute('role', 'group');
+  list.setAttribute('aria-label', tp('Media sources'));
+  const header = h('div', 'deck-media-header', list);
+  const buttons = new Map();
+  return (media, current) => {
+    const players = new Map();
+    for (const player of media) if (!players.has(player.id)) players.set(player.id, player);
+    if (players.size < 2) {
+      if (header.parentNode) header.replaceWith(heading);
+      list.replaceChildren();
+      buttons.clear();
+      return;
+    }
+    if (!header.parentNode) {
+      heading.replaceWith(header);
+      header.prepend(heading);
+    }
+    for (const id of buttons.keys()) if (!players.has(id)) buttons.delete(id);
+    reconcile(list, [...players.values()].map(player => {
+      const name = player.name || player.id;
+      let entry = buttons.get(player.id);
+      if (!entry || entry.name !== name) {
+        const badge = Array.from(name)[0]?.toUpperCase() || '?';
+        const element = button(badge, () => choose(player.id), name);
+        element.title = name;
+        entry = { element, name };
+        buttons.set(player.id, entry);
+      }
+      entry.element.setAttribute('aria-pressed', String(player.id === current?.id));
+      return entry.element;
+    }));
+  };
+}
+
+function mediaView(box, options, mode, heading) {
+  let latest = null;
+  const renderSources = mode === 'remote' && options.showSources === true && !options.player
+    ? inlineMediaSources(heading, id => {
+      store.set('control-player', id);
+      render(latest);
+    }) : null;
   const title = h('div', 'deck-track'), source = h('div', 'deck-caption'); box.append(title, source);
   let current = null;
   const call = (op, value) => current ? deckCommand('media', { id: current.id, op, value }) : Promise.reject(new Error(t('w.noMediaSelected')));
@@ -325,14 +367,17 @@ function mediaView(box, options, mode) {
     repeat = button(tp('Repeat'), () => call('repeat', current.repeat === 'None' ? 1 : current.repeat === 'Track' ? 2 : 0));
     controls.append(shuffle, repeat);
   } else controls.append(button(icon('skip-back'), () => call('prev'), tp('Previous track')), button(icon('play'), () => call('playpause'), tp('Play or pause')), button(icon('skip-forward'), () => call('next'), tp('Next track')));
-  return data => {
+  const render = data => {
+    latest = data;
     current = selectedPlayer(data, options);
+    renderSources?.(data.media || [], current);
     title.textContent = current?.title || t('w.noMediaSelected'); source.textContent = current?.name || tp('Choose a source in Media sources');
     controls.querySelectorAll('button').forEach(b => b.disabled = !current);
     if (seek) { seek.input.max = Math.max(1, current?.duration || 1); seek.set(current?.position || 0); seek.number.textContent = `${Math.floor((current?.position || 0) / 1000)} / ${Math.floor((current?.duration || 0) / 1000)} s`; seek.input.disabled = !current?.canSeek; }
     if (shuffle) { shuffle.disabled = !current?.canShuffle; shuffle.setAttribute('aria-pressed', String(!!current?.shuffle)); }
     if (repeat) { repeat.disabled = !current?.canRepeat; repeat.textContent = tp('Repeat: ') + tp(current?.repeat || 'None'); }
   };
+  return render;
 }
 
 const groups = {
@@ -692,7 +737,9 @@ export function registerDeckWidget(type, title, mode = type) {
   W[type] = {
     needs: ['tick'],
     create(box, { o, page, w }) {
-      box.classList.add('control-deck'); box.append(h('div', 'w-title', o.title || en(title)));
+      box.classList.add('control-deck');
+      const heading = h('div', 'w-title', o.title || en(title));
+      box.append(heading);
       const meterView = METER_TYPES.has(type) ? { box, page } : null;
       if (meterView) meterViews.add(meterView);
       let render = null, component = null, alive = true, loading = false;
@@ -702,7 +749,7 @@ export function registerDeckWidget(type, title, mode = type) {
       else if (mode === 'sources' || mode === 'plans') render = chooser(box, o, mode === 'sources' ? 'media' : 'plans');
       else if (mode === 'ptt') component = hold(box, o);
       else if (mode === 'listen') component = listening(box, `${page.id}/${w.id}`);
-      else if (['remote', 'seek', 'modes'].includes(mode)) render = mediaView(box, o, mode);
+      else if (['remote', 'seek', 'modes'].includes(mode)) render = mediaView(box, o, mode, heading);
       else if (mode === 'panic' || mode === 'mics-camera-off') {
         box.append(mode === 'panic' ? button(tp('Mute audio + microphones'), () => deckCommand('panic'))
           : button(tp('Mute microphones + stop OBS camera'), micsCameraOff));

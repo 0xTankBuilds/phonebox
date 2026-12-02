@@ -13905,6 +13905,36 @@
     Object.assign(CATALOG[lang], entries);
   }
 
+  const MEDIA_REMOTE_CATALOG = {
+    tr: "Medya kaynaklarını göster",
+    de: "Medienquellen anzeigen",
+    fr: "Afficher les sources multimédias",
+    es: "Mostrar las fuentes multimedia",
+    it: "Mostra le sorgenti multimediali",
+    pt: "Mostrar fontes multimédia",
+    "pt-BR": "Mostrar fontes de mídia",
+    ro: "Afișează sursele media",
+    nl: "Mediabronnen tonen",
+    pl: "Pokaż źródła multimediów",
+    ru: "Показывать источники медиа",
+    el: "Εμφάνιση πηγών πολυμέσων",
+    vi: "Hiện nguồn phương tiện",
+    zh: "显示媒体来源",
+    ja: "メディアソースを表示",
+    ko: "미디어 소스 표시",
+    id: "Tampilkan sumber media",
+    th: "แสดงแหล่งสื่อ",
+    uk: "Показувати джерела медіа",
+    hi: "मीडिया स्रोत दिखाएँ",
+    cs: "Zobrazit zdroje médií",
+    ar: "إظهار مصادر الوسائط",
+    "zh-Hant": "顯示媒體來源",
+  };
+  for (const [lang, showSources] of Object.entries(MEDIA_REMOTE_CATALOG)) {
+    if (!CATALOG[lang]) CATALOG[lang] = {};
+    Object.assign(CATALOG[lang], { 'Show media sources': showSources });
+  }
+
   const WATER_CATALOG = {
     "tr": {
       "Water intake": "Su tüketimi",

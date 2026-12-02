@@ -1,12 +1,12 @@
 const { test, expect } = require('@playwright/test');
 
-async function show(page, type, options = {}) {
+async function show(page, type, options = {}, { w = 12, h = 6, widgets = [] } = {}) {
   await page.goto('/panel/style.css');
-  await page.evaluate(({ type, options }) => {
+  await page.evaluate(({ type, options, w, h, widgets }) => {
     localStorage.clear();
     localStorage.setItem('pb-demo-config', JSON.stringify({ night: { enabled: false }, shortcuts: [],
-      pages: [{ id: 'controls', title: 'Controls', widgets: [{ id: 'control', type, x: 0, y: 0, w: 12, h: 6, options }] }] }));
-  }, { type, options });
+      pages: [{ id: 'controls', title: 'Controls', widgets: [{ id: 'control', type, x: 0, y: 0, w, h, options }, ...widgets] }] }));
+  }, { type, options, w, h, widgets });
   await page.goto('/panel/');
   await expect(page.locator('body')).not.toHaveClass(/night/);
 }
@@ -60,6 +60,109 @@ test('unconfigured power and audio listening remain disabled', async ({ page }) 
   await show(page, 'pc-listen');
   await expect(page.getByRole('button', { name: 'Listen', exact: true })).toBeDisabled();
 });
+
+test('inline media sources share the existing selection and keep playback state', async ({ page }) => {
+  await show(page, 'media-remote', { showSources: true },
+    { w: 8, widgets: [{ id: 'sources', type: 'media-sources', x: 8, y: 0, w: 4, h: 6 }] });
+  const remote = page.locator('.w-media-remote');
+  const row = remote.getByRole('group', { name: 'Media sources' });
+  const spotify = row.getByRole('button', { name: 'Spotify', exact: true });
+  const browser = row.getByRole('button', { name: 'Browser', exact: true });
+  const standalone = page.locator('.w-media-sources');
+  await expect(spotify).toHaveText('S');
+  await expect(browser).toHaveText('B');
+  await expect(spotify).toHaveAttribute('aria-pressed', 'true');
+  await page.evaluate(() => {
+    const fetchDemo = window.fetch;
+    window.pickerRequests = [];
+    window.fetch = (url, init) => {
+      const path = new URL(url, location.href).pathname;
+      if (path.includes('/controls/command/') || path.endsWith('/api/art')) window.pickerRequests.push(path);
+      return fetchDemo(url, init);
+    };
+  });
+  await browser.click();
+  await expect(browser).toHaveAttribute('aria-pressed', 'true');
+  await expect(spotify).toHaveAttribute('aria-pressed', 'false');
+  await expect(remote.locator('.deck-track')).toHaveText('Engineering session');
+  await expect(remote.getByRole('button', { name: 'Play or pause', exact: true })).toBeEnabled();
+  await expect(standalone.getByRole('button', { name: 'Browser', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('control-player')))).toBe('browser');
+  expect(await page.evaluate(() => window.pickerRequests)).toEqual([]);
+  await standalone.getByRole('button', { name: 'Spotify', exact: true }).click();
+  await expect(spotify).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('the picker is opt-in and hidden for a pinned player', async ({ page }) => {
+  await show(page, 'media-remote');
+  const remote = page.locator('.w-media-remote');
+  await expect(remote.locator('.deck-track')).toHaveText('Midnight Circuit');
+  await expect(remote.locator('> .w-title')).toHaveText('Media remote');
+  await expect(remote.locator('.deck-inline-sources')).toHaveCount(0);
+  await show(page, 'media-remote', { showSources: true, player: 'browser' });
+  await expect(remote.locator('.deck-track')).toHaveText('Engineering session');
+  await expect(remote.locator('> .w-title')).toHaveText('Media remote');
+  await expect(remote.locator('.deck-inline-sources')).toHaveCount(0);
+});
+
+test('the inline picker hides when its last alternative goes away', async ({ page }) => {
+  await show(page, 'media-remote', { showSources: true });
+  const remote = page.locator('.w-media-remote');
+  const row = remote.getByRole('group', { name: 'Media sources' });
+  await row.getByRole('button', { name: 'Browser', exact: true }).click();
+  await expect(remote.locator('.deck-track')).toHaveText('Engineering session');
+  await page.evaluate(() => {
+    const fetchDemo = window.fetch;
+    window.fetch = async (url, init) => {
+      const response = await fetchDemo(url, init);
+      if (!new URL(url, location.href).pathname.endsWith('/controls/state')) return response;
+      const data = await response.json();
+      return new Response(JSON.stringify({ ...data, media: data.media.slice(0, 1) }), { headers: response.headers });
+    };
+  });
+  await expect(row).toHaveCount(0);
+  await expect(remote.locator('> .w-title')).toHaveText('Media remote');
+  await expect(remote.locator('.deck-track')).toHaveText('Midnight Circuit');
+});
+
+for (const { label, viewport, w, h } of [
+  { label: 'large', viewport: { width: 780, height: 460 }, w: 8, h: 4 },
+  { label: 'medium', viewport: { width: 780, height: 360 }, w: 7, h: 3 },
+  { label: 'short', viewport: { width: 780, height: 360 }, w: 5, h: 2 },
+  { label: '2x2', viewport: { width: 780, height: 360 }, w: 2, h: 2 },
+]) {
+  test('inline media sources fit a ' + label + ' widget', async ({ page }, testInfo) => {
+    await page.setViewportSize(viewport);
+    const remote = page.locator('.w-media-remote');
+    if (label === 'large' || label === '2x2') {
+      await show(page, 'media-remote', {}, { w, h });
+      await expect(remote.locator('.deck-track')).toHaveText('Midnight Circuit');
+      await remote.screenshot({ path: testInfo.outputPath('before-' + label + '.png'), animations: 'disabled' });
+    }
+    await show(page, 'media-remote', { showSources: true }, { w, h });
+    const row = remote.getByRole('group', { name: 'Media sources' });
+    const bounds = await remote.boundingBox();
+    for (const name of ['Spotify', 'Browser']) {
+      const badge = row.getByRole('button', { name, exact: true });
+      await expect(badge).toBeInViewport({ ratio: 1 });
+      const hit = await badge.boundingBox();
+      expect(hit.x).toBeGreaterThanOrEqual(bounds.x);
+      expect(hit.x + hit.width).toBeLessThanOrEqual(bounds.x + bounds.width + 1);
+    }
+    if (label === '2x2') {
+      const title = remote.locator('.deck-track');
+      expect(await title.evaluate(el => el.clientHeight + 1)).toBeGreaterThanOrEqual(15);
+      for (const control of await remote.locator('.deck-toolbar button').all()) {
+        await expect(control).toBeInViewport({ ratio: 1 });
+      }
+    }
+    if (label === 'large' || label === '2x2') {
+      await remote.screenshot({ path: testInfo.outputPath('after-' + label + '.png'), animations: 'disabled' });
+    }
+    await row.getByRole('button', { name: 'Browser', exact: true }).click();
+    await expect(remote.locator('.deck-track')).toHaveText('Engineering session');
+  });
+}
 
 test('unsupported player modes are disabled instead of appearing to work', async ({ page }) => {
   await show(page, 'media-modes', { player: 'browser' });

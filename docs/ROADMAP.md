@@ -188,9 +188,6 @@ people who proposed or prototyped something are credited in the [changelog](../C
   (`AlarmManager.nextAlarmClock`: usually the Clock app's, but any app can set one) with day and an optional countdown, a tap opens the Clock app's alarms, a **+** its
   new-alarm screen. Phone app only ("Only in the phone app" elsewhere), re-read every 15 s and when the panel shows
   again; the alarm never leaves the phone. The one new permission is the normal `SET_ALARM`.
-- **Choosing the source in Media remote** ([#1043](https://github.com/ersinkoc/phonebox/issues/1043)): an option, off
-  by default, for a compact row of the players the Control Deck already lists; a tap only chooses, through the same
-  `control-player` choice as the Media sources widget, and a pinned `player` option wins. No new endpoint or request.
 - **Page change animations** ([#1044](https://github.com/ersinkoc/phonebox/issues/1044)): Slide (today's behaviour,
   the default), Fade or Zoom for page changes no finger drags (dots, overview, keys, rules, idle return,
   `/api/goto`), off with `prefers-reduced-motion`; built on #1029, so an animated change never counts as a touch. The
@@ -208,11 +205,23 @@ people who proposed or prototyped something are credited in the [changelog](../C
   5-hour, weekly and monthly windows from OpenCode's usage endpoint, on the Grok card's rails: off by default, asked
   only while shown (at most every 5 minutes), the key read only from `OPENCODE_API_KEY`, `opencode.json` or `auth.json`
   (no SQLite), never logged or sent to the phone. Zen, a balance with no limit, stays out.
+- **Klipper printers** ([#1087](https://github.com/ersinkoc/phonebox/issues/1087)): a read-only widget for up to four
+  printers that run Moonraker (Snapmaker U1, Voron, …) on the local network, on the terms of #1064: off by default,
+  asked only while a widget shows a printer, a write-only API key, public addresses refused and nothing identifying
+  sent to the phone. Pull request [#1088](https://github.com/ersinkoc/phonebox/pull/1088) is under review.
+- **What is new before an update** ([#1090](https://github.com/ersinkoc/phonebox/issues/1090)): a **See changelog**
+  button in Settings › Updates with the notes between the installed version and the latest release, read from GitHub
+  only when the dialog opens and shown without HTML from the notes. Pull request
+  [#1092](https://github.com/ersinkoc/phonebox/pull/1092) is under review.
 
 ## Open for a contributor
 
 Agreed in principle, not being built in-house. Say so on the issue before starting.
 
+- **Media remote follow-ups** ([#1086](https://github.com/ersinkoc/phonebox/issues/1086)): after the source picker
+  (#1043), each judged on its own: application icons resolved once in the background and sent by reference, artwork
+  of the chosen session (opt-in where Windows thumbnail providers go online), a position display and seeking with
+  capability checks, and hiding the title while the controls keep their names.
 - **Audio devices card** ([#1037](https://github.com/ersinkoc/phonebox/issues/1037)): one panel-only widget with an
   Output and a Microphone section from the devices the agent already reports, reusing the rows and the default-device
   switching of the existing audio widgets (switching stays Windows-only), with their existing options. The separate
