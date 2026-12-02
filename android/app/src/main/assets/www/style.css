@@ -13,6 +13,15 @@
   --up: #60a5fa;
   --ok: #22c55e;
   --err: #ef4444;
+  --warn: #f59e0b;
+  --info: #60a5fa;
+  --ping: #38bdf8;
+  --gputemp: #f97316;
+  --hotspot: #ef4444;
+  --gpupower: #facc15;
+  --gpuclock: #a78bfa;
+  --cputemp: #fb7185;
+  --cpupower: #a3e635;
   --ambient: 45, 212, 191;
   --pad-l: max(14px, env(safe-area-inset-left));
   --pad-r: max(14px, env(safe-area-inset-right));
@@ -630,6 +639,7 @@ body.offline .w-media.phone-song .offline-msg { display: none; }
 .q-ring { display: flex; flex-direction: column; align-items: center; min-width: 0; flex: 1; }
 .q-dial { position: relative; width: min(50cqh, 170px); max-width: 100%; aspect-ratio: 1; }
 .q-dial svg { width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
+.q-dial .pace-outline { display: none; }
 .q-dial .pace { stroke: rgba(255, 255, 255, .85); stroke-width: 2.5; stroke-linecap: round; }
 .q-pct { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; font-size: min(10cqh, 28px); font-weight: 500; letter-spacing: -0.02em; }
 .q-pct small { font-size: .45em; color: var(--muted); margin-left: 1px; }
@@ -2249,3 +2259,143 @@ body.controls-top .ap-foot { order: -1; margin-bottom: 4px; }
 .pt-note { margin: auto; font-size: 12px; color: var(--muted); text-align: center; padding: 0 8px; }
 .pt-est { font-size: 10px; color: var(--muted); opacity: .85; text-align: center; }
 .pt-note[hidden], .pt-est[hidden], .pt-next[hidden], .pt-list[hidden] { display: none; }
+
+/* White dashboard palette. Photos, album art and custom accents retain their colours. */
+body[data-theme="white"] {
+  --bg: #fff;
+  --text: #000;
+  --muted: #404040;
+  --dim: #555;
+  --card: #fff;
+  --card-hi: #eee;
+  --line: #999;
+  --cpu: #0f7067;
+  --gpu: #4a6810;
+  --ram: #6740a2;
+  --net: #825306;
+  --up: #245c98;
+  --ok: #17613a;
+  --err: #a3212a;
+  --warn: #825306;
+  --info: #245c98;
+  --ping: #126688;
+  --gputemp: #9c450a;
+  --hotspot: #a3212a;
+  --gpupower: #775600;
+  --gpuclock: #6740a2;
+  --cputemp: #a13a57;
+  --cpupower: #4a6810;
+  color-scheme: light;
+}
+body[data-theme="white"] :is(#dots.pagebar, #dots.paused, #overview, .ov-tile, #ptitle, #wake .note,
+  #navCard, #navChip, .toast, .p-sheet, .ap-card, .session-panel, .session-panel-head, .ap-detail, .ap-custom input) {
+  background: var(--bg);
+}
+body[data-theme="white"] #dots i,
+body[data-theme="white"] .stack-dot { background: var(--line); }
+body[data-theme="white"] #dots :is(i.on, .dot.aim i),
+body[data-theme="white"] :is(.cal-d.today, .nv-btn.go, .stack-dot.active) { background: var(--accent); }
+body[data-theme="white"] .cal-d.today,
+body[data-theme="white"] .nv-btn.go { background: var(--text); color: var(--bg); }
+body[data-theme="white"] .m-swap :is(.sw-pc, .sw-ph) { background: transparent; color: var(--text); }
+body[data-theme="white"] .m-swap:not(.phone) .sw-pc,
+body[data-theme="white"] .m-swap.phone .sw-ph { background: var(--text); color: var(--bg); }
+body[data-theme="white"] .ic.play { color: #fff; }
+body[data-theme="white"] :is(.status .smini, .status .upd, .sess .tl, .w-onair.on .oa-sub) { color: var(--muted); }
+
+/* Dark-theme accents and translucent white fills need their own palette on a white surface. */
+body[data-theme="white"] :is(.t-label, .s-label, .m-row span:last-child, .ct-n, .aq-v,
+  .fh-line, .fh-days .today, .mq-v, .ag-when, .ag-big-s, .nu-when) {
+  color: var(--text);
+}
+.chart-swatch { display: inline-block; width: 28px; height: 8px; margin-inline-end: 4px; vertical-align: middle; }
+body[data-theme="white"] .scrub-tip { background: var(--bg); border-color: var(--line); }
+body[data-theme="white"] .mq-go { color: var(--bg); }
+body[data-theme="white"] :is(.chip, .deck-channel, .deck-button, .deck-hold, .radio-card) {
+  background: var(--card-hi);
+  border-color: var(--line);
+  color: var(--text);
+}
+body[data-theme="white"] :is(.track, .deck-meter),
+body[data-theme="white"] .w-media .bar::before { background: #d3d3d3; }
+body[data-theme="white"] :is(.track, .deck-meter) i { background: var(--text); }
+body[data-theme="white"] :is(.deck-button:active, .deck-hold.held) { background: var(--text); color: var(--bg); }
+body[data-theme="white"] :is(.deck-button.selected, .deck-button[aria-pressed="true"]) {
+  border-color: var(--text);
+}
+body[data-theme="white"] :is(.radio-card, .radio-carousel .radio-card, .radio-carousel .radio-card.is-playing) {
+  background: var(--card-hi);
+  border-color: var(--line);
+  box-shadow: none;
+}
+/* as specific as the carousel rule above, so a playing card in a carousel gets its border too */
+body[data-theme="white"] .radio-card.is-playing, body[data-theme="white"] .radio-carousel .radio-card.is-playing { border-color: var(--text); }
+body[data-theme="white"] .radio-card.is-playing::after { background: var(--text); box-shadow: none; }
+body[data-theme="white"] .radio-card .radio-name { color: var(--text); }
+body[data-theme="white"] .deck-offline::after { color: var(--muted); }
+body[data-theme="white"] :is(.page-all, .page-pause, .stack-pause, .cal .we, .q-foot .q-err,
+  .gh-err, .dc-warn, .ha-tile.on .ha-state,
+  .ru-note, .gd-temp, .sl-status) { color: var(--muted); }
+body[data-theme="white"] :is(.ap-detail, .cmd-o, .dcf-mt, .obs-pill.on b, .obs-pill.on .obs-time,
+  .ap-tile.armed .ap-name, .key:not(.k-cover) .k-label) { color: var(--text); }
+body[data-theme="white"] #offline,
+body[data-theme="white"] :is(.q-alert, .ps-btn.danger, .dk-btn.danger, .ap-btn.deny, .ap-risk, .chg.down,
+  .g-sub.hot, .w-command.bad .cmd-o, .bt-row.low .bt-pct, .toast.err) { color: var(--err); }
+body[data-theme="white"] :is(.chg.up, .toast.ok) { color: var(--ok); }
+body[data-theme="white"] :is(.wb-check-row strong.wb-unknown, .st-error, .ha-err, .ag-err,
+  .pi .lbl b.sess, .toast.warn) { color: var(--net); }
+body[data-theme="white"] :is(.obs-pill, #wake button, .key:not(.k-cover)) {
+  background-color: var(--card-hi);
+  border-color: var(--line);
+}
+body[data-theme="white"] .cal-d.out { opacity: 1; }
+body[data-theme="white"] .ly-line { color: var(--muted); }
+body[data-theme="white"] .ly-line.now { color: var(--text); text-decoration: underline; }
+
+body[data-theme="white"] #wallpaper::after {
+  background: rgba(255, 255, 255, max(.6, var(--wp-dim, .45)));
+}
+body[data-theme="white"] .page-bg-dim {
+  background: rgba(255, 255, 255, max(.6, var(--pb-dim, .45)));
+}
+body[data-theme="white"] :is(.date, .dcf-call, .dcf-lt small, .st-row.online .st-sub) { color: var(--muted); }
+body[data-theme="white"] .st-avatar-fallback { background: var(--card-hi); color: var(--text); }
+body[data-theme="white"] :is(.w-batteries, .w-steam, .w-steam-library, .w-ha, .w-apps, .w-docker, .w-agenda, .w-sun) .w-title {
+  color: var(--muted);
+}
+body[data-theme="white"] :is(.fc-r, .dcf-call.on) { color: var(--info); }
+body[data-theme="white"] :is(.ap-btn.always, .dk-btn.go, .w-countdown.past .cd-v, .w-checklist.all .w-sub,
+  .gh-pr .ci.SUCCESS, .gh-pr .rv.APPROVED, .q-left, .q-pace.calm) { color: var(--ok); }
+body[data-theme="white"] :is(.gh-pr .ci.FAILURE, .gh-pr .ci.ERROR, .gh-pr .rv.CHANGES_REQUESTED,
+  .sess.waiting .ds, .q-pace.over) { color: var(--err); }
+body[data-theme="white"] :is(.gh-pr .ci.PENDING, .gh-pr .ci.EXPECTED, .sess.busy .ds,
+  .q-pace.fast, .dcf-warn) { color: var(--warn); }
+body[data-theme="white"] :is(.vb, .bt-bar) { background: #d3d3d3; }
+body[data-theme="white"] .q-dot:not(.active) { background: var(--line); }
+
+/* Gauge colours set by a widget can be too light against white, even in grayscale. */
+body[data-theme="white"] .w .q-card { background: var(--card); }
+body[data-theme="white"] :is(.q-logo, .q-plan, .g-label) { color: var(--text); }
+body[data-theme="white"] .q-plan { background: var(--card-hi); }
+
+body[data-theme="white"] .q-pace.over { font-weight: 700; }
+body[data-theme="white"] :is(.q-dial, .g-dial) .bg { stroke: var(--line); stroke-width: 6; }
+body[data-theme="white"] :is(.q-dial, .g-dial) .fg { filter: none; }
+body[data-theme="white"] .q-dial .pace-outline {
+  display: inline;
+  stroke: var(--text);
+  stroke-width: 4.5;
+  stroke-linecap: round;
+}
+body[data-theme="white"] .q-dial .pace { stroke: var(--bg); }
+
+/* Colours a widget or the art sets for dark surfaces. Titles stay muted, except a pushed value's title, whose colour
+   is its level; text in the accent or the album colour is darkened so it keeps its hue on white. */
+body[data-theme="white"] .w:not(.w-push) .w-title { color: var(--muted); }
+body[data-theme="white"] .w .w-push .w-title { color: var(--c, var(--muted)); } /* a pushed value inside a Smart Stack keeps its level */
+/* each color-mix() has a plain colour before it: a WebView without color-mix() (Chromium before 111) keeps that one */
+body[data-theme="white"] :is(.m-app, .wc-main .hr) { color: var(--text); color: color-mix(in srgb, rgb(var(--ambient)) 55%, #000); }
+body[data-theme="white"] .qt-mark { color: color-mix(in srgb, rgb(var(--ambient)) 30%, transparent); }
+body[data-theme="white"] .sq-now.playing .sq-label { color: #15803d; color: color-mix(in srgb, var(--accent, #1db954) 55%, #000); }
+body[data-theme="white"] .hn-r { color: var(--gputemp); }
+body[data-theme="white"] .pb.main { background: var(--text); background: color-mix(in srgb, var(--q) 60%, #000); color: #fff; }

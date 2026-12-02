@@ -108,7 +108,7 @@ W.timer = {
     const save = () => store.set(key, st);
     const dial = dialEl(), btns = h('div', 'tm-btns');
     box.append(h('div', 'timer-layout', h('div', 'w-title', o.label || en('Timer')), dial, btns));
-    box.style.setProperty('--q', o.color || '#38bdf8');
+    box.style.setProperty('--q', o.color || 'var(--ping)');
     const remaining = () => (st.endsAt ? Math.max(0, st.endsAt - Date.now()) : st.left);
     const renderBtns = () => {
       btns.classList.toggle('presets', !st.total);
@@ -210,7 +210,7 @@ W.counter = {
     let st = store.get(key, null) || { n: 0, day: new Date().toDateString() };
     const step = Number(o.step) || 1;
     const num = h('div', 'ct-n'), minus = h('button', 'pb', '−'), plus = h('button', 'pb main', '+'), reset = h('button', 'mini-btn', tp('Reset'));
-    box.style.setProperty('--q', o.color || '#a78bfa');
+    box.style.setProperty('--q', o.color || 'var(--gpuclock)');
     box.append(h('div', 'timer-layout', h('div', 'w-title', o.label || en('Counter'), reset), num, h('div', 'pomo-btns', minus, plus)));
     // "Start from zero every day" also when the panel stays open over midnight (it is never rebuilt then)
     const fresh = () => { const today = new Date().toDateString(); if (o.daily !== false && st.day !== today) { st = { n: 0, day: today }; num.textContent = st.n; } };
@@ -368,7 +368,9 @@ W.quote = {
     const list = custom.length ? custom : QUOTES;
     const mins = Math.max(1, Number(o.minutes) || 30);
     const q = h('div', 'qt-q'), a = h('div', 'qt-a');
-    box.append(h('div', 'qt-mark', '“'), q, a);
+    const mark = h('div', 'qt-mark', '“');
+    mark.setAttribute('aria-hidden', 'true');
+    box.append(mark, q, a);
     let offset = 0, shown = -1;
     const pick = () => {
       const idx = (Math.floor(Date.now() / (mins * 60000)) + offset) % list.length;

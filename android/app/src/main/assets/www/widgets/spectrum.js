@@ -146,7 +146,7 @@ W.spectrum = {
           g.fillRect(x, H2 - v * H2, w, v * H2);
         }
         if (peaks && peak[i] > 0.5) {
-          g.fillStyle = style === 'single' ? color : 'rgba(226,232,240,.9)';
+          g.fillStyle = style === 'single' ? color : document.body.dataset.theme === 'white' ? '#333' : 'rgba(226,232,240,.9)';
           if (segmented) {
             // the cap is one LED, sitting just above the top lit one while the bar is at its peak
             const s = Math.min(segs - 1, Math.round((peak[i] / 100) * segs));

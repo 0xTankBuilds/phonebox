@@ -1136,6 +1136,33 @@ public class PageBarConfigTests
     }
 }
 
+public class DisplayThemeConfigTests
+{
+    private static DisplayConfig SavedDisplay(string input)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"phonebox-display-{Guid.NewGuid():N}.json");
+        try
+        {
+            File.WriteAllText(path, "{}");
+            var store = new ConfigStore(path);
+            Assert.Null(store.Save(input));
+            return store.Get().Display;
+        }
+        finally
+        {
+            File.Delete(path);
+            File.Delete(path + ".bak");
+        }
+    }
+
+    [Theory]
+    [InlineData("""{"display":{"theme":"white"}}""", "white")]
+    [InlineData("""{"display":{"theme":"graphite"}}""", "graphite")]
+    [InlineData("""{"display":{"theme":"unknown"}}""", "default")]
+    public void NormalizesThemeOnSave(string input, string expected) =>
+        Assert.Equal(expected, SavedDisplay(input).Theme);
+}
+
 /// <summary>The shared "Tracked AI services" list (#351) that widgets without their own Providers list follow.</summary>
 public class SharedProvidersConfigTests
 {
