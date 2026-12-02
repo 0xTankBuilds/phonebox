@@ -1,7 +1,10 @@
 const { test, expect } = require('@playwright/test');
 
+// the default night screen (00:30-07:30) holds reminders back, as it should: a run at night must not see it
+const MIDDAY = new Date(2026, 5, 15, 12, 0, 0);
+
 async function setup(page) {
-  await page.clock.install();
+  await page.clock.install({ time: MIDDAY });
   await page.goto('/panel/');
   await page.evaluate(async () => {
     const { batteryReminder } = await import('./battery-reminder.js');
@@ -21,7 +24,7 @@ function reading(page, { level, plugged, route = 'usb', enabled = false, reminde
 }
 
 async function setupAndroid(page, { route, level, idleDimMin = 0 }) {
-  await page.clock.install();
+  await page.clock.install({ time: MIDDAY });
   await page.addInitScript(({ route, level, idleDimMin }) => {
     window.route = route;
     window.reading = { level, plugged: true };
