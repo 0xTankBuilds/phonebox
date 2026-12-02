@@ -1,4 +1,4 @@
-import { $, API, D, curPage, pages, PANEL_HEADERS, PREVIEW, LOCALE, Q_STYLE, api, bridge, cfg, cfgVersion, configMark, configReadSince, localWriteStored, loadConfig, noteFrameTouch, color, cssVar, rulesPaused, toggleRulesPause, fillIcon, fmtDur, fmtHM, fmtMem, fmtReset, gotoPageRef, gpuMem, gpusOf, h, en, haptic, icon, openSheet, paceInfo, pad, pairedPcs, quotaProviders, r1, shortDur, shortGpu, store, switchPc, t, tick, toast, transport, emo, labelled, rich, tp, tpv, quotaText } from '../main.js';
+import { $, API, D, curPage, pages, PANEL_HEADERS, PREVIEW, LOCALE, Q_STYLE, agentClock, ago, api, bridge, cfg, cfgVersion, configMark, configReadSince, localWriteStored, loadConfig, noteFrameTouch, color, cssVar, rulesPaused, toggleRulesPause, fillIcon, fmtDur, fmtHM, fmtMem, fmtReset, gotoPageRef, gpuMem, gpusOf, h, en, haptic, icon, openSheet, paceInfo, pad, pairedPcs, quotaProviders, r1, shortDur, shortGpu, store, switchPc, t, tick, toast, transport, emo, labelled, rich, tp, tpv, quotaText } from '../main.js';
 import { W } from '../registry.js';
 import { canKillAnywhere, dialEl, every } from './helpers.js';
 
@@ -786,7 +786,7 @@ W['discord-bar'] = {
       hide(false);
       const live = !!share?.active;
       const quiet = { ...s, members: s.members.map(({ speaking, ...m }) => m), notifications: null };
-      const key = JSON.stringify([quiet, data.control, data.share, data.shareState, data.chat, data.chatUnread, busy, live, share?.name, shareBusy]);
+      const key = JSON.stringify([quiet, data.control, data.share, data.shareState, data.chatTab, data.chatUnread, busy, live, share?.name, shareBusy]);
       if (!force && key === lastKey) { for (const m of s.members) rings.get(m.id)?.classList.toggle('speaking', !!m.speaking); return; }
       lastKey = key;
       rings.clear();
@@ -813,7 +813,7 @@ W['discord-bar'] = {
         screen.addEventListener('click', () => { haptic(); dcOpen('share'); });
       }
       let chatB = null;
-      if (data.chat) {
+      if (data.chatTab) {
         chatB = labelled(h('button', 'dcb-btn chat', icon('message-square'), h('span', 'dcb-l', t('w.discord.chat')), data.chatUnread ? h('span', 'dcb-dot') : null), t('w.discord.chat'));
         chatB.addEventListener('click', () => { haptic(); dcOpen('chat'); });
       }
@@ -845,6 +845,355 @@ W['discord-bar'] = {
     };
     // 'fast' also counts down the grace period before hiding
     return { update: (kind) => { if (destroyed) return; poll(); pollShare(); if (kind !== 'fast' || awaySince) render(); }, destroy: () => { destroyed = true; } };
+  },
+};
+
+const dcEsc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// Match @<name> as a whole word (not inside an email or as a prefix of a longer name like @al matching @alan).
+const dcMentions = (text, name) => {
+  if (!text || !name) return false;
+  return new RegExp(`(?:^|[\\s([{"'“‘])@${dcEsc(String(name).trim())}(?=$|[^\\p{L}\\p{N}_])`, 'iu').test(String(text));
+};
+const dcBroadcastMention = (text) => /(?:^|[\s([{"'“‘])@(?:everyone|here)(?=$|[^\p{L}\p{N}_])/iu.test(String(text || ''));
+
+// Parse a Discord desktop notification ({ title, body, ts }) into author, channel and mention/DM kind.
+const dcParseNote = (n, me) => {
+  const title = String(n.title || 'Discord').trim();
+  const body = String(n.body || '').trim();
+  const ts = Number(n.ts) || 0;
+  let author = title, channel = '', mention = false;
+  const m = /^(.+?)\s*\((.+)\)$/.exec(title);
+  if (m) {
+    author = m[1].trim();
+    const inside = m[2].trim();
+    const parts = inside.split(',').map((s) => s.trim()).filter(Boolean);
+    if (parts.length >= 2) { channel = parts[0]; mention = true; }
+    else if (inside.startsWith('#')) { channel = inside; mention = true; }
+    else { channel = inside; mention = dcMentions(body, me) || dcBroadcastMention(body); }
+  } else {
+    mention = dcMentions(body, me) || dcBroadcastMention(body);
+  }
+  return { id: `${ts}:${title}`, author, channel, text: body, ts, mention };
+};
+
+// Per-widget clear timestamps kept in localStorage, page-qualified so identical widget IDs on different pages never collide.
+const dcStoreKey = (prefix, page, w) => (!PREVIEW && w?.id
+  ? `${prefix}:${encodeURIComponent(page?.id || '')}:${encodeURIComponent(w.id)}`
+  : null);
+
+// Discord quick view (discord-chat): read-only glanceable feed following the chat chosen in the Discord widget
+// (or the active voice channel), polling with peek=true every 5 s so it does not suppress the Discord widget's dot.
+W['discord-chat'] = {
+  needs: ['tick', 'fast'],
+  create(box, { page, w }) {
+    const storeKey = dcStoreKey('dc-chat-clear', page, w);
+    const savedMap = storeKey ? store.get(storeKey, null) : null;
+    const clearedByChan = savedMap && typeof savedMap === 'object' ? { ...savedMap } : {};
+    let data = null, chat = null, lastKey = '';
+    let chatAsked = 0, chatWaiting = 0, seenChanId = null, seenTs = 0, destroyed = false;
+    const clearedIds = new Set();
+    let timeEls = [];
+    const load = async () => { try { data = await api('/discord'); } catch (_) {} };
+    const loadChat = async () => {
+      const n = ++chatAsked;
+      chatWaiting++;
+      try {
+        const c = await api('/discord/chat?peek=true', undefined, 8000);
+        if (n === chatAsked) chat = c;
+      } catch (_) {} finally { chatWaiting--; }
+    };
+    const openInDiscord = async () => {
+      haptic();
+      try { await api('/discord/chat/open', 'POST', 5000); } catch (_) { toast(t('w.discord.failed'), 'err'); }
+    };
+    const visible = () => dcVisible(box, page);
+    const maxMsgs = () => {
+      const ht = box.clientHeight || 180;
+      if (ht >= 320) return 5;
+      if (ht >= 240) return 4;
+      if (ht >= 170) return 3;
+      if (ht >= 120) return 2;
+      return 1;
+    };
+    const saveCleared = (chanId, ts) => {
+      clearedByChan[chanId] = ts;
+      const entries = Object.entries(clearedByChan).sort((a, b) => (Number(b[1]) || 0) - (Number(a[1]) || 0)).slice(0, 25);
+      for (const k of Object.keys(clearedByChan)) delete clearedByChan[k];
+      for (const [k, v] of entries) clearedByChan[k] = v;
+      if (storeKey) store.set(storeKey, clearedByChan);
+    };
+    const render = (force = false) => {
+      if (destroyed) return;
+      const s = data?.snapshot;
+      const curChanId = chat?.channel?.id || null;
+      const clearedAt = (curChanId && Number(clearedByChan[curChanId])) || 0;
+      const key = JSON.stringify([data?.enabled, s?.connected, s?.error, s?.user, data?.chat, data?.chatControl, chat, clearedAt, clearedIds.size, seenChanId, seenTs, maxMsgs()]);
+      if (!force && key === lastKey) {
+        // Refresh relative ages as time advances without rebuilding the DOM.
+        for (const [el, ts] of timeEls) el.textContent = ts ? ago(ts) : '';
+        return;
+      }
+      lastKey = key;
+      timeEls = [];
+      box.classList.remove('dcq-unread', 'dcq-mention');
+      if (!data) { box.replaceChildren(h('div', 'empty', t('w.loading'))); return; }
+      if (!data.enabled) { box.replaceChildren(h('div', 'empty', t('w.discord.turnOn'))); return; }
+      if (!s?.connected) { box.replaceChildren(h('div', 'empty', s?.error || t('panel.connecting'))); return; }
+      if (!data.chat || (chat && !chat.enabled)) { box.replaceChildren(h('div', 'empty', t('w.discord.chatOff'))); return; }
+      if (!chat) { box.replaceChildren(h('div', 'empty', t('w.loading'))); return; }
+      if (!chat.ready) { box.replaceChildren(h('div', 'empty', chat.error || t('w.discord.chatApprove'))); return; }
+
+      const me = String(s.user || '').trim();
+      const rawMsgs = Array.isArray(chat.messages) ? chat.messages : [];
+      if (curChanId && curChanId !== seenChanId) {
+        seenChanId = curChanId;
+        clearedIds.clear();
+        seenTs = rawMsgs.reduce((mx, m) => Math.max(mx, Number(m.ts) || 0), 0);
+      }
+      const isSelf = (m) => m.self === true;
+      const isRead = (m) => {
+        const ts = Number(m.ts) || 0;
+        return ts > 0 ? (clearedAt > 0 && ts <= clearedAt) : clearedIds.has(m.id);
+      };
+      const isMention = (m) => m.mention === true || (!isSelf(m) && !!me && dcMentions(m.text, me));
+
+      const ordered = rawMsgs.slice().reverse();
+      const visibleMsgs = ordered.slice(0, maxMsgs());
+      const unreadCutoff = Math.max(clearedAt, seenTs);
+      const unreadMsgs = ordered.filter((m) => (Number(m.ts) || 0) > unreadCutoff && !isSelf(m));
+      const hasMention = unreadMsgs.some(isMention);
+      const hasUnread = unreadMsgs.length > 0;
+      const canMarkRead = ordered.some((m) => !isRead(m));
+      if (hasUnread) box.classList.add(hasMention ? 'dcq-mention' : 'dcq-unread');
+
+      const chLabel = chat.channel
+        ? (chat.channel.name || '') + (chat.channel.guild ? ' · ' + chat.channel.guild : '')
+        : t('w.discord.notInChannel');
+      const titleEl = h('div', 'dcq-title',
+        h('span', 'dcq-mark', icon(chat.channel?.voice ? 'volume-2' : 'message-square')),
+        h('span', 'dcq-chan', chLabel));
+
+      const actions = [];
+      if (canMarkRead && curChanId) {
+        const clr = labelled(h('button', 'dcq-act dcq-clear', icon('check')), t('w.discord.markRead'));
+        clr.addEventListener('click', () => {
+          haptic();
+          // Use Discord's own message timestamps rather than the phone clock so clock skew cannot hide newer messages.
+          const newestTs = rawMsgs.reduce((mx, m) => Math.max(mx, Number(m.ts) || 0), 0);
+          if (newestTs > 0) {
+            saveCleared(curChanId, Math.max(clearedAt, newestTs));
+            seenTs = Math.max(seenTs, newestTs);
+          }
+          for (const m of rawMsgs) if (!(Number(m.ts) > 0) && m.id) clearedIds.add(m.id);
+          render(true);
+        });
+        actions.push(clr);
+      }
+      if (data.chatControl && chat.channel) {
+        const open = labelled(h('button', 'dcq-act dcq-open', icon('external-link')), t('w.discord.openInDiscord'));
+        open.addEventListener('click', openInDiscord);
+        actions.push(open);
+      }
+      const head = h('div', 'dcq-head', titleEl,
+        hasUnread ? h('span', 'dcq-pill', t('w.discord.unread', { n: unreadMsgs.length })) : null,
+        actions.length ? h('div', 'dcq-acts', ...actions) : null);
+
+      if (!chat.channel) {
+        box.replaceChildren(h('div', 'dcq', head, h('div', 'empty', t('w.discord.notInChannel'))));
+        return;
+      }
+
+      const list = h('div', 'dcq-list');
+      if (!visibleMsgs.length) {
+        list.append(h('div', 'empty', t('w.discord.noMessages')));
+      } else {
+        visibleMsgs.forEach((m, i) => {
+          const read = isRead(m);
+          const mention = isMention(m);
+          const author = h('span', 'dcq-author', m.author + (m.bot ? ' 🤖' : ''));
+          if (m.color) author.style.color = m.color;
+          const extra = [m.attachments ? '📎 ' + m.attachments : '', !m.text && m.embed ? '🔗 ' + m.embed : ''].filter(Boolean).join(' · ');
+          const bodyText = m.text || extra;
+          const tm = h('span', 'dcq-time', m.ts ? ago(m.ts) : '');
+          timeEls.push([tm, m.ts]);
+          const row = h('div', 'dcq-msg' + (i === 0 ? ' latest' : '') + (mention ? ' mention' : '') + (read ? ' read' : ''),
+            dcIco(m.avatar && m.authorId && dcImg('user', m.authorId, m.avatar), m.author, 'dcq-av'),
+            h('div', 'dcq-body',
+              h('div', 'dcq-meta', author, tm),
+              bodyText ? h('div', 'dcq-text', bodyText) : null));
+          list.append(row);
+        });
+      }
+      box.replaceChildren(h('div', 'dcq', head, list));
+    };
+
+    let next = 0, chatNext = 0, asking = false, shown = false;
+    const poll = () => {
+      const now = visible();
+      if (now && !shown) { next = 0; chatNext = 0; }
+      shown = now;
+      if (!now) return;
+      if (!asking && Date.now() >= next) {
+        asking = true;
+        load().then(() => { asking = false; next = Date.now() + 5000; render(); });
+      }
+      if (data?.chat && !chatWaiting && Date.now() >= chatNext) {
+        chatNext = Date.now() + 5000;
+        loadChat().then(() => render());
+      }
+    };
+    return {
+      update: (kind) => { if (destroyed) return; poll(); if (kind !== 'fast') render(); },
+      destroy: () => { destroyed = true; },
+    };
+  },
+};
+
+// Discord ping ticker (discord-pings): a compact cycling strip for recent Discord DMs and @mentions from
+// snapshot.notifications, with next and clear controls, persisted clear cutoff, optional message text (off by default),
+// and optional autoHide reflow with a grace period.
+const PING_MAX_AGE = 4 * 3600_000;
+W['discord-pings'] = {
+  needs: ['tick', 'fast'],
+  create(box, { o, page, reflow, w }) {
+    const storeKey = dcStoreKey('dc-pings-clear', page, w);
+    const saved = storeKey ? store.get(storeKey, null) : null;
+    let data = null, lastKey = '', idx = 0, clearedAt = Number(saved?.ts) || 0, lastCycle = Date.now(), destroyed = false;
+    const clearedIds = new Set(Array.isArray(saved?.ids) ? saved.ids : []);
+    const showText = o.text === true;
+    const load = async () => { try { data = await api('/discord'); } catch (_) {} };
+    const hide = (v) => { if (!destroyed && box.hidden !== v) { box.hidden = v; reflow?.(); } };
+    const canHide = o.autoHide === true && !!reflow && !PREVIEW;
+    const GRACE = 3000;
+    let shownAny = false, awaySince = 0;
+    if (canHide) { box.hidden = true; queueMicrotask(() => { if (!destroyed) reflow(); }); }
+
+    const activeItems = () => {
+      const raw = data?.snapshot?.notifications;
+      if (!Array.isArray(raw)) return [];
+      const now = agentClock();
+      const me = data?.snapshot?.user || '';
+      return raw.map((n) => dcParseNote(n, me)).filter((n) => {
+        if (n.ts > 0) return n.ts > clearedAt && (now - n.ts <= PING_MAX_AGE);
+        return !clearedIds.has(n.id);
+      });
+    };
+
+    const renderQuiet = (force) => {
+      const key = 'quiet';
+      if (!force && key === lastKey) return;
+      lastKey = key;
+      hide(false);
+      box.classList.remove('dcp-dm', 'dcp-mention');
+      box.replaceChildren(h('div', 'dcp',
+        h('span', 'dcp-badge', h('span', 'dcp-dot'), h('span', null, en('Discord'))),
+        h('div', 'dcp-track', h('span', 'dcp-quiet', t('w.discord.allClear')))));
+    };
+
+    const render = (force = false) => {
+      if (destroyed) return;
+      const s = data?.snapshot;
+      if (!data || !data.enabled || !s?.connected) {
+        if (canHide) {
+          if (!data) return; // still hidden until the agent answers
+          if (!shownAny) { lastKey = ''; hide(true); return; }
+          awaySince = awaySince || Date.now(); // not ||= : Chromium 80 compatibility
+          if (Date.now() - awaySince < GRACE) return; // keep what is drawn during a short reconnect blip
+          shownAny = false; awaySince = 0; lastKey = ''; hide(true); return;
+        }
+        const msg = !data ? t('w.loading') : !data.enabled ? t('w.discord.turnOn') : (s?.error || t('panel.connecting'));
+        const key = 'empty:' + msg;
+        if (!force && key === lastKey) return;
+        lastKey = key;
+        hide(false);
+        box.classList.remove('dcp-dm', 'dcp-mention');
+        box.replaceChildren(h('div', 'empty', msg));
+        return;
+      }
+
+      const items = activeItems();
+      if (!items.length) {
+        if (canHide) {
+          if (!shownAny) { lastKey = ''; hide(true); return; }
+          awaySince = awaySince || Date.now();
+          if (Date.now() - awaySince < GRACE) { renderQuiet(force); return; }
+          shownAny = false; awaySince = 0; lastKey = ''; hide(true); return;
+        }
+        renderQuiet(force);
+        return;
+      }
+
+      shownAny = true; awaySince = 0;
+      hide(false);
+      idx = ((idx % items.length) + items.length) % items.length;
+      const cur = items[idx];
+      const msgText = showText ? cur.text : '';
+      const key = JSON.stringify([cur.id, idx, items.length, msgText]);
+      if (!force && key === lastKey) return;
+      lastKey = key;
+
+      box.classList.toggle('dcp-mention', cur.mention);
+      box.classList.toggle('dcp-dm', !cur.mention);
+
+      const badgeLabel = cur.mention ? '@' + items.length : t('w.discord.dmCount', { n: items.length });
+      const track = h('div', 'dcp-track' + (msgText ? ' dcp-has-text' : ''),
+        h('span', 'dcp-who', cur.author),
+        cur.channel ? h('span', 'dcp-where', cur.channel) : null,
+        msgText ? h('span', 'dcp-msg', msgText) : null);
+
+      const ctrls = [];
+      if (items.length > 1) {
+        ctrls.push(h('span', 'dcp-idx', `${idx + 1}/${items.length}`));
+        const nextBtn = labelled(h('button', 'dcp-btn', icon('chevron-right')), t('w.discord.nextPing'));
+        nextBtn.addEventListener('click', () => { haptic(); idx = (idx + 1) % items.length; lastCycle = Date.now(); render(true); });
+        ctrls.push(nextBtn);
+      }
+      const clearBtn = labelled(h('button', 'dcp-btn dcp-clear', icon('check')), t('w.discord.clear'));
+      clearBtn.addEventListener('click', () => {
+        haptic();
+        // Use the agent's notification receipt timestamps rather than the phone clock so clock skew cannot hide newer pings.
+        const newestTs = items.reduce((mx, x) => Math.max(mx, x.ts), 0);
+        if (newestTs > 0) clearedAt = Math.max(clearedAt, newestTs);
+        for (const x of items) if (!(x.ts > 0)) clearedIds.add(x.id);
+        if (storeKey) store.set(storeKey, { ts: clearedAt, ids: [...clearedIds].slice(-20) });
+        idx = 0;
+        render(true);
+      });
+      ctrls.push(clearBtn);
+
+      box.replaceChildren(h('div', 'dcp',
+        h('span', 'dcp-badge', h('span', 'dcp-dot'), h('span', null, badgeLabel)),
+        track,
+        h('div', 'dcp-ctrls', ...ctrls)));
+    };
+
+    const visible = () => dcVisible(box, page);
+    let next = 0, asking = false, shown = false;
+    const poll = () => {
+      const now = visible();
+      if (now && !shown) next = 0;
+      shown = now;
+      if (asking || !now || Date.now() < next) return;
+      asking = true;
+      load().then(() => { asking = false; next = Date.now() + 2000; render(); });
+    };
+    return {
+      update: (kind) => {
+        if (destroyed) return;
+        poll();
+        if (kind !== 'fast') {
+          const items = activeItems();
+          if (items.length > 1 && Date.now() - lastCycle >= 5000) {
+            idx = (idx + 1) % items.length;
+            lastCycle = Date.now();
+          }
+          render();
+        } else if (awaySince) {
+          render();
+        }
+      },
+      destroy: () => { destroyed = true; },
+    };
   },
 };
 

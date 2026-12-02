@@ -1497,6 +1497,80 @@ html.beat-4 .obs-pill.on .obs-led { box-shadow: 0 0 34px rgba(239, 68, 68, .9); 
   .dcb-btns { flex-wrap: wrap; }
   .dcb-btn.leave { flex-basis: 100%; }
 }
+
+/* Discord quick view (discord-chat): glanceable channel messages and optional Open in Discord */
+.w-discord-chat { padding: 10px 12px; display: flex; flex-direction: column; overflow: hidden; transition: border-color .25s ease, box-shadow .25s ease; }
+.w-discord-chat.dcq-unread { border-color: rgba(88, 101, 242, .68); box-shadow: inset 0 0 0 1px rgba(88, 101, 242, .22); }
+.w-discord-chat.dcq-mention { border-color: rgba(242, 63, 67, .72); box-shadow: inset 0 0 0 1px rgba(242, 63, 67, .24); }
+.dcq { height: 100%; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.dcq-head { flex: none; display: flex; align-items: center; gap: 6px; min-width: 0; }
+.dcq-title { flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 9px; border: 1px solid rgba(255, 255, 255, .08); background: rgba(255, 255, 255, .03); color: var(--text); font-size: 13px; font-weight: 700; }
+.dcq-mark { flex: none; width: 20px; height: 20px; border-radius: 6px; background: #5865f2; color: #fff; display: grid; place-items: center; }
+.dcq-mark .ico { width: 12px; height: 12px; }
+.dcq-chan { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dcq-pill { flex: none; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; padding: 2px 7px; border-radius: 999px; background: #5865f2; color: #fff; white-space: nowrap; }
+.w-discord-chat.dcq-mention .dcq-pill { background: #d92d32; }
+.dcq-acts { flex: none; display: flex; align-items: center; gap: 4px; }
+.dcq-act { width: 28px; height: 28px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, .1); background: rgba(255, 255, 255, .06); color: var(--text); display: grid; place-items: center; cursor: pointer; }
+.dcq-act .ico { width: 15px; height: 15px; }
+.dcq-act.dcq-clear { color: #86efac; border-color: rgba(35, 165, 90, .4); background: rgba(35, 165, 90, .14); }
+.dcq-act.dcq-open { color: #dce3ff; border-color: rgba(88, 101, 242, .45); background: rgba(88, 101, 242, .18); }
+.dcq-act:active { transform: scale(.94); }
+.dcq-list { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: flex-start; gap: 6px; overflow: hidden; }
+.dcq-list .empty { flex: 1; }
+.dcq-msg { display: flex; align-items: flex-start; gap: 9px; padding: 7px 9px; border-radius: 10px; background: rgba(255, 255, 255, .04); border: 1px solid rgba(255, 255, 255, .05); min-width: 0; transition: opacity .2s ease; }
+.dcq-msg.latest { background: rgba(88, 101, 242, .1); border-color: rgba(88, 101, 242, .22); }
+.dcq-msg.mention { background: rgba(242, 63, 67, .1); border-color: rgba(242, 63, 67, .26); }
+.dcq-msg.read { opacity: .52; }
+.dcq-av { flex: none; width: 30px; height: 30px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: #5865f2; color: #fff; font-size: 12px; font-weight: 700; }
+.dcq-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.dcq-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.dcq-meta { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.dcq-author { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dcq-time { margin-inline-start: auto; flex: none; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.dcq-text { font-size: 13px; line-height: 1.32; color: var(--text); opacity: .9; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+@container (max-height: 140px) {
+  .w-discord-chat { padding: 7px 9px; }
+  .dcq { gap: 5px; }
+  .dcq-msg { padding: 5px 7px; gap: 7px; }
+  .dcq-av { width: 24px; height: 24px; font-size: 11px; }
+  .dcq-text { -webkit-line-clamp: 1; font-size: 12px; }
+}
+@container (max-width: 260px) {
+  .dcq-pill { display: none; }
+}
+
+/* Discord ping ticker (discord-pings): cycling strip for recent Discord DMs and @mentions */
+.w-discord-pings { padding: 0 10px; overflow: hidden; transition: background .25s ease, border-color .25s ease; }
+.w-discord-pings[hidden] { display: none; }
+.w-discord-pings.dcp-dm { background: linear-gradient(90deg, rgba(88, 101, 242, .24), rgba(24, 25, 34, .92) 55%); border-color: rgba(88, 101, 242, .65); }
+.w-discord-pings.dcp-mention { background: linear-gradient(90deg, rgba(242, 63, 67, .24), rgba(26, 22, 28, .92) 55%); border-color: rgba(242, 63, 67, .72); }
+.dcp { height: 100%; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.dcp-badge { flex: none; display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 800; letter-spacing: .03em; font-variant-numeric: tabular-nums; background: rgba(255, 255, 255, .08); color: var(--muted); white-space: nowrap; }
+.w-discord-pings.dcp-dm .dcp-badge { background: #5865f2; color: #fff; }
+.w-discord-pings.dcp-mention .dcp-badge { background: #d92d32; color: #fff; }
+.dcp-dot { width: 6px; height: 6px; border-radius: 50%; background: #23a55a; flex: none; }
+.w-discord-pings.dcp-dm .dcp-dot, .w-discord-pings.dcp-mention .dcp-dot { background: #fff; animation: dcp-pulse 1.6s ease-in-out infinite; }
+@keyframes dcp-pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .45; transform: scale(.75); } }
+.dcp-track { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 6px; overflow: hidden; }
+.dcp-who { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; font-weight: 700; color: var(--text); white-space: nowrap; }
+.dcp-where { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+.dcp-track.dcp-has-text .dcp-who { max-width: 40%; }
+.dcp-track.dcp-has-text .dcp-where { max-width: 30%; }
+.dcp-msg { flex: 1; min-width: 0; font-size: 12.5px; color: var(--text); opacity: .88; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dcp-quiet { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dcp-ctrls { flex: none; display: flex; align-items: center; gap: 4px; }
+.dcp-idx { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; margin-inline-end: 2px; white-space: nowrap; }
+.dcp-btn { width: 28px; height: 28px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, .1); background: rgba(255, 255, 255, .06); color: var(--text); display: grid; place-items: center; cursor: pointer; }
+.dcp-btn .ico { width: 15px; height: 15px; }
+.dcp-btn.dcp-clear { color: #86efac; }
+.dcp-btn:active { transform: scale(.94); background: rgba(255, 255, 255, .16); }
+@container (max-width: 300px) {
+  .dcp-where, .dcp-idx { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .w-discord-pings.dcp-dm .dcp-dot, .w-discord-pings.dcp-mention .dcp-dot { animation: none; }
+}
 /* a large Discord widget grows its buttons, names and avatars with it, for a phone on a stand at desk distance (#420);
    at the usual sizes each clamp stays at its minimum, the size given above */
 .w-discord .dc-where { font-size: clamp(16px, min(6cqmin, 3.4cqw), 26px); }

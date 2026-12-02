@@ -308,7 +308,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.discord.screenShare": "從手機開始和停止 Discord 螢幕分享",
       "s.discord.screenShareHint": "會向 Discord 要求開始螢幕分享的權限，所以 Discord 會請你再核准一次 PhoneBox。手機上的分享畫面開啟時，PhoneBox 會列出這台電腦上有視窗的應用程式（僅名稱）。能否直接分享由 Discord 決定；其他情況請在電腦上用它的選擇器。還需要一個已開啟控制的 Discord 小工具。",
       "s.discord.chat": "在手機上顯示 Discord 聊天和新訊息圓點（唯讀）",
-      "s.discord.chatHint": "把你在小工具中開啟的頻道文字傳到手機。會向 Discord 要求讀取訊息的權限，所以 Discord 會請你再核准一次 PhoneBox。文字只儲存在記憶體中（絕不寫入檔案或記錄），Discord 中斷連線或關閉此項後即消失。如果拒絕，只有聊天保持關閉。",
+      "s.discord.chatHint": "把你在 Discord 小工具中開啟的頻道文字傳到手機；當「Discord 快速檢視」顯示在畫面上時，也會傳送已選聊天或目前語音頻道／通話中的文字。會向 Discord 要求讀取訊息的權限，所以 Discord 會請你再核准一次 PhoneBox。文字只儲存在記憶體中（絕不寫入檔案或記錄），Discord 中斷連線或關閉此項後即消失。如果拒絕，只有聊天保持關閉。",
       "w.steam.turnOn": "請在 設定 › 一般 中連線 Steam",
       "w.steam.stale": "Steam 重新整理失敗；正在顯示舊資料",
       "w.steam.onlineCount": "{online} 人線上 · 共 {total} 位好友",
@@ -1214,9 +1214,18 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.idx.clear": "清除",
       "s.idx.on": "開啟",
       "s.idx.off": "關閉",
-      "s.idx.unset": "未設定"
+      "s.idx.unset": "未設定",
+      "w.discord.allClear": "已清空 · 沒有近期提醒",
+      "w.discord.markRead": "標記為已讀",
+      "w.discord.nextPing": "下一則提醒",
+      "w.discord.unread": "{n} 則未讀",
+      "w.discord.clear": "清除",
+      "w.discord.dmCount": "私訊 {n}"
     },
     "catalog": {
+      "1": "1",
+      "2": "2",
+      "3": "3",
       "MQTT": "MQTT",
       "The MQTT connection's state and the time of its last message, the values your subscriptions put into pushed values and, if you allow it, buttons, toggles and sliders for the actions set on the computer. The broker, the subscriptions and the actions are set in Settings › General › MQTT.": "MQTT 連線的狀態和最後一則訊息的時間、你的訂閱放進推送值中的值，以及（如果你允許）用於電腦上所設動作的按鈕、開關和滑桿。broker、訂閱和動作在 設定 › 一般 › MQTT 中設定。",
       "Actions to show, by their IDs, separated by commas (Settings › General › MQTT › Actions)": "要顯示的動作，依 ID，以逗號分隔（設定 › 一般 › MQTT › 動作）",
@@ -1226,9 +1235,6 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "The local LLM router: which models are loaded, the requests in flight, requests and tokens for today, and the generation speed. The server address is set in Settings › General › llama-swap.": "本地 LLM 路由器：目前載入的模型、進行中的請求、今日的請求數和 token 數，以及生成速度。伺服器位址在設定 › 一般 › llama-swap 中設定。",
       "Only this category (its category in Settings; empty = all)": "僅此分類（設定中的分類；留空 = 全部）",
       "Claude Code / Codex / Grok / Cursor / OpenCode / Antigravity sessions: working, waiting, idle.": "Claude Code / Codex / Grok / Cursor / OpenCode / Antigravity 工作階段：執行中、等待、閒置。",
-      "1": "1",
-      "2": "2",
-      "3": "3",
       "90-second history chart.": "90秒的歷史圖表 。",
       "A classic clock face; optionally for another time zone.": "經典的表盤，可選擇其他時區。",
       "A focus timer, what is next on the calendar, the AI sessions and your quota.": "專注計時器 ， 日曆上的下一步 ， AI會議和你的配額 。",
@@ -1972,7 +1978,13 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Pages (none ticked = all)": "頁面（未勾選 = 全部）",
       "Plex playlists": "Plex 播放清單",
       "Start configured Plex playlists on a Plex player.": "在 Plex 播放器上啟動已設定的 Plex 播放清單。",
-      "Plex playlists (none ticked = all)": "Plex 播放清單（未勾選 = 全部）"
+      "Plex playlists (none ticked = all)": "Plex 播放清單（未勾選 = 全部）",
+      "Allow opening the channel in Discord from the phone": "允許從手機在 Discord 中開啟該頻道",
+      "Discord quick view": "Discord 快速檢視",
+      "Recent messages from the active voice channel or the chat chosen in the Discord widget at a glance, with optional Open in Discord (needs the Discord app on the PC and Show Discord chat turned on).": "一目了然查看目前語音頻道或 Discord 小工具中所選聊天的最新訊息，並可選擇在 Discord 中開啟（需要電腦上的 Discord 應用程式並開啟 Discord 聊天）。",
+      "Discord ping ticker": "Discord 提醒跑馬燈",
+      "A compact cycling ticker bar for recent Discord DMs and mentions, with next and clear controls (needs the Discord app on the PC).": "輪播近期 Discord 私訊與提及的精簡橫條，附下一則與清除按鈕（需要電腦上的 Discord 應用程式）。",
+      "Hide when there are no recent pings (the widgets next to it take its place)": "沒有近期提醒時隱藏（相鄰小工具會接手位置）"
     },
     "panel": {
       "Last message": "最後一則訊息",

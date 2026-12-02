@@ -567,9 +567,18 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.idx.clear": "Temizle",
       "s.idx.on": "Açık",
       "s.idx.off": "Kapalı",
-      "s.idx.unset": "Ayarlanmadı"
+      "s.idx.unset": "Ayarlanmadı",
+      "w.discord.allClear": "Her şey temiz · yakın tarihli bildirim yok",
+      "w.discord.markRead": "Okundu işaretle",
+      "w.discord.nextPing": "Sonraki bildirim",
+      "w.discord.unread": "{n} okunmamış",
+      "w.discord.clear": "Temizle",
+      "w.discord.dmCount": "DM {n}"
     },
     "catalog": {
+      "1": "1",
+      "2": "2",
+      "3": "3",
       "MQTT": "MQTT",
       "The MQTT connection's state and the time of its last message, the values your subscriptions put into pushed values and, if you allow it, buttons, toggles and sliders for the actions set on the computer. The broker, the subscriptions and the actions are set in Settings › General › MQTT.": "MQTT bağlantısının durumu ve son iletinin zamanı, aboneliklerinizin itilmiş değerlere koyduğu değerler ve izin verirseniz bilgisayarda ayarlanan eylemler için düğmeler, anahtarlar ve kaydırıcılar. Broker, abonelikler ve eylemler Ayarlar › Genel › MQTT altında ayarlanır.",
       "Actions to show, by their IDs, separated by commas (Settings › General › MQTT › Actions)": "Gösterilecek eylemler, kimlikleriyle, virgülle ayrılmış (Ayarlar › Genel › MQTT › Eylemler)",
@@ -579,9 +588,6 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "The local LLM router: which models are loaded, the requests in flight, requests and tokens for today, and the generation speed. The server address is set in Settings › General › llama-swap.": "Yerel LLM yönlendiricisi: yüklü modeller, devam eden istekler, bugünün istekleri ve tokenları ve üretim hızı. Sunucu adresi Ayarlar › Genel › llama-swap içinde ayarlanır.",
       "Only this category (its category in Settings; empty = all)": "Yalnızca bu kategori (Ayarlar'daki kategorisi; boş = tümü)",
       "Claude Code / Codex / Grok / Cursor / OpenCode / Antigravity sessions: working, waiting, idle.": "Claude Code / Codex / Grok / Cursor / OpenCode / Antigravity oturumları: çalışma, bekleme, boş.",
-      "1": "1",
-      "2": "2",
-      "3": "3",
       "90-second history chart.": "90 saniyelik tarih tablosu.",
       "A classic clock face; optionally for another time zone.": "Klasik bir saat yüzeyi; başka bir zaman dilimi için seçenek.",
       "A focus timer, what is next on the calendar, the AI sessions and your quota.": "Bir odak zamanlayıcı, takvimde bir sonraki nedir, AI oturumları ve kotası.",
@@ -1310,7 +1316,13 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Pages (none ticked = all)": "Sayfalar (hiçbiri işaretli değilse = tümü)",
       "Plex playlists": "Plex çalma listeleri",
       "Start configured Plex playlists on a Plex player.": "Yapılandırılmış Plex çalma listelerini bir Plex oynatıcısında başlatır.",
-      "Plex playlists (none ticked = all)": "Plex çalma listeleri (hiçbiri işaretli değil = hepsi)"
+      "Plex playlists (none ticked = all)": "Plex çalma listeleri (hiçbiri işaretli değil = hepsi)",
+      "Allow opening the channel in Discord from the phone": "Kanalın telefondan Discord'da açılmasına izin ver",
+      "Discord quick view": "Discord hızlı bakış",
+      "Recent messages from the active voice channel or the chat chosen in the Discord widget at a glance, with optional Open in Discord (needs the Discord app on the PC and Show Discord chat turned on).": "Aktif ses kanalından veya Discord bileşeninde seçilen sohbetten son mesajları bir bakışta gösterir, isteğe bağlı Discord'da aç düğmesi sunar (PC'de Discord uygulaması ve Discord sohbetinin açık olması gerekir).",
+      "Discord ping ticker": "Discord bildirim şeridi",
+      "A compact cycling ticker bar for recent Discord DMs and mentions, with next and clear controls (needs the Discord app on the PC).": "Yakın tarihli Discord direkt mesajları ve bahsetmeleri arasında dönen kompakt şerit; sonraki ve temizle düğmeleriyle (PC'de Discord uygulaması gerekir).",
+      "Hide when there are no recent pings (the widgets next to it take its place)": "Yakın tarihli bildirim yokken gizle (yanındaki bileşenler yerini alır)"
     },
     "panel": {
       "Last message": "Son ileti",

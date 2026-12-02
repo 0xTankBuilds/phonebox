@@ -308,7 +308,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.discord.screenShare": "Spouštět a zastavovat sdílení obrazovky v Discordu z telefonu",
       "s.discord.screenShareHint": "Žádá Discord o oprávnění spouštět sdílení obrazovky, takže vás Discord požádá o další schválení PhoneBoxu. Dokud je na telefonu otevřené zobrazení sdílení, PhoneBox vypisuje aplikace s oknem na tomto počítači (jen názvy). Co lze sdílet přímo, rozhoduje Discord; pro ostatní použijte jeho výběr na počítači. Potřebuje také widget Discord se zapnutým ovládáním.",
       "s.discord.chat": "Zobrazovat chat Discordu a tečky nových zpráv na telefonu (jen čtení)",
-      "s.discord.chatHint": "Posílá do telefonu text kanálů, které otevřete ve widgetu. Žádá Discord o oprávnění číst zprávy, takže vás Discord požádá o další schválení PhoneBoxu. Text zůstává jen v paměti (nikdy v souboru ani v protokolu) a zmizí, když se Discord odpojí nebo když tohle vypnete. Když odmítnete, vypnutý zůstane jen chat.",
+      "s.discord.chatHint": "Posílá do telefonu text kanálů, které otevřete ve widgetu Discord — a dokud je na obrazovce rychlý přehled Discordu, také zvolený chat nebo aktivní hlasový kanál či hovor. Žádá Discord o oprávnění číst zprávy, takže vás Discord požádá o další schválení PhoneBoxu. Text zůstává jen v paměti (nikdy v souboru ani v protokolu) a zmizí, když se Discord odpojí nebo když tohle vypnete. Když odmítnete, vypnutý zůstane jen chat.",
       "w.steam.turnOn": "Připojení Steam v Nastavení › Obecné",
       "w.steam.stale": "Steam obnovení selhalo; zobrazují se starší data",
       "w.steam.onlineCount": "{online} online · {total} přátelé",
@@ -1214,9 +1214,18 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.idx.clear": "Vymazat",
       "s.idx.on": "Zapnuto",
       "s.idx.off": "Vypnuto",
-      "s.idx.unset": "Nenastaveno"
+      "s.idx.unset": "Nenastaveno",
+      "w.discord.allClear": "Vše čisté · žádná nedávná upozornění",
+      "w.discord.markRead": "Označit jako přečtené",
+      "w.discord.nextPing": "Další upozornění",
+      "w.discord.unread": "{n} nepřečt.",
+      "w.discord.clear": "Vymazat",
+      "w.discord.dmCount": "SZ {n}"
     },
     "catalog": {
+      "1": "1",
+      "2": "2",
+      "3": "3",
       "MQTT": "MQTT",
       "The MQTT connection's state and the time of its last message, the values your subscriptions put into pushed values and, if you allow it, buttons, toggles and sliders for the actions set on the computer. The broker, the subscriptions and the actions are set in Settings › General › MQTT.": "Stav připojení MQTT a čas poslední zprávy, hodnoty, které vaše odběry ukládají do odeslaných hodnot, a pokud to povolíte, tlačítka, přepínače a posuvníky pro akce nastavené v počítači. Broker, odběry a akce se nastavují v Nastavení › Obecné › MQTT.",
       "Actions to show, by their IDs, separated by commas (Settings › General › MQTT › Actions)": "Akce k zobrazení, podle jejich ID, oddělené čárkami (Nastavení › Obecné › MQTT › Akce)",
@@ -1226,9 +1235,6 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "The local LLM router: which models are loaded, the requests in flight, requests and tokens for today, and the generation speed. The server address is set in Settings › General › llama-swap.": "Lokální LLM router: načtené modely, běžící požadavky, požadavky a tokeny za dnešek, a rychlost generování. Adresa serveru se nastavuje v Nastavení › Obecné › llama-swap.",
       "Only this category (its category in Settings; empty = all)": "Jen tato kategorie (její kategorie v Nastavení; prázdné = všechny)",
       "Claude Code / Codex / Grok / Cursor / OpenCode / Antigravity sessions: working, waiting, idle.": "Relace Claude Code / Codex / Grok / Cursor / OpenCode / Antigravity: pracující, čekající, nečinný.",
-      "1": "1",
-      "2": "2",
-      "3": "3",
       "90-second history chart.": "90-sekundový historický graf.",
       "A classic clock face; optionally for another time zone.": "Klasický ciferník; volitelně pro jiné časové pásmo.",
       "A focus timer, what is next on the calendar, the AI sessions and your quota.": "Časovač zaměření, co je další v kalendáři, AI zasedání a vaše kvóta.",
@@ -1972,7 +1978,13 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Pages (none ticked = all)": "Stránky (nic nezaškrtnuto = všechny)",
       "Plex playlists": "Playlisty Plex",
       "Start configured Plex playlists on a Plex player.": "Spustí nakonfigurované playlisty Plex v přehrávači Plex.",
-      "Plex playlists (none ticked = all)": "Playlisty Plex (nic nezaškrtnuto = všechny)"
+      "Plex playlists (none ticked = all)": "Playlisty Plex (nic nezaškrtnuto = všechny)",
+      "Allow opening the channel in Discord from the phone": "Povolit otevření kanálu v Discordu z telefonu",
+      "Discord quick view": "Rychlý náhled Discordu",
+      "Recent messages from the active voice channel or the chat chosen in the Discord widget at a glance, with optional Open in Discord (needs the Discord app on the PC and Show Discord chat turned on).": "Nejnovější zprávy z aktivního hlasového kanálu nebo chatu vybraného ve widgetu Discord na první pohled, s volitelným Otevřít v Discordu (vyžaduje aplikaci Discord v PC a zapnutý chat Discordu).",
+      "Discord ping ticker": "Lišta upozornění Discordu",
+      "A compact cycling ticker bar for recent Discord DMs and mentions, with next and clear controls (needs the Discord app on the PC).": "Kompaktní proužek přepínající nedávné přímé zprávy a zmínky z Discordu s tlačítky další a vymazat (vyžaduje aplikaci Discord v PC).",
+      "Hide when there are no recent pings (the widgets next to it take its place)": "Skrýt, když nejsou žádná nedávná upozornění (sousední widgety zaberou jeho místo)"
     },
     "panel": {
       "Last message": "Poslední zpráva",

@@ -308,7 +308,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.discord.screenShare": "Запускати й зупиняти демонстрацію екрана Discord з телефона",
       "s.discord.screenShareHint": "Просить у Discord дозвіл запускати демонстрацію екрана, тож Discord попросить ще раз підтвердити PhoneBox. Поки на телефоні відкрито вигляд демонстрації, PhoneBox показує застосунки з вікнами на цьому комп'ютері (лише назви). Discord сам вирішує, що може показати напряму; для решти використовуйте його вибір на комп'ютері. Також потрібен віджет Discord з увімкненим керуванням.",
       "s.discord.chat": "Показувати чат Discord і крапки нових повідомлень на телефоні (лише читання)",
-      "s.discord.chatHint": "Надсилає на телефон текст каналів, відкритих у віджеті. Просить у Discord дозвіл читати повідомлення, тож Discord попросить ще раз підтвердити PhoneBox. Текст зберігається лише в пам'яті (ніколи у файлі чи журналі) і зникає, коли Discord від'єднується або це вимкнено. Якщо відмовитися, вимкненим залишиться лише чат.",
+      "s.discord.chatHint": "Надсилає на телефон текст каналів, відкритих у віджеті Discord, — а поки на екрані є віджет швидкого перегляду Discord, також обраного чату або активного голосового каналу чи дзвінка. Просить у Discord дозвіл читати повідомлення, тож Discord попросить ще раз підтвердити PhoneBox. Текст зберігається лише в пам'яті (ніколи у файлі чи журналі) і зникає, коли Discord від'єднується або це вимкнено. Якщо відмовитися, вимкненим залишиться лише чат.",
       "w.steam.turnOn": "З’ єднати Steam у Параметри › Загальні",
       "w.steam.stale": "Спроба оновлення Steam зазнала невдачі; показуються старіші дані",
       "w.steam.onlineCount": "{online} онлайн · {total} друзі",
@@ -1214,9 +1214,18 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.idx.clear": "Очистити",
       "s.idx.on": "Увімкнено",
       "s.idx.off": "Вимкнено",
-      "s.idx.unset": "Не задано"
+      "s.idx.unset": "Не задано",
+      "w.discord.allClear": "Усе чисто · немає недавніх сповіщень",
+      "w.discord.markRead": "Позначити прочитаним",
+      "w.discord.nextPing": "Наступне сповіщення",
+      "w.discord.unread": "{n} непрочит.",
+      "w.discord.clear": "Очистити",
+      "w.discord.dmCount": "ПП {n}"
     },
     "catalog": {
+      "1": "1",
+      "2": "2",
+      "3": "3",
       "MQTT": "MQTT",
       "The MQTT connection's state and the time of its last message, the values your subscriptions put into pushed values and, if you allow it, buttons, toggles and sliders for the actions set on the computer. The broker, the subscriptions and the actions are set in Settings › General › MQTT.": "Стан підключення MQTT і час останнього повідомлення, значення, які ваші підписки записують у надіслані значення, і, якщо ви дозволите, кнопки, перемикачі й повзунки для дій, налаштованих на комп'ютері. Брокер, підписки й дії налаштовуються в Налаштування › Загальні › MQTT.",
       "Actions to show, by their IDs, separated by commas (Settings › General › MQTT › Actions)": "Дії для показу за їхніми ID, через кому (Налаштування › Загальні › MQTT › Дії)",
@@ -1226,9 +1235,6 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "The local LLM router: which models are loaded, the requests in flight, requests and tokens for today, and the generation speed. The server address is set in Settings › General › llama-swap.": "Локальний LLM-роутер: завантажені моделі, поточні запити, запити та токени за сьогодні, і швидкість генерації. Адресу сервера встановлюють у Налаштування › Загальні › llama-swap.",
       "Only this category (its category in Settings; empty = all)": "Лише ця категорія (її категорія в налаштуваннях; порожньо = усі)",
       "Claude Code / Codex / Grok / Cursor / OpenCode / Antigravity sessions: working, waiting, idle.": "Сеанси Claude Code / Codex / Grok / Cursor / OpenCode / Antigravity: працює, очікує, неактивний.",
-      "1": "1",
-      "2": "2",
-      "3": "3",
       "90-second history chart.": "90-секундный график истории.",
       "A classic clock face; optionally for another time zone.": "Класичний циферблат годинника; можливо, для іншого часового поясу.",
       "A focus timer, what is next on the calendar, the AI sessions and your quota.": "Таймер фокусування, наступні події у календарі, сеанси штучного інтелекту і ваші квоти.",
@@ -1972,7 +1978,13 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Pages (none ticked = all)": "Сторінки (нічого не позначено = усі)",
       "Plex playlists": "Плейлисти Plex",
       "Start configured Plex playlists on a Plex player.": "Запускає налаштовані плейлисти Plex у програвачі Plex.",
-      "Plex playlists (none ticked = all)": "Плейлисти Plex (нічого не позначено = усі)"
+      "Plex playlists (none ticked = all)": "Плейлисти Plex (нічого не позначено = усі)",
+      "Allow opening the channel in Discord from the phone": "Дозволити відкриття каналу в Discord з телефона",
+      "Discord quick view": "Швидкий перегляд Discord",
+      "Recent messages from the active voice channel or the chat chosen in the Discord widget at a glance, with optional Open in Discord (needs the Discord app on the PC and Show Discord chat turned on).": "Останні повідомлення з активного голосового каналу або чату, обраного у віджеті Discord, з опцією «Відкрити в Discord» (потрібен застосунок Discord на ПК та увімкнений чат Discord).",
+      "Discord ping ticker": "Стрічка сповіщень Discord",
+      "A compact cycling ticker bar for recent Discord DMs and mentions, with next and clear controls (needs the Discord app on the PC).": "Компактна стрічка для недавніх особистих повідомлень і згадок Discord із кнопками далі та очистити (потрібен застосунок Discord на ПК).",
+      "Hide when there are no recent pings (the widgets next to it take its place)": "Ховати, коли немає недавніх сповіщень (сусідні віджети займуть її місце)"
     },
     "panel": {
       "Last message": "Останнє повідомлення",

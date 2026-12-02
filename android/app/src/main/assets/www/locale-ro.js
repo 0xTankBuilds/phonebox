@@ -304,7 +304,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.discord.screenShare": "Pornește și oprește partajările de ecran Discord de pe telefon",
       "s.discord.screenShareHint": "Cere Discord permisiunea de a porni partajări de ecran, așa că Discord îți cere încă o dată să aprobi PhoneBox. Cât timp vizualizarea partajării e deschisă pe telefon, PhoneBox listează aplicațiile cu o fereastră pe acest computer (doar numele). Discord decide ce poate partaja direct; pentru orice altceva folosește selectorul lui de pe computer. Necesită și un widget Discord cu Control activat.",
       "s.discord.chat": "Arată chatul Discord și punctele de mesaje noi pe telefon (doar citire)",
-      "s.discord.chatHint": "Trimite pe telefon textul canalelor pe care le deschizi în widget. Cere Discord permisiunea de a citi mesaje, așa că Discord îți cere încă o dată să aprobi PhoneBox. Textul rămâne doar în memorie (niciodată într-un fișier sau în jurnal) și dispare când Discord se deconectează sau când oprești această opțiune. Dacă refuzi, doar chatul rămâne oprit.",
+      "s.discord.chatHint": "Trimite pe telefon textul canalelor pe care le deschizi în widgetul Discord — precum și, cât timp o vizualizare rapidă Discord este pe ecran, chatul ales ori canalul vocal sau apelul activ. Cere Discord permisiunea de a citi mesaje, așa că Discord îți cere încă o dată să aprobi PhoneBox. Textul rămâne doar în memorie (niciodată într-un fișier sau în jurnal) și dispare când Discord se deconectează sau când oprești această opțiune. Dacă refuzi, doar chatul rămâne oprit.",
       "w.steam.turnOn": "Conectează Steam în Setări › General",
       "w.steam.stale": "Reîmprospătarea Steam a eșuat; se afișează date mai vechi",
       "w.steam.onlineCount": "Online: {online} · prieteni: {total}",
@@ -1209,9 +1209,18 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.idx.clear": "Golește",
       "s.idx.on": "Pornit",
       "s.idx.off": "Oprit",
-      "s.idx.unset": "Nesetat"
+      "s.idx.unset": "Nesetat",
+      "w.discord.allClear": "Totul curat · nicio notificare recentă",
+      "w.discord.markRead": "Marchează ca citit",
+      "w.discord.nextPing": "Notificarea următoare",
+      "w.discord.unread": "{n} necitite",
+      "w.discord.clear": "Golește",
+      "w.discord.dmCount": "MD {n}"
     },
     "catalog": {
+      "1": "1",
+      "2": "2",
+      "3": "3",
       "MQTT": "MQTT",
       "The MQTT connection's state and the time of its last message, the values your subscriptions put into pushed values and, if you allow it, buttons, toggles and sliders for the actions set on the computer. The broker, the subscriptions and the actions are set in Settings › General › MQTT.": "Starea conexiunii MQTT și ora ultimului său mesaj, valorile pe care abonamentele tale le pun în valori trimise și, dacă permiți, butoane, comutatoare și glisoare pentru acțiunile setate pe calculator. Brokerul, abonamentele și acțiunile se setează în Setări › General › MQTT.",
       "Actions to show, by their IDs, separated by commas (Settings › General › MQTT › Actions)": "Acțiuni de afișat, după ID-urile lor, separate prin virgule (Setări › General › MQTT › Acțiuni)",
@@ -1219,9 +1228,6 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Keys of the pushed values to show, separated by commas (the keys of your MQTT subscriptions)": "Cheile valorilor trimise de afișat, separate prin virgule (cheile abonamentelor tale MQTT)",
       "llama-swap": "llama-swap",
       "The local LLM router: which models are loaded, the requests in flight, requests and tokens for today, and the generation speed. The server address is set in Settings › General › llama-swap.": "Routerul LLM local: modelele încărcate, cererile în curs, cererile și tokenii de astăzi și viteza de generare. Adresa serverului se setează în Setări › General › llama-swap.",
-      "1": "1",
-      "2": "2",
-      "3": "3",
       "Only this category (its category in Settings; empty = all)": "Doar această categorie (categoria ei din Setări; gol = toate)",
       "Claude Code / Codex / Grok / Cursor / OpenCode / Antigravity sessions: working, waiting, idle.": "Sesiuni Claude Code / Codex / Grok / Cursor / OpenCode / Antigravity: în lucru, în așteptare, inactive.",
       "90-second history chart.": "Grafic cu istoricul pe 90 de secunde.",
@@ -1967,7 +1973,13 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Pages (none ticked = all)": "Pagini (niciuna bifată = toate)",
       "Plex playlists": "Playlisturi Plex",
       "Start configured Plex playlists on a Plex player.": "Pornește playlisturile Plex configurate pe un player Plex.",
-      "Plex playlists (none ticked = all)": "Playlisturi Plex (niciunul bifat = toate)"
+      "Plex playlists (none ticked = all)": "Playlisturi Plex (niciunul bifat = toate)",
+      "Allow opening the channel in Discord from the phone": "Permite deschiderea canalului în Discord de pe telefon",
+      "Discord quick view": "Previzualizare rapidă Discord",
+      "Recent messages from the active voice channel or the chat chosen in the Discord widget at a glance, with optional Open in Discord (needs the Discord app on the PC and Show Discord chat turned on).": "Mesaje recente din canalul vocal activ sau din chatul ales în widgetul Discord dintr-o privire, cu opțiunea Deschide în Discord (necesită aplicația Discord pe PC și chatul Discord activat).",
+      "Discord ping ticker": "Bandă de notificări Discord",
+      "A compact cycling ticker bar for recent Discord DMs and mentions, with next and clear controls (needs the Discord app on the PC).": "Bară compactă care alternează mesajele directe și mențiunile recente din Discord, cu butoane pentru următorul și golire (necesită aplicația Discord pe PC).",
+      "Hide when there are no recent pings (the widgets next to it take its place)": "Ascunde când nu există notificări recente (widgeturile vecine îi iau locul)"
     },
     "panel": {
       "Last message": "Ultimul mesaj",

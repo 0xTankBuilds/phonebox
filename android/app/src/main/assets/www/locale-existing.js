@@ -31,7 +31,13 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.cd.plexChoose": "Choose a Plex playlist…",
       "s.cd.plexNone": "No Plex playlists found. Save the server address and token first.",
       "s.cd.plexChecking": "Checking…",
-      "s.cd.plexLoading": "Loading…"
+      "s.cd.plexLoading": "Loading…",
+      "w.discord.allClear": "All clear · no recent pings",
+      "w.discord.markRead": "Mark read",
+      "w.discord.nextPing": "Next ping",
+      "w.discord.unread": "{n} unread",
+      "w.discord.clear": "Clear",
+      "w.discord.dmCount": "DM {n}"
     }
   },
   "de": {
@@ -609,9 +615,18 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.idx.clear": "Leeren",
       "s.idx.on": "Ein",
       "s.idx.off": "Aus",
-      "s.idx.unset": "Nicht festgelegt"
+      "s.idx.unset": "Nicht festgelegt",
+      "w.discord.allClear": "Alles erledigt · keine aktuellen Hinweise",
+      "w.discord.markRead": "Als gelesen markieren",
+      "w.discord.nextPing": "Nächster Hinweis",
+      "w.discord.unread": "{n} ungelesen",
+      "w.discord.clear": "Leeren",
+      "w.discord.dmCount": "DN {n}"
     },
     "catalog": {
+      "1": "1",
+      "2": "2",
+      "3": "3",
       "MQTT": "MQTT",
       "The MQTT connection's state and the time of its last message, the values your subscriptions put into pushed values and, if you allow it, buttons, toggles and sliders for the actions set on the computer. The broker, the subscriptions and the actions are set in Settings › General › MQTT.": "Der Zustand der MQTT-Verbindung und die Zeit ihrer letzten Nachricht, die Werte, die Ihre Abonnements als gepushte Werte ablegen, und, wenn Sie es erlauben, Tasten, Schalter und Schieberegler für die auf dem Computer eingerichteten Aktionen. Broker, Abonnements und Aktionen werden in Einstellungen › Allgemein › MQTT eingerichtet.",
       "Actions to show, by their IDs, separated by commas (Settings › General › MQTT › Actions)": "Anzuzeigende Aktionen, nach ihren IDs, durch Kommas getrennt (Einstellungen › Allgemein › MQTT › Aktionen)",
@@ -621,9 +636,6 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "The local LLM router: which models are loaded, the requests in flight, requests and tokens for today, and the generation speed. The server address is set in Settings › General › llama-swap.": "Der lokale LLM-Router: welche Modelle geladen sind, laufende Anfragen, heutige Anfragen und Token, sowie die Generierungsgeschwindigkeit. Die Serveradresse wird unter Einstellungen › Allgemein › llama-swap festgelegt.",
       "Only this category (its category in Settings; empty = all)": "Nur diese Kategorie (ihre Kategorie in den Einstellungen; leer = alle)",
       "Claude Code / Codex / Grok / Cursor / OpenCode / Antigravity sessions: working, waiting, idle.": "Claude Code / Codex / Grok / Cursor / OpenCode / Antigravity-Sitzungen: arbeiten, warten, im Leerlauf.",
-      "1": "1",
-      "2": "2",
-      "3": "3",
       "90-second history chart.": "90-Sekunden-Geschichtsdiagramm.",
       "A classic clock face; optionally for another time zone.": "Ein klassisches Zifferblatt; optional für eine andere Zeitzone.",
       "A focus timer, what is next on the calendar, the AI sessions and your quota.": "Ein Fokus-Timer, was als nächstes im Kalender steht, die KI-Sitzungen und Ihr Kontingent.",
@@ -1352,7 +1364,13 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Pages (none ticked = all)": "Seiten (keine angehakt = alle)",
       "Plex playlists": "Plex-Playlists",
       "Start configured Plex playlists on a Plex player.": "Startet konfigurierte Plex-Playlists auf einem Plex-Player.",
-      "Plex playlists (none ticked = all)": "Plex-Playlists (keine angekreuzt = alle)"
+      "Plex playlists (none ticked = all)": "Plex-Playlists (keine angekreuzt = alle)",
+      "Allow opening the channel in Discord from the phone": "Öffnen des Kanals in Discord vom Telefon aus erlauben",
+      "Discord quick view": "Discord-Schnellansicht",
+      "Recent messages from the active voice channel or the chat chosen in the Discord widget at a glance, with optional Open in Discord (needs the Discord app on the PC and Show Discord chat turned on).": "Aktuelle Nachrichten aus dem aktiven Sprachkanal oder dem im Discord-Widget gewählten Chat auf einen Blick, optional mit In Discord öffnen (erfordert die Discord-App auf dem PC und aktivierten Discord-Chat).",
+      "Discord ping ticker": "Discord-Hinweis-Ticker",
+      "A compact cycling ticker bar for recent Discord DMs and mentions, with next and clear controls (needs the Discord app on the PC).": "Ein kompakter Laufbalken für aktuelle Discord-Direktnachrichten und Erwähnungen mit Weiter- und Leeren-Tasten (erfordert die Discord-App auf dem PC).",
+      "Hide when there are no recent pings (the widgets next to it take its place)": "Ausblenden, wenn keine aktuellen Hinweise vorliegen (benachbarte Widgets übernehmen den Platz)"
     },
     "panel": {
       "Last message": "Letzte Nachricht",
@@ -2369,9 +2387,18 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.idx.clear": "Effacer",
       "s.idx.on": "Activé",
       "s.idx.off": "Désactivé",
-      "s.idx.unset": "Non défini"
+      "s.idx.unset": "Non défini",
+      "w.discord.allClear": "Tout est calme · aucune notification récente",
+      "w.discord.markRead": "Marquer comme lu",
+      "w.discord.nextPing": "Alerte suivante",
+      "w.discord.unread": "{n} non lus",
+      "w.discord.clear": "Effacer",
+      "w.discord.dmCount": "MP {n}"
     },
     "catalog": {
+      "1": "1",
+      "2": "2",
+      "3": "3",
       "MQTT": "MQTT",
       "The MQTT connection's state and the time of its last message, the values your subscriptions put into pushed values and, if you allow it, buttons, toggles and sliders for the actions set on the computer. The broker, the subscriptions and the actions are set in Settings › General › MQTT.": "L'état de la connexion MQTT et l'heure de son dernier message, les valeurs que vos abonnements placent dans les valeurs poussées et, si vous l'autorisez, des boutons, interrupteurs et curseurs pour les actions définies sur l'ordinateur. Le broker, les abonnements et les actions se règlent dans Paramètres › Général › MQTT.",
       "Actions to show, by their IDs, separated by commas (Settings › General › MQTT › Actions)": "Actions à afficher, par leurs ID, séparées par des virgules (Paramètres › Général › MQTT › Actions)",
@@ -2381,9 +2408,6 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "The local LLM router: which models are loaded, the requests in flight, requests and tokens for today, and the generation speed. The server address is set in Settings › General › llama-swap.": "Le routeur LLM local : modèles chargés, requêtes en cours, requêtes et jetons du jour, et vitesse de génération. L'adresse du serveur se règle dans Réglages › Général › llama-swap.",
       "Only this category (its category in Settings; empty = all)": "Seulement cette catégorie (sa catégorie dans les réglages ; vide = toutes)",
       "Claude Code / Codex / Grok / Cursor / OpenCode / Antigravity sessions: working, waiting, idle.": "Sessions Claude Code / Codex / Grok / Cursor / OpenCode / Antigravity: en cours, en attente, inactif.",
-      "1": "1",
-      "2": "2",
-      "3": "3",
       "90-second history chart.": "Graphique historique de 90 secondes.",
       "A classic clock face; optionally for another time zone.": "Un cadran d'horloge classique; optionnellement pour un autre fuseau horaire.",
       "A focus timer, what is next on the calendar, the AI sessions and your quota.": "Un minuteur de focus, ce qui est à venir sur le calendrier, les sessions d'IA et votre quota.",
@@ -3112,7 +3136,13 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Pages (none ticked = all)": "Pages (aucune cochée = toutes)",
       "Plex playlists": "Playlists Plex",
       "Start configured Plex playlists on a Plex player.": "Lance les playlists Plex configurées sur un lecteur Plex.",
-      "Plex playlists (none ticked = all)": "Playlists Plex (aucune cochée = toutes)"
+      "Plex playlists (none ticked = all)": "Playlists Plex (aucune cochée = toutes)",
+      "Allow opening the channel in Discord from the phone": "Autoriser l'ouverture du salon dans Discord depuis le téléphone",
+      "Discord quick view": "Aperçu rapide Discord",
+      "Recent messages from the active voice channel or the chat chosen in the Discord widget at a glance, with optional Open in Discord (needs the Discord app on the PC and Show Discord chat turned on).": "Messages récents du salon vocal actif ou du salon choisi dans le widget Discord en un coup d'œil, avec option Ouvrir dans Discord (nécessite l'application Discord sur le PC et la discussion Discord activée).",
+      "Discord ping ticker": "Bandeau d'alertes Discord",
+      "A compact cycling ticker bar for recent Discord DMs and mentions, with next and clear controls (needs the Discord app on the PC).": "Bandeau compact qui fait défiler les MP et mentions Discord récents, avec boutons suivant et effacer (nécessite l'application Discord sur le PC).",
+      "Hide when there are no recent pings (the widgets next to it take its place)": "Masquer lorsqu'il n'y a aucune notification récente (les widgets voisins prennent sa place)"
     },
     "panel": {
       "Last message": "Dernier message",
@@ -4129,9 +4159,18 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.idx.clear": "Borrar",
       "s.idx.on": "Activado",
       "s.idx.off": "Desactivado",
-      "s.idx.unset": "Sin definir"
+      "s.idx.unset": "Sin definir",
+      "w.discord.allClear": "Todo limpio · sin avisos recientes",
+      "w.discord.markRead": "Marcar como leído",
+      "w.discord.nextPing": "Siguiente aviso",
+      "w.discord.unread": "{n} sin leer",
+      "w.discord.clear": "Limpiar",
+      "w.discord.dmCount": "MD {n}"
     },
     "catalog": {
+      "1": "1",
+      "2": "2",
+      "3": "3",
       "MQTT": "MQTT",
       "The MQTT connection's state and the time of its last message, the values your subscriptions put into pushed values and, if you allow it, buttons, toggles and sliders for the actions set on the computer. The broker, the subscriptions and the actions are set in Settings › General › MQTT.": "El estado de la conexión MQTT y la hora de su último mensaje, los valores que tus suscripciones ponen en valores enviados y, si lo permites, botones, interruptores y deslizadores para las acciones definidas en el equipo. El broker, las suscripciones y las acciones se configuran en Ajustes › General › MQTT.",
       "Actions to show, by their IDs, separated by commas (Settings › General › MQTT › Actions)": "Acciones que se muestran, por sus ID, separadas por comas (Ajustes › General › MQTT › Acciones)",
@@ -4141,9 +4180,6 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "The local LLM router: which models are loaded, the requests in flight, requests and tokens for today, and the generation speed. The server address is set in Settings › General › llama-swap.": "El router LLM local: modelos cargados, solicitudes en curso, solicitudes y tokens de hoy, y velocidad de generación. La dirección del servidor se configura en Ajustes › General › llama-swap.",
       "Only this category (its category in Settings; empty = all)": "Solo esta categoría (su categoría en Ajustes; vacío = todas)",
       "Claude Code / Codex / Grok / Cursor / OpenCode / Antigravity sessions: working, waiting, idle.": "Sesiones de Claude Code / Codex / Grok / Cursor / OpenCode / Antigravity: en funcionamiento, esperando, inactivo.",
-      "1": "1",
-      "2": "2",
-      "3": "3",
       "90-second history chart.": "Gráfico histórico de 90 segundos.",
       "A classic clock face; optionally for another time zone.": "Una cara de reloj clásico; opcionalmente para otra zona horaria.",
       "A focus timer, what is next on the calendar, the AI sessions and your quota.": "Un temporizador de enfoque, qué es lo siguiente en el calendario, las sesiones de IA y su cuota.",
@@ -4872,7 +4908,13 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Pages (none ticked = all)": "Páginas (ninguna marcada = todas)",
       "Plex playlists": "Listas de Plex",
       "Start configured Plex playlists on a Plex player.": "Inicia las listas de Plex configuradas en un reproductor Plex.",
-      "Plex playlists (none ticked = all)": "Listas de Plex (ninguna marcada = todas)"
+      "Plex playlists (none ticked = all)": "Listas de Plex (ninguna marcada = todas)",
+      "Allow opening the channel in Discord from the phone": "Permitir abrir el canal en Discord desde el teléfono",
+      "Discord quick view": "Vista rápida de Discord",
+      "Recent messages from the active voice channel or the chat chosen in the Discord widget at a glance, with optional Open in Discord (needs the Discord app on the PC and Show Discord chat turned on).": "Mensajes recientes del canal de voz activo o del chat elegido en el widget de Discord de un vistazo, con opción Abrir en Discord (requiere la app de Discord en el PC y el chat de Discord activado).",
+      "Discord ping ticker": "Barra de avisos de Discord",
+      "A compact cycling ticker bar for recent Discord DMs and mentions, with next and clear controls (needs the Discord app on the PC).": "Barra compacta que alterna los mensajes directos y menciones recientes de Discord, con controles de siguiente y limpiar (requiere la app de Discord en el PC).",
+      "Hide when there are no recent pings (the widgets next to it take its place)": "Ocultar cuando no haya avisos recientes (los widgets vecinos ocupan su lugar)"
     },
     "panel": {
       "Last message": "Último mensaje",
@@ -5889,9 +5931,18 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.idx.clear": "Cancella",
       "s.idx.on": "Attivo",
       "s.idx.off": "Disattivo",
-      "s.idx.unset": "Non impostato"
+      "s.idx.unset": "Non impostato",
+      "w.discord.allClear": "Tutto tranquillo · nessuna notifica recente",
+      "w.discord.markRead": "Segna come letto",
+      "w.discord.nextPing": "Notifica successiva",
+      "w.discord.unread": "{n} non letti",
+      "w.discord.clear": "Cancella",
+      "w.discord.dmCount": "MD {n}"
     },
     "catalog": {
+      "1": "1",
+      "2": "2",
+      "3": "3",
       "MQTT": "MQTT",
       "The MQTT connection's state and the time of its last message, the values your subscriptions put into pushed values and, if you allow it, buttons, toggles and sliders for the actions set on the computer. The broker, the subscriptions and the actions are set in Settings › General › MQTT.": "Lo stato della connessione MQTT e l'ora del suo ultimo messaggio, i valori che le tue sottoscrizioni mettono nei valori inviati e, se lo consenti, pulsanti, interruttori e cursori per le azioni impostate sul computer. Il broker, le sottoscrizioni e le azioni si impostano in Impostazioni › Generale › MQTT.",
       "Actions to show, by their IDs, separated by commas (Settings › General › MQTT › Actions)": "Azioni da mostrare, per ID, separate da virgole (Impostazioni › Generale › MQTT › Azioni)",
@@ -5901,9 +5952,6 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "The local LLM router: which models are loaded, the requests in flight, requests and tokens for today, and the generation speed. The server address is set in Settings › General › llama-swap.": "Il router LLM locale: modelli caricati, richieste in corso, richieste e token di oggi, e velocità di generazione. L'indirizzo del server si imposta in Impostazioni › Generale › llama-swap.",
       "Only this category (its category in Settings; empty = all)": "Solo questa categoria (la sua categoria nelle Impostazioni; vuoto = tutte)",
       "Claude Code / Codex / Grok / Cursor / OpenCode / Antigravity sessions: working, waiting, idle.": "Sessioni Claude Code / Codex / Grok / Cursor / OpenCode / Antigravity: in esecuzione, in attesa, inattivi.",
-      "1": "1",
-      "2": "2",
-      "3": "3",
       "90-second history chart.": "Grafico storico di 90 secondi.",
       "A classic clock face; optionally for another time zone.": "Un quadrante classico; opzionalmente per un altro fuso orario.",
       "A focus timer, what is next on the calendar, the AI sessions and your quota.": "Un timer di focus, cosa è il prossimo sul calendario, le sessioni AI e la quota.",
@@ -6632,7 +6680,13 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Pages (none ticked = all)": "Pagine (nessuna spuntata = tutte)",
       "Plex playlists": "Playlist Plex",
       "Start configured Plex playlists on a Plex player.": "Avvia le playlist Plex configurate su un player Plex.",
-      "Plex playlists (none ticked = all)": "Playlist Plex (nessuna selezionata = tutte)"
+      "Plex playlists (none ticked = all)": "Playlist Plex (nessuna selezionata = tutte)",
+      "Allow opening the channel in Discord from the phone": "Consenti di aprire il canale in Discord dal telefono",
+      "Discord quick view": "Vista rapida Discord",
+      "Recent messages from the active voice channel or the chat chosen in the Discord widget at a glance, with optional Open in Discord (needs the Discord app on the PC and Show Discord chat turned on).": "Messaggi recenti del canale vocale attivo o della chat scelta nel widget Discord a colpo d'occhio, con opzione Apri in Discord (richiede l'app Discord sul PC e la chat di Discord attiva).",
+      "Discord ping ticker": "Barra avvisi Discord",
+      "A compact cycling ticker bar for recent Discord DMs and mentions, with next and clear controls (needs the Discord app on the PC).": "Barra compatta che alterna messaggi diretti e menzioni recenti di Discord, con controlli successivo e cancella (richiede l'app Discord sul PC).",
+      "Hide when there are no recent pings (the widgets next to it take its place)": "Nascondi quando non ci sono notifiche recenti (i widget vicini occupano il suo spazio)"
     },
     "panel": {
       "Last message": "Ultimo messaggio",
@@ -7649,9 +7703,18 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.idx.clear": "Limpar",
       "s.idx.on": "Ligado",
       "s.idx.off": "Desligado",
-      "s.idx.unset": "Não definido"
+      "s.idx.unset": "Não definido",
+      "w.discord.allClear": "Tudo limpo · sem avisos recentes",
+      "w.discord.markRead": "Marcar como lido",
+      "w.discord.nextPing": "Aviso seguinte",
+      "w.discord.unread": "{n} por ler",
+      "w.discord.clear": "Limpar",
+      "w.discord.dmCount": "MD {n}"
     },
     "catalog": {
+      "1": "1",
+      "2": "2",
+      "3": "3",
       "MQTT": "MQTT",
       "The MQTT connection's state and the time of its last message, the values your subscriptions put into pushed values and, if you allow it, buttons, toggles and sliders for the actions set on the computer. The broker, the subscriptions and the actions are set in Settings › General › MQTT.": "O estado da ligação MQTT e a hora da sua última mensagem, os valores que as suas subscrições colocam em valores enviados e, se o permitir, botões, interruptores e controlos deslizantes para as ações definidas no computador. O broker, as subscrições e as ações definem-se em Definições › Geral › MQTT.",
       "Actions to show, by their IDs, separated by commas (Settings › General › MQTT › Actions)": "Ações a mostrar, pelos seus ID, separadas por vírgulas (Definições › Geral › MQTT › Ações)",
@@ -7661,9 +7724,6 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "The local LLM router: which models are loaded, the requests in flight, requests and tokens for today, and the generation speed. The server address is set in Settings › General › llama-swap.": "O router LLM local: modelos carregados, pedidos em curso, pedidos e tokens de hoje, e velocidade de geração. O endereço do servidor define-se em Definições › Geral › llama-swap.",
       "Only this category (its category in Settings; empty = all)": "Só esta categoria (a sua categoria nas Definições; vazio = todas)",
       "Claude Code / Codex / Grok / Cursor / OpenCode / Antigravity sessions: working, waiting, idle.": "Sessões Claude Code / Codex / Grok / Cursor / OpenCode / Antigravity: em funcionamento, esperando, ocioso.",
-      "1": "1",
-      "2": "2",
-      "3": "3",
       "90-second history chart.": "Gráfico histórico de 90 segundos.",
       "A classic clock face; optionally for another time zone.": "Um mostrador de relógio clássico; opcionalmente para outro fuso horário.",
       "A focus timer, what is next on the calendar, the AI sessions and your quota.": "Um temporizador de foco, o que está por vir no calendário, as sessões de IA e sua cota.",
@@ -8392,7 +8452,13 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Pages (none ticked = all)": "Páginas (nenhuma marcada = todas)",
       "Plex playlists": "Listas do Plex",
       "Start configured Plex playlists on a Plex player.": "Inicia as listas do Plex configuradas num reprodutor Plex.",
-      "Plex playlists (none ticked = all)": "Listas do Plex (nenhuma marcada = todas)"
+      "Plex playlists (none ticked = all)": "Listas do Plex (nenhuma marcada = todas)",
+      "Allow opening the channel in Discord from the phone": "Permitir abrir o canal no Discord a partir do telemóvel",
+      "Discord quick view": "Vista rápida do Discord",
+      "Recent messages from the active voice channel or the chat chosen in the Discord widget at a glance, with optional Open in Discord (needs the Discord app on the PC and Show Discord chat turned on).": "Mensagens recentes do canal de voz ativo ou do chat escolhido no widget Discord num relance, com opção Abrir no Discord (requer a app Discord no PC e o chat do Discord ligado).",
+      "Discord ping ticker": "Barra de avisos do Discord",
+      "A compact cycling ticker bar for recent Discord DMs and mentions, with next and clear controls (needs the Discord app on the PC).": "Barra compacta que alterna mensagens diretas e menções recentes do Discord, com controlos de seguinte e limpar (requer a app Discord no PC).",
+      "Hide when there are no recent pings (the widgets next to it take its place)": "Ocultar quando não houver avisos recentes (os widgets vizinhos ocupam o seu lugar)"
     },
     "panel": {
       "Last message": "Última mensagem",
@@ -8940,6 +9006,12 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.idx.on": "Ativado",
       "s.idx.off": "Desativado",
       "s.idx.unset": "Não definido",
+      "w.discord.allClear": "Tudo limpo · sem avisos recentes",
+      "w.discord.markRead": "Marcar como lido",
+      "w.discord.nextPing": "Próximo aviso",
+      "w.discord.unread": "{n} não lidas",
+      "w.discord.clear": "Limpar",
+      "w.discord.dmCount": "MD {n}",
       "s.pageSwitch.rotation": "Alternar as páginas automaticamente",
       "s.pageSwitch.rotationHint": "Percorre as páginas ativadas a cada poucos segundos. Uma regra que mantém sua página continua valendo enquanto durar, e o telefone continua esperando até você parar de tocar. Durante a rotação, o painel fica nas suas páginas em vez de voltar para a página inicial.",
       "s.pageSwitch.rotationSec": "Alternar a cada (segundos, mínimo 5)",
@@ -8949,6 +9021,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.js.keepTwoRotation": "Mantenha pelo menos duas páginas na rotação"
     },
     "catalog": {
+      "1": "1",
+      "2": "2",
+      "3": "3",
       "MQTT": "MQTT",
       "The MQTT connection's state and the time of its last message, the values your subscriptions put into pushed values and, if you allow it, buttons, toggles and sliders for the actions set on the computer. The broker, the subscriptions and the actions are set in Settings › General › MQTT.": "O estado da conexão MQTT e a hora da sua última mensagem, os valores que suas assinaturas colocam em valores enviados e, se você permitir, botões, interruptores e controles deslizantes para as ações definidas no computador. O broker, as assinaturas e as ações são configurados em Configurações › Geral › MQTT.",
       "Actions to show, by their IDs, separated by commas (Settings › General › MQTT › Actions)": "Ações a mostrar, pelos seus ID, separadas por vírgulas (Configurações › Geral › MQTT › Ações)",
@@ -8956,9 +9031,6 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Keys of the pushed values to show, separated by commas (the keys of your MQTT subscriptions)": "Chaves dos valores enviados a mostrar, separadas por vírgulas (as chaves das suas assinaturas MQTT)",
       "llama-swap": "llama-swap",
       "The local LLM router: which models are loaded, the requests in flight, requests and tokens for today, and the generation speed. The server address is set in Settings › General › llama-swap.": "O router LLM local: modelos carregados, pedidos em andamento, pedidos e tokens de hoje, e velocidade de geração. O endereço do servidor é definido em Configurações › Geral › llama-swap.",
-      "1": "1",
-      "2": "2",
-      "3": "3",
       "TRY": "TRY",
       "Plex queue": "Fila do Plex",
       "What is playing and what comes next on a Plex player such as Caldera Amp; tap a track to play it.": "O que está tocando e o que vem a seguir em um player Plex como o Caldera Amp; toque em uma faixa para tocá-la.",
@@ -8967,7 +9039,13 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Pages (none ticked = all)": "Páginas (nenhuma marcada = todas)",
       "Plex playlists": "Playlists do Plex",
       "Start configured Plex playlists on a Plex player.": "Inicia as playlists do Plex configuradas em um player Plex.",
-      "Plex playlists (none ticked = all)": "Playlists do Plex (nenhuma marcada = todas)"
+      "Plex playlists (none ticked = all)": "Playlists do Plex (nenhuma marcada = todas)",
+      "Allow opening the channel in Discord from the phone": "Permitir abrir o canal no Discord pelo celular",
+      "Discord quick view": "Visualização rápida do Discord",
+      "Recent messages from the active voice channel or the chat chosen in the Discord widget at a glance, with optional Open in Discord (needs the Discord app on the PC and Show Discord chat turned on).": "Mensagens recentes do canal de voz ativo ou do chat escolhido no widget do Discord de relance, com opção Abrir no Discord (requer o app Discord no PC e o chat do Discord ligado).",
+      "Discord ping ticker": "Faixa de avisos do Discord",
+      "A compact cycling ticker bar for recent Discord DMs and mentions, with next and clear controls (needs the Discord app on the PC).": "Barra compacta que alterna mensagens diretas e menções recentes do Discord, com controles de próximo e limpar (requer o app Discord no PC).",
+      "Hide when there are no recent pings (the widgets next to it take its place)": "Ocultar quando não houver avisos recentes (os widgets vizinhos ocupam o lugar)"
     },
     "panel": {
       "Last message": "Última mensagem",
@@ -9666,9 +9744,18 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.idx.clear": "Wissen",
       "s.idx.on": "Aan",
       "s.idx.off": "Uit",
-      "s.idx.unset": "Niet ingesteld"
+      "s.idx.unset": "Niet ingesteld",
+      "w.discord.allClear": "Alles bijgewerkt · geen recente meldingen",
+      "w.discord.markRead": "Markeer als gelezen",
+      "w.discord.nextPing": "Volgende melding",
+      "w.discord.unread": "{n} ongelezen",
+      "w.discord.clear": "Wissen",
+      "w.discord.dmCount": "PB {n}"
     },
     "catalog": {
+      "1": "1",
+      "2": "2",
+      "3": "3",
       "MQTT": "MQTT",
       "The MQTT connection's state and the time of its last message, the values your subscriptions put into pushed values and, if you allow it, buttons, toggles and sliders for the actions set on the computer. The broker, the subscriptions and the actions are set in Settings › General › MQTT.": "De toestand van de MQTT-verbinding en het tijdstip van het laatste bericht, de waarden die uw abonnementen in gepushte waarden zetten en, als u het toestaat, knoppen, schakelaars en schuifregelaars voor de acties die op de computer zijn ingesteld. De broker, de abonnementen en de acties stelt u in via Instellingen › Algemeen › MQTT.",
       "Actions to show, by their IDs, separated by commas (Settings › General › MQTT › Actions)": "Acties om te tonen, op hun ID, gescheiden door komma's (Instellingen › Algemeen › MQTT › Acties)",
@@ -9678,9 +9765,6 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "The local LLM router: which models are loaded, the requests in flight, requests and tokens for today, and the generation speed. The server address is set in Settings › General › llama-swap.": "De lokale LLM-router: geladen modellen, actieve verzoeken, verzoeken en tokens van vandaag, en gegenereersnelheid. Het serveradres stel je in onder Instellingen › Algemeen › llama-swap.",
       "Only this category (its category in Settings; empty = all)": "Alleen deze categorie (de categorie in Instellingen; leeg = alle)",
       "Claude Code / Codex / Grok / Cursor / OpenCode / Antigravity sessions: working, waiting, idle.": "Claude Code / Codex / Grok / Cursor / OpenCode / Antigravity sessies: werken, wachten, inactief.",
-      "1": "1",
-      "2": "2",
-      "3": "3",
       "90-second history chart.": "90-seconden geschiedenis grafiek.",
       "A classic clock face; optionally for another time zone.": "Een klassieke wijzerplaat; optioneel voor een andere tijdzone.",
       "A focus timer, what is next on the calendar, the AI sessions and your quota.": "Een focus timer, wat er nu op de agenda staat, de AI sessies en je quota.",
@@ -10409,7 +10493,13 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Pages (none ticked = all)": "Pagina's (niets aangevinkt = alle)",
       "Plex playlists": "Plex-afspeellijsten",
       "Start configured Plex playlists on a Plex player.": "Start ingestelde Plex-afspeellijsten op een Plex-speler.",
-      "Plex playlists (none ticked = all)": "Plex-afspeellijsten (geen aangevinkt = alle)"
+      "Plex playlists (none ticked = all)": "Plex-afspeellijsten (geen aangevinkt = alle)",
+      "Allow opening the channel in Discord from the phone": "Openen van het kanaal in Discord vanaf de telefoon toestaan",
+      "Discord quick view": "Discord-snelweergave",
+      "Recent messages from the active voice channel or the chat chosen in the Discord widget at a glance, with optional Open in Discord (needs the Discord app on the PC and Show Discord chat turned on).": "Recente berichten uit het actieve spraakkanaal of de in de Discord-widget gekozen chat in één oogopslag, optioneel met Openen in Discord (vereist de Discord-app op de pc en Discord-chat ingeschakeld).",
+      "Discord ping ticker": "Discord-meldingenbalk",
+      "A compact cycling ticker bar for recent Discord DMs and mentions, with next and clear controls (needs the Discord app on the PC).": "Een compacte balk die recente Discord-DM's en vermeldingen afwisselt, met knoppen voor volgende en wissen (vereist de Discord-app op de pc).",
+      "Hide when there are no recent pings (the widgets next to it take its place)": "Verbergen als er geen recente meldingen zijn (aangrenzende widgets nemen de ruimte in)"
     },
     "panel": {
       "Last message": "Laatste bericht",
@@ -11426,9 +11516,18 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.idx.clear": "Wyczyść",
       "s.idx.on": "Włączone",
       "s.idx.off": "Wyłączone",
-      "s.idx.unset": "Nie ustawiono"
+      "s.idx.unset": "Nie ustawiono",
+      "w.discord.allClear": "Wszystko wyczyszczone · brak ostatnich powiadomień",
+      "w.discord.markRead": "Oznacz jako przeczytane",
+      "w.discord.nextPing": "Następna wzmianka",
+      "w.discord.unread": "{n} nieprzeczyt.",
+      "w.discord.clear": "Wyczyść",
+      "w.discord.dmCount": "PW {n}"
     },
     "catalog": {
+      "1": "1",
+      "2": "2",
+      "3": "3",
       "MQTT": "MQTT",
       "The MQTT connection's state and the time of its last message, the values your subscriptions put into pushed values and, if you allow it, buttons, toggles and sliders for the actions set on the computer. The broker, the subscriptions and the actions are set in Settings › General › MQTT.": "Stan połączenia MQTT i czas ostatniej wiadomości, wartości, które Twoje subskrypcje zapisują jako wartości wysłane, oraz — jeśli na to zezwolisz — przyciski, przełączniki i suwaki dla akcji ustawionych na komputerze. Brokera, subskrypcje i akcje ustawia się w Ustawienia › Ogólne › MQTT.",
       "Actions to show, by their IDs, separated by commas (Settings › General › MQTT › Actions)": "Akcje do pokazania, według ich ID, oddzielone przecinkami (Ustawienia › Ogólne › MQTT › Akcje)",
@@ -11438,9 +11537,6 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "The local LLM router: which models are loaded, the requests in flight, requests and tokens for today, and the generation speed. The server address is set in Settings › General › llama-swap.": "Lokalny router LLM: załadowane modele, trwające żądania, żądania i tokeny z dziś, a także prędkość generowania. Adres serwera ustala się w Ustawieniach › Ogólne › llama-swap.",
       "Only this category (its category in Settings; empty = all)": "Tylko ta kategoria (jej kategoria w Ustawieniach; puste = wszystkie)",
       "Claude Code / Codex / Grok / Cursor / OpenCode / Antigravity sessions: working, waiting, idle.": "Sesje Claude Code / Codex / Grok / Cursor / OpenCode / Antigravity: praca, oczekiwanie, bezczynność.",
-      "1": "1",
-      "2": "2",
-      "3": "3",
       "90-second history chart.": "90-sekundowy wykres historii.",
       "A classic clock face; optionally for another time zone.": "Klasyczna tarcza zegara; opcjonalnie dla innej strefy czasowej.",
       "A focus timer, what is next on the calendar, the AI sessions and your quota.": "Timer skupienia, co jest następne w kalendarzu, sesji AI i kwoty.",
@@ -12169,7 +12265,13 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Pages (none ticked = all)": "Strony (żadna nie zaznaczona = wszystkie)",
       "Plex playlists": "Playlisty Plex",
       "Start configured Plex playlists on a Plex player.": "Uruchamia skonfigurowane playlisty Plex w odtwarzaczu Plex.",
-      "Plex playlists (none ticked = all)": "Playlisty Plex (żadna zaznaczona = wszystkie)"
+      "Plex playlists (none ticked = all)": "Playlisty Plex (żadna zaznaczona = wszystkie)",
+      "Allow opening the channel in Discord from the phone": "Zezwól na otwieranie kanału w Discord z telefonu",
+      "Discord quick view": "Szybki podgląd Discord",
+      "Recent messages from the active voice channel or the chat chosen in the Discord widget at a glance, with optional Open in Discord (needs the Discord app on the PC and Show Discord chat turned on).": "Ostatnie wiadomości z aktywnego kanału głosowego lub czatu wybranego w widżecie Discorda w skrócie, z opcjonalnym Otwórz w Discordzie (wymaga aplikacji Discord na PC i włączonego czatu Discord).",
+      "Discord ping ticker": "Pasek powiadomień Discord",
+      "A compact cycling ticker bar for recent Discord DMs and mentions, with next and clear controls (needs the Discord app on the PC).": "Kompaktowy pasek przełączający ostatnie wiadomości prywatne i wzmianki z Discorda, z przyciskami dalej i wyczyść (wymaga aplikacji Discord na PC).",
+      "Hide when there are no recent pings (the widgets next to it take its place)": "Ukryj, gdy nie ma ostatnich powiadomień (sąsiednie widżety zajmą jego miejsce)"
     },
     "panel": {
       "Last message": "Ostatnia wiadomość",
@@ -13186,9 +13288,18 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.idx.clear": "Очистить",
       "s.idx.on": "Включено",
       "s.idx.off": "Выключено",
-      "s.idx.unset": "Не задано"
+      "s.idx.unset": "Не задано",
+      "w.discord.allClear": "Всё чисто · нет недавних уведомлений",
+      "w.discord.markRead": "Отметить прочитанным",
+      "w.discord.nextPing": "Следующее уведомление",
+      "w.discord.unread": "{n} непрочит.",
+      "w.discord.clear": "Очистить",
+      "w.discord.dmCount": "ЛС {n}"
     },
     "catalog": {
+      "1": "1",
+      "2": "2",
+      "3": "3",
       "MQTT": "MQTT",
       "The MQTT connection's state and the time of its last message, the values your subscriptions put into pushed values and, if you allow it, buttons, toggles and sliders for the actions set on the computer. The broker, the subscriptions and the actions are set in Settings › General › MQTT.": "Состояние подключения MQTT и время последнего сообщения, значения, которые ваши подписки записывают в присланные значения, и, если вы разрешите, кнопки, переключатели и ползунки для действий, настроенных на компьютере. Брокер, подписки и действия настраиваются в Настройки › Общие › MQTT.",
       "Actions to show, by their IDs, separated by commas (Settings › General › MQTT › Actions)": "Показываемые действия по их ID, через запятую (Настройки › Общие › MQTT › Действия)",
@@ -13198,9 +13309,6 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "The local LLM router: which models are loaded, the requests in flight, requests and tokens for today, and the generation speed. The server address is set in Settings › General › llama-swap.": "Локальный LLM-роутер: загруженные модели, текущие запросы, запросы и токены за сегодня, а также скорость генерации. Адрес сервера задаётся в Настройки › Общие › llama-swap.",
       "Only this category (its category in Settings; empty = all)": "Только эта категория (как в настройках; пусто = все)",
       "Claude Code / Codex / Grok / Cursor / OpenCode / Antigravity sessions: working, waiting, idle.": "Сеансы Claude Code / Codex / Grok / Cursor / OpenCode / Antigravity: работающие, ожидающие, неактивные.",
-      "1": "1",
-      "2": "2",
-      "3": "3",
       "90-second history chart.": "График за последние 90 секунд.",
       "A classic clock face; optionally for another time zone.": "Классический циферблат; можно показать другой часовой пояс.",
       "A focus timer, what is next on the calendar, the AI sessions and your quota.": "Таймер работы, ближайшее событие календаря, сеансы ИИ и ваша квота.",
@@ -14026,7 +14134,13 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "No LAN or Tailscale address found": "Не найден адрес в локальной сети или Tailscale",
       "Save first: {title} is not on the phone yet": "Сначала сохраните: страницы «{title}» ещё нет на телефоне",
       "Showing {title} on the phone": "Показываю «{title}» на телефоне",
-      "this page": "эта страница"
+      "this page": "эта страница",
+      "Allow opening the channel in Discord from the phone": "Разрешить открытие канала в Discord с телефона",
+      "Discord quick view": "Быстрый просмотр Discord",
+      "Recent messages from the active voice channel or the chat chosen in the Discord widget at a glance, with optional Open in Discord (needs the Discord app on the PC and Show Discord chat turned on).": "Последние сообщения из активного голосового канала или чата, выбранного в виджете Discord, с опцией «Открыть в Discord» (требуется приложение Discord на ПК и включённый чат Discord).",
+      "Discord ping ticker": "Лента упоминаний Discord",
+      "A compact cycling ticker bar for recent Discord DMs and mentions, with next and clear controls (needs the Discord app on the PC).": "Компактная строка с прокруткой недавних личных сообщений и упоминаний Discord, с кнопками «Далее» и «Очистить» (требуется приложение Discord на ПК).",
+      "Hide when there are no recent pings (the widgets next to it take its place)": "Скрывать, когда нет недавних уведомлений (соседние виджеты займут его место)"
     },
     "panel": {
       "Last message": "Последнее сообщение",
@@ -14593,9 +14707,18 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.idx.clear": "Εκκαθάριση",
       "s.idx.on": "Ενεργό",
       "s.idx.off": "Ανενεργό",
-      "s.idx.unset": "Μη ορισμένο"
+      "s.idx.unset": "Μη ορισμένο",
+      "w.discord.allClear": "Όλα καθαρά · καμία πρόσφατη ειδοποίηση",
+      "w.discord.markRead": "Σήμανση ως αναγνωσμένο",
+      "w.discord.nextPing": "Επόμενη ειδοποίηση",
+      "w.discord.unread": "{n} αδιάβαστα",
+      "w.discord.clear": "Εκκαθάριση",
+      "w.discord.dmCount": "Μήν. {n}"
     },
     "catalog": {
+      "1": "1",
+      "2": "2",
+      "3": "3",
       "MQTT": "MQTT",
       "The MQTT connection's state and the time of its last message, the values your subscriptions put into pushed values and, if you allow it, buttons, toggles and sliders for the actions set on the computer. The broker, the subscriptions and the actions are set in Settings › General › MQTT.": "Η κατάσταση της σύνδεσης MQTT και η ώρα του τελευταίου μηνύματος, οι τιμές που βάζουν οι εγγραφές σας στις ωθημένες τιμές και, αν το επιτρέψετε, κουμπιά, διακόπτες και ρυθμιστικά για τις ενέργειες που ορίζονται στον υπολογιστή. Ο broker, οι εγγραφές και οι ενέργειες ορίζονται στις Ρυθμίσεις › Γενικά › MQTT.",
       "Actions to show, by their IDs, separated by commas (Settings › General › MQTT › Actions)": "Ενέργειες προς εμφάνιση, με τα ID τους, χωρισμένα με κόμματα (Ρυθμίσεις › Γενικά › MQTT › Ενέργειες)",
@@ -14603,9 +14726,6 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Keys of the pushed values to show, separated by commas (the keys of your MQTT subscriptions)": "Κλειδιά των ωθημένων τιμών που εμφανίζονται, χωρισμένα με κόμματα (τα κλειδιά των εγγραφών σας MQTT)",
       "llama-swap": "llama-swap",
       "The local LLM router: which models are loaded, the requests in flight, requests and tokens for today, and the generation speed. The server address is set in Settings › General › llama-swap.": "Ο τοπικός δρομολογητής LLM: ποια μοντέλα είναι φορτωμένα, ποιες αιτήσεις βρίσκονται εν εξελίξει, αιτήσεις και tokens για σήμερα, και η ταχύτητα παραγωγής. Η διεύθυνση του διακομιστή ρυθμίζεται στις Ρυθμίσεις › Γενικά › llama-swap.",
-      "1": "1",
-      "2": "2",
-      "3": "3",
       "Control the PC cursor, tap to click, hold to drag, edge scroll bar, two fingers to right-click and scroll (Windows and Linux).": "Ελέγξτε τον δρομέα του υπολογιστή, πατήστε για να κάνετε κλικ, κρατήστε πατημένο για να σύρετε, γραμμή κύλισης άκρης, δύο δάχτυλα για δεξί κλικ και κύλιση (Windows και Linux).",
       "Lights up while the microphone or camera is in use (Windows, Linux), OBS records or streams, or a pushed value is on.": "Ανάβει όταν το μικρόφωνο ή η κάμερα είναι σε χρήση (Windows , Linux), OBS καταγράφει ή ρέει, ή μια τιμή που έχει ωθηθεί είναι ενεργοποιημένη.",
       "Sound volume (%)": "Ήχος όγκου (%)",
@@ -14617,7 +14737,13 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Pages (none ticked = all)": "Σελίδες (καμία επιλεγμένη = όλες)",
       "Plex playlists": "Λίστες Plex",
       "Start configured Plex playlists on a Plex player.": "Ξεκινά τις λίστες αναπαραγωγής Plex που έχεις ρυθμίσει σε έναν αναπαραγωγέα Plex.",
-      "Plex playlists (none ticked = all)": "Λίστες Plex (καμία επιλεγμένη = όλες)"
+      "Plex playlists (none ticked = all)": "Λίστες Plex (καμία επιλεγμένη = όλες)",
+      "Allow opening the channel in Discord from the phone": "Να επιτρέπεται το άνοιγμα του καναλιού στο Discord από το τηλέφωνο",
+      "Discord quick view": "Γρήγορη προβολή Discord",
+      "Recent messages from the active voice channel or the chat chosen in the Discord widget at a glance, with optional Open in Discord (needs the Discord app on the PC and Show Discord chat turned on).": "Πρόσφατα μηνύματα από το ενεργό φωνητικό κανάλι ή τη συνομιλία που επιλέχθηκε στο γραφικό στοιχείο Discord με μια ματιά, με προαιρετικό Άνοιγμα στο Discord (απαιτεί την εφαρμογή Discord στον υπολογιστή και ενεργή συνομιλία Discord).",
+      "Discord ping ticker": "Γραμμή ειδοποιήσεων Discord",
+      "A compact cycling ticker bar for recent Discord DMs and mentions, with next and clear controls (needs the Discord app on the PC).": "Συμπαγής γραμμή κύλισης για πρόσφατα προσωπικά μηνύματα και αναφορές Discord, με κουμπιά επόμενο και εκκαθάριση (απαιτεί την εφαρμογή Discord στον υπολογιστή).",
+      "Hide when there are no recent pings (the widgets next to it take its place)": "Απόκρυψη όταν δεν υπάρχουν πρόσφατες ειδοποιήσεις (τα διπλανά γραφικά παίρνουν τη θέση της)"
     },
     "panel": {
       "Last message": "Τελευταίο μήνυμα",
@@ -15161,9 +15287,18 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.idx.clear": "Xóa",
       "s.idx.on": "Bật",
       "s.idx.off": "Tắt",
-      "s.idx.unset": "Chưa đặt"
+      "s.idx.unset": "Chưa đặt",
+      "w.discord.allClear": "Đã dọn sạch · không có thông báo gần đây",
+      "w.discord.markRead": "Đánh dấu đã đọc",
+      "w.discord.nextPing": "Thông báo tiếp theo",
+      "w.discord.unread": "{n} chưa đọc",
+      "w.discord.clear": "Xóa",
+      "w.discord.dmCount": "TN {n}"
     },
     "catalog": {
+      "1": "1",
+      "2": "2",
+      "3": "3",
       "MQTT": "MQTT",
       "The MQTT connection's state and the time of its last message, the values your subscriptions put into pushed values and, if you allow it, buttons, toggles and sliders for the actions set on the computer. The broker, the subscriptions and the actions are set in Settings › General › MQTT.": "Trạng thái kết nối MQTT và thời điểm của tin nhắn cuối cùng, các giá trị mà các đăng ký của bạn đưa vào giá trị được đẩy và, nếu bạn cho phép, các nút, công tắc và thanh trượt cho các hành động đặt trên máy tính. Broker, các đăng ký và hành động được đặt trong Cài đặt › Chung › MQTT.",
       "Actions to show, by their IDs, separated by commas (Settings › General › MQTT › Actions)": "Hành động hiển thị, theo ID, cách nhau bằng dấu phẩy (Cài đặt › Chung › MQTT › Hành động)",
@@ -15171,9 +15306,6 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Keys of the pushed values to show, separated by commas (the keys of your MQTT subscriptions)": "Khóa của các giá trị được đẩy cần hiển thị, cách nhau bằng dấu phẩy (khóa của các đăng ký MQTT của bạn)",
       "llama-swap": "llama-swap",
       "The local LLM router: which models are loaded, the requests in flight, requests and tokens for today, and the generation speed. The server address is set in Settings › General › llama-swap.": "Bộ định tuyến LLM cục bộ: mô hình nào đang tải, các yêu cầu đang chạy, yêu cầu và token hôm nay, cùng tốc độ sinh. Địa chỉ máy chủ được đặt trong Cài đặt › Chung › llama-swap.",
-      "1": "1",
-      "2": "2",
-      "3": "3",
       "Control the PC cursor, tap to click, hold to drag, edge scroll bar, two fingers to right-click and scroll (Windows and Linux).": "Kiểm soát con trỏ PC, nhấn để click, giữ để kéo, thanh cuộn cạnh, hai ngón tay để click phải và cuộn (Windows và Linux).",
       "Lights up while the microphone or camera is in use (Windows, Linux), OBS records or streams, or a pushed value is on.": "Đèn sáng khi microphone hoặc camera đang được sử dụng (Windows, Linux), OBS ghi lại hoặc truyền đi, hoặc một giá trị đẩy được bật.",
       "Sound volume (%)": "Độ lớn âm thanh (%)",
@@ -15185,7 +15317,13 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Pages (none ticked = all)": "Trang (không chọn = tất cả)",
       "Plex playlists": "Danh sách phát Plex",
       "Start configured Plex playlists on a Plex player.": "Phát các danh sách phát Plex đã cấu hình trên trình phát Plex.",
-      "Plex playlists (none ticked = all)": "Danh sách phát Plex (không chọn = tất cả)"
+      "Plex playlists (none ticked = all)": "Danh sách phát Plex (không chọn = tất cả)",
+      "Allow opening the channel in Discord from the phone": "Cho phép mở kênh trong Discord từ điện thoại",
+      "Discord quick view": "Tin nhắn nhanh Discord",
+      "Recent messages from the active voice channel or the chat chosen in the Discord widget at a glance, with optional Open in Discord (needs the Discord app on the PC and Show Discord chat turned on).": "Tin nhắn gần đây từ kênh thoại đang hoạt động hoặc đoạn trò chuyện đã chọn trong widget Discord trong nháy mắt, với tùy chọn Mở trong Discord (cần ứng dụng Discord trên PC và bật trò chuyện Discord).",
+      "Discord ping ticker": "Thanh thông báo Discord",
+      "A compact cycling ticker bar for recent Discord DMs and mentions, with next and clear controls (needs the Discord app on the PC).": "Thanh gọn tự chuyển đổi cho tin nhắn trực tiếp và lượt nhắc Discord gần đây, có nút tiếp và xóa (cần ứng dụng Discord trên PC).",
+      "Hide when there are no recent pings (the widgets next to it take its place)": "Ẩn khi không có thông báo gần đây (các widget bên cạnh sẽ lấp chỗ trống)"
     },
     "panel": {
       "Last message": "Tin nhắn cuối",
@@ -16202,9 +16340,18 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.idx.clear": "清除",
       "s.idx.on": "开启",
       "s.idx.off": "关闭",
-      "s.idx.unset": "未设置"
+      "s.idx.unset": "未设置",
+      "w.discord.allClear": "已清空 · 没有近期提醒",
+      "w.discord.markRead": "标记已读",
+      "w.discord.nextPing": "下一条提醒",
+      "w.discord.unread": "{n} 条未读",
+      "w.discord.clear": "清除",
+      "w.discord.dmCount": "私信 {n}"
     },
     "catalog": {
+      "1": "1",
+      "2": "2",
+      "3": "3",
       "MQTT": "MQTT",
       "The MQTT connection's state and the time of its last message, the values your subscriptions put into pushed values and, if you allow it, buttons, toggles and sliders for the actions set on the computer. The broker, the subscriptions and the actions are set in Settings › General › MQTT.": "MQTT 连接的状态和最后一条消息的时间、你的订阅放进推送值中的值，以及（如果你允许）用于电脑上所设操作的按钮、开关和滑块。broker、订阅和操作在 设置 › 常规 › MQTT 中设置。",
       "Actions to show, by their IDs, separated by commas (Settings › General › MQTT › Actions)": "要显示的操作，按 ID，用逗号分隔（设置 › 常规 › MQTT › 操作）",
@@ -16214,9 +16361,6 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "The local LLM router: which models are loaded, the requests in flight, requests and tokens for today, and the generation speed. The server address is set in Settings › General › llama-swap.": "本地 LLM 路由器：当前加载的模型、进行中的请求、今日的请求数和 令牌数，以及生成速度。服务器地址在设置 › 常规 › llama-swap 中设置。",
       "Only this category (its category in Settings; empty = all)": "仅此分类（设置中的分类；留空 = 全部）",
       "Claude Code / Codex / Grok / Cursor / OpenCode / Antigravity sessions: working, waiting, idle.": "Claude Code / Codex / Grok / Cursor / OpenCode / Antigravity 会话：运行中、等待中、空闲。",
-      "1": "1",
-      "2": "2",
-      "3": "3",
       "90-second history chart.": "90 秒历史图表。",
       "A classic clock face; optionally for another time zone.": "经典表盘；也可选择其他时区。",
       "A focus timer, what is next on the calendar, the AI sessions and your quota.": "专注计时器、日历下一日程、AI 会话和配额。",
@@ -16945,7 +17089,13 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Pages (none ticked = all)": "页面（不勾选 = 全部）",
       "Plex playlists": "Plex 播放列表",
       "Start configured Plex playlists on a Plex player.": "在 Plex 播放器上启动已配置的播放列表。",
-      "Plex playlists (none ticked = all)": "Plex 播放列表（未勾选 = 全部）"
+      "Plex playlists (none ticked = all)": "Plex 播放列表（未勾选 = 全部）",
+      "Allow opening the channel in Discord from the phone": "允许从手机在 Discord 中打开该频道",
+      "Discord quick view": "Discord 快捷消息",
+      "Recent messages from the active voice channel or the chat chosen in the Discord widget at a glance, with optional Open in Discord (needs the Discord app on the PC and Show Discord chat turned on).": "一目了然查看当前语音频道或 Discord 小组件中所选聊天的最新消息，支持可选的在 Discord 中打开（需要电脑上的 Discord 应用并开启 Discord 聊天）。",
+      "Discord ping ticker": "Discord 提醒滚动条",
+      "A compact cycling ticker bar for recent Discord DMs and mentions, with next and clear controls (needs the Discord app on the PC).": "轮播近期 Discord 私信和提及的紧凑横条，带下一条和清除按钮（需要电脑上的 Discord 应用）。",
+      "Hide when there are no recent pings (the widgets next to it take its place)": "没有近期提醒时隐藏（相邻小组件会占据其位置）"
     },
     "panel": {
       "Last message": "最后一条消息",

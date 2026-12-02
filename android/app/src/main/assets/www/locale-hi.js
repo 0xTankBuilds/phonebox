@@ -308,7 +308,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.discord.screenShare": "फ़ोन से Discord स्क्रीन शेयर शुरू और बंद करें",
       "s.discord.screenShareHint": "Discord से स्क्रीन शेयर शुरू करने की अनुमति माँगता है, इसलिए Discord आपसे PhoneBox को एक बार फिर स्वीकृत करने को कहेगा। फ़ोन पर शेयर व्यू खुला रहने तक PhoneBox इस कंप्यूटर पर विंडो वाले ऐप दिखाता है (केवल नाम)। Discord तय करता है कि वह सीधे क्या शेयर कर सकता है; बाकी के लिए कंप्यूटर पर उसका चयनकर्ता इस्तेमाल करें। नियंत्रण चालू वाला Discord विजेट भी चाहिए।",
       "s.discord.chat": "फ़ोन पर Discord चैट और नए संदेश के बिंदु दिखाएँ (केवल पढ़ने के लिए)",
-      "s.discord.chatHint": "विजेट में खोले गए चैनलों का पाठ फ़ोन पर भेजता है। Discord से संदेश पढ़ने की अनुमति माँगता है, इसलिए Discord आपसे PhoneBox को एक बार फिर स्वीकृत करने को कहेगा। पाठ केवल मेमोरी में रहता है (कभी फ़ाइल या लॉग में नहीं) और Discord के डिस्कनेक्ट होने या इसे बंद करने पर चला जाता है। मना करने पर केवल चैट बंद रहती है।",
+      "s.discord.chatHint": "Discord विजेट में खोले गए चैनलों का पाठ — और जब Discord त्वरित दृश्य स्क्रीन पर हो, तब चुनी गई चैट या आपके सक्रिय वॉइस चैनल या कॉल का पाठ — फ़ोन पर भेजता है। Discord से संदेश पढ़ने की अनुमति माँगता है, इसलिए Discord आपसे PhoneBox को एक बार फिर स्वीकृत करने को कहेगा। पाठ केवल मेमोरी में रहता है (कभी फ़ाइल या लॉग में नहीं) और Discord के डिस्कनेक्ट होने या इसे बंद करने पर चला जाता है। मना करने पर केवल चैट बंद रहती है।",
       "w.steam.turnOn": "विन्यास › सामान्य में Steam को जोड़ें",
       "w.steam.stale": "Steam ताज़ा करना असफल; पुराने डाटा दिखा रहा है",
       "w.steam.onlineCount": "{online} ऑनलाइन {total} दोस्त",
@@ -1214,9 +1214,18 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.idx.clear": "साफ़ करें",
       "s.idx.on": "चालू",
       "s.idx.off": "बंद",
-      "s.idx.unset": "सेट नहीं"
+      "s.idx.unset": "सेट नहीं",
+      "w.discord.allClear": "सब साफ़ · कोई हालिया सूचना नहीं",
+      "w.discord.markRead": "पढ़ा हुआ चिह्नित करें",
+      "w.discord.nextPing": "अगली सूचना",
+      "w.discord.unread": "{n} अपठित",
+      "w.discord.clear": "साफ़ करें",
+      "w.discord.dmCount": "DM {n}"
     },
     "catalog": {
+      "1": "1",
+      "2": "2",
+      "3": "3",
       "MQTT": "MQTT",
       "The MQTT connection's state and the time of its last message, the values your subscriptions put into pushed values and, if you allow it, buttons, toggles and sliders for the actions set on the computer. The broker, the subscriptions and the actions are set in Settings › General › MQTT.": "MQTT कनेक्शन की स्थिति और उसके आख़िरी संदेश का समय, वे मान जो आपके सब्सक्रिप्शन पुश किए गए मानों में रखते हैं, और अनुमति देने पर कंप्यूटर पर सेट की गई क्रियाओं के लिए बटन, टॉगल और स्लाइडर। ब्रोकर, सब्सक्रिप्शन और क्रियाएँ सेटिंग्स › सामान्य › MQTT में सेट होती हैं।",
       "Actions to show, by their IDs, separated by commas (Settings › General › MQTT › Actions)": "दिखाने के लिए क्रियाएँ, उनकी ID से, कॉमा से अलग (सेटिंग्स › सामान्य › MQTT › क्रियाएँ)",
@@ -1226,9 +1235,6 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "The local LLM router: which models are loaded, the requests in flight, requests and tokens for today, and the generation speed. The server address is set in Settings › General › llama-swap.": "स्थानीय LLM रूटर: कौन से मॉडल लोड हैं, चल रहे अनुरोध, आज के अनुरोध और टोकन, और जनरेशन गति। सर्वर पता सेटिंग › सामान्य › llama-swap में सेट होता है।",
       "Only this category (its category in Settings; empty = all)": "केवल यह श्रेणी (सेटिंग्स में इसकी श्रेणी; खाली = सभी)",
       "Claude Code / Codex / Grok / Cursor / OpenCode / Antigravity sessions: working, waiting, idle.": "Claude Code / Codex / Grok / कर्सर / OpenCode / Antigravity सत्र: कार्यरत, प्रतीक्षारत, निष्क्रिय.",
-      "1": "1",
-      "2": "2",
-      "3": "3",
       "90-second history chart.": "90 सेकंड इतिहास चार्ट.",
       "A classic clock face; optionally for another time zone.": "एक क्लासिक घड़ी चेहरा; वैकल्पिक अन्य समय क्षेत्र के लिए.",
       "A focus timer, what is next on the calendar, the AI sessions and your quota.": "एक फोकस टाइमर, क्या है अगला कैलेंडर पर, AI सत्र और अपने कोटा.",
@@ -1972,7 +1978,13 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Pages (none ticked = all)": "पृष्ठ (कोई न चुना हो = सभी)",
       "Plex playlists": "Plex प्लेलिस्ट",
       "Start configured Plex playlists on a Plex player.": "Plex प्लेयर पर कॉन्फ़िगर की गई Plex प्लेलिस्ट शुरू करें।",
-      "Plex playlists (none ticked = all)": "Plex प्लेलिस्ट (कोई चयनित नहीं = सभी)"
+      "Plex playlists (none ticked = all)": "Plex प्लेलिस्ट (कोई चयनित नहीं = सभी)",
+      "Allow opening the channel in Discord from the phone": "फ़ोन से Discord में चैनल खोलने की अनुमति दें",
+      "Discord quick view": "Discord त्वरित दृश्य",
+      "Recent messages from the active voice channel or the chat chosen in the Discord widget at a glance, with optional Open in Discord (needs the Discord app on the PC and Show Discord chat turned on).": "सक्रिय वॉइस चैनल या Discord विजेट में चुनी गई चैट के ताज़ा संदेश एक नज़र में, वैकल्पिक Discord में खोलें के साथ (PC पर Discord ऐप और Discord चैट चालू होना आवश्यक है)।",
+      "Discord ping ticker": "Discord पिंग टिकर",
+      "A compact cycling ticker bar for recent Discord DMs and mentions, with next and clear controls (needs the Discord app on the PC).": "हालिया Discord DM और उल्लेखों के बीच घूमने वाली कॉम्पैक्ट पट्टी, अगला और साफ़ करें नियंत्रण के साथ (PC पर Discord ऐप आवश्यक है)।",
+      "Hide when there are no recent pings (the widgets next to it take its place)": "कोई हालिया सूचना न होने पर छिपाएँ (पास के विजेट इसकी जगह ले लेंगे)"
     },
     "panel": {
       "Last message": "आख़िरी संदेश",

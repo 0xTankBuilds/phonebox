@@ -308,7 +308,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.discord.screenShare": "スマホから Discord の画面共有を開始・停止",
       "s.discord.screenShareHint": "Discord に画面共有を開始する権限を求めるため、Discord で PhoneBox をもう一度承認するよう求められます。スマホで共有画面を開いている間、PhoneBox はこのコンピューターでウィンドウのあるアプリを一覧にします（名前のみ）。直接共有できるかは Discord が決めます。それ以外はコンピューターで Discord の選択画面を使ってください。操作をオンにした Discord ウィジェットも必要です。",
       "s.discord.chat": "Discord のチャットと新着メッセージの印をスマホに表示（読み取り専用）",
-      "s.discord.chatHint": "ウィジェットで開いたチャンネルのテキストをスマホに送ります。Discord にメッセージを読む権限を求めるため、Discord で PhoneBox をもう一度承認するよう求められます。テキストはメモリにだけ保持され（ファイルやログには書きません）、Discord が切断されるかこの設定をオフにすると消えます。拒否した場合は、チャットだけがオフのままになります。",
+      "s.discord.chatHint": "Discord ウィジェットで開いたチャンネルのテキスト、および Discord クイックビューが画面に表示されている間は選択中のチャットや参加中のボイスチャンネル・通話のテキストをスマホに送ります。Discord にメッセージを読む権限を求めるため、Discord で PhoneBox をもう一度承認するよう求められます。テキストはメモリにだけ保持され（ファイルやログには書きません）、Discord が切断されるかこの設定をオフにすると消えます。拒否した場合は、チャットだけがオフのままになります。",
       "w.steam.turnOn": "設定 › 一般の中で Steam を接続",
       "w.steam.stale": "Steam の更新に失敗しました。古いデータを表示しています",
       "w.steam.onlineCount": "{online} オンラインで {total} 友達だ",
@@ -1214,9 +1214,18 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.idx.clear": "クリア",
       "s.idx.on": "オン",
       "s.idx.off": "オフ",
-      "s.idx.unset": "未設定"
+      "s.idx.unset": "未設定",
+      "w.discord.allClear": "通知なし · 最近のピンはありません",
+      "w.discord.markRead": "既読にする",
+      "w.discord.nextPing": "次の通知",
+      "w.discord.unread": "未読 {n} 件",
+      "w.discord.clear": "クリア",
+      "w.discord.dmCount": "DM {n}"
     },
     "catalog": {
+      "1": "1",
+      "2": "2",
+      "3": "3",
       "MQTT": "MQTT",
       "The MQTT connection's state and the time of its last message, the values your subscriptions put into pushed values and, if you allow it, buttons, toggles and sliders for the actions set on the computer. The broker, the subscriptions and the actions are set in Settings › General › MQTT.": "MQTT 接続の状態と最後のメッセージの時刻、購読がプッシュ値に入れた値、そして許可すれば、コンピューターで設定したアクションのボタン、トグル、スライダーを表示します。ブローカー、購読、アクションは「設定 › 一般 › MQTT」で設定します。",
       "Actions to show, by their IDs, separated by commas (Settings › General › MQTT › Actions)": "表示するアクション (ID、カンマ区切り。設定 › 一般 › MQTT › アクション)",
@@ -1226,9 +1235,6 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "The local LLM router: which models are loaded, the requests in flight, requests and tokens for today, and the generation speed. The server address is set in Settings › General › llama-swap.": "ローカル LLM ルーター: ロード済みのモデル、実行中のリクエスト、本日のリクエスト数とトークン数、生成速度。サーバーアドレスは「設定 › 全般 › llama-swap」で設定します。",
       "Only this category (its category in Settings; empty = all)": "このカテゴリのみ（設定でのカテゴリ。空欄 = すべて）",
       "Claude Code / Codex / Grok / Cursor / OpenCode / Antigravity sessions: working, waiting, idle.": "Claude Code / Codex / Grok / カーソル / OpenCode / Antigravity セッション: 作業中、待機中、無効",
-      "1": "1",
-      "2": "2",
-      "3": "3",
       "90-second history chart.": "90秒の歴史チャート",
       "A classic clock face; optionally for another time zone.": "古典的な時計の表面;他のタイムゾーンはオプションです。",
       "A focus timer, what is next on the calendar, the AI sessions and your quota.": "フォーカスタイマー カレンダーの次の日 AIセッションとクオタ",
@@ -1972,7 +1978,13 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Pages (none ticked = all)": "ページ（未選択 = すべて）",
       "Plex playlists": "Plex プレイリスト",
       "Start configured Plex playlists on a Plex player.": "設定済みの Plex プレイリストを Plex プレーヤーで再生します。",
-      "Plex playlists (none ticked = all)": "Plex プレイリスト（未選択 = すべて）"
+      "Plex playlists (none ticked = all)": "Plex プレイリスト（未選択 = すべて）",
+      "Allow opening the channel in Discord from the phone": "スマートフォンから Discord でチャンネルを開くことを許可",
+      "Discord quick view": "Discord クイックビュー",
+      "Recent messages from the active voice channel or the chat chosen in the Discord widget at a glance, with optional Open in Discord (needs the Discord app on the PC and Show Discord chat turned on).": "参加中のボイスチャンネルまたは Discord ウィジェットで選んだチャットの最新メッセージを一目で表示し、任意で Discord で開けます（PC の Discord アプリと Discord チャットの有効化が必要です）。",
+      "Discord ping ticker": "Discord 通知ティッカー",
+      "A compact cycling ticker bar for recent Discord DMs and mentions, with next and clear controls (needs the Discord app on the PC).": "最近の Discord DM やメンションを切り替え表示するコンパクトバー。次へ・クリア操作付き（PC の Discord アプリが必要です）。",
+      "Hide when there are no recent pings (the widgets next to it take its place)": "最近の通知がないときは隠す（隣のウィジェットがその場所を使います）"
     },
     "panel": {
       "Last message": "最後のメッセージ",

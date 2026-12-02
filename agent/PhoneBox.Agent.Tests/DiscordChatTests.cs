@@ -16,11 +16,12 @@ public sealed class DiscordChatTests : IDisposable
     public void Dispose() { try { Directory.Delete(_dir, recursive: true); } catch { } }
 
     private ConfigStore Store(bool chat, bool control = true, bool pageEnabled = true, bool widget = true, bool? notifications = null,
-        bool allowControl = false, string secret = "s")
+        bool allowControl = false, string secret = "s", string widgetType = "discord", bool? text = null)
     {
         var options = new Dictionary<string, object> { ["control"] = control };
         if (notifications is { } n) options["notifications"] = n;
-        object[] widgets = widget ? [new { id = "d", type = "discord", x = 0, y = 0, w = 4, h = 5, options }] : [];
+        if (text is { } tx) options["text"] = tx;
+        object[] widgets = widget ? [new { id = "d", type = widgetType, x = 0, y = 0, w = 4, h = 5, options }] : [];
         File.WriteAllText(ConfigPath, JsonSerializer.Serialize(new
         {
             discord = new { enabled = true, clientId = "1", clientSecret = secret, chat, allowControl },
@@ -87,9 +88,66 @@ public sealed class DiscordChatTests : IDisposable
     public void The_chat_needs_its_setting_and_a_Discord_widget_on_an_enabled_page()
     {
         Assert.True(DiscordMonitor.ChatWanted(Store(chat: true).Get()));
+        Assert.True(DiscordMonitor.ChatTabWanted(Store(chat: true).Get()));
         Assert.False(DiscordMonitor.ChatWanted(Store(chat: false).Get()));
+        Assert.False(DiscordMonitor.ChatTabWanted(Store(chat: false).Get()));
         Assert.False(DiscordMonitor.ChatWanted(Store(chat: true, widget: false).Get()));
+        Assert.False(DiscordMonitor.ChatTabWanted(Store(chat: true, widget: false).Get()));
         Assert.False(DiscordMonitor.ChatWanted(Store(chat: true, pageEnabled: false).Get()));
+        Assert.False(DiscordMonitor.ChatTabWanted(Store(chat: true, pageEnabled: false).Get()));
+    }
+
+    [Fact]
+    public void Quick_view_wants_chat_and_its_control_only_opens_chat()
+    {
+        var cfg = Store(chat: true, control: true, widgetType: "discord-chat").Get();
+        Assert.True(DiscordMonitor.ChatWanted(cfg));
+        Assert.False(DiscordMonitor.ChatTabWanted(cfg));
+        Assert.True(DiscordMonitor.ChatOpenControl(cfg));
+        Assert.False(DiscordMonitor.NotificationsWanted(cfg));
+        Assert.False(DiscordMonitor.WidgetControl(cfg));
+        Assert.False(DiscordMonitor.ControlAllowed(cfg));
+        Assert.False(DiscordMonitor.ShareWanted(cfg));
+
+        Assert.False(DiscordMonitor.ChatWanted(Store(chat: false, control: true, widgetType: "discord-chat").Get()));
+        Assert.False(DiscordMonitor.ChatOpenControl(Store(chat: true, control: false, widgetType: "discord-chat").Get()));
+        Assert.False(DiscordMonitor.ChatWanted(Store(chat: true, control: true, pageEnabled: false, widgetType: "discord-chat").Get()));
+        Assert.False(DiscordMonitor.ChatOpenControl(Store(chat: true, control: true, pageEnabled: false, widgetType: "discord-chat").Get()));
+    }
+
+    [Fact]
+    public void Ping_ticker_wants_notifications_only_on_an_enabled_page()
+    {
+        var cfg = Store(chat: true, control: true, widgetType: "discord-pings").Get();
+        Assert.True(DiscordMonitor.NotificationsWanted(cfg));
+        Assert.False(DiscordMonitor.NotificationTextWanted(cfg));
+        Assert.False(DiscordMonitor.ChatWanted(cfg));
+        Assert.False(DiscordMonitor.ChatOpenControl(cfg));
+        Assert.False(DiscordMonitor.ControlAllowed(cfg));
+        Assert.False(DiscordMonitor.ShareWanted(cfg));
+        Assert.False(DiscordMonitor.NotificationsWanted(Store(chat: true, pageEnabled: false, widgetType: "discord-pings").Get()));
+
+        Assert.True(DiscordMonitor.NotificationTextWanted(Store(chat: false, widgetType: "discord-pings", text: true).Get()));
+        Assert.False(DiscordMonitor.NotificationTextWanted(Store(chat: false, pageEnabled: false, widgetType: "discord-pings", text: true).Get()));
+    }
+
+    [Fact]
+    public async Task Ping_ticker_strips_notification_body_unless_show_message_text_is_on()
+    {
+        var monitor = new DiscordMonitor(Store(chat: false, widgetType: "discord-pings", text: false), NullLogger<DiscordMonitor>.Instance);
+        await WithDiscord(monitor, async discord =>
+        {
+            monitor.NotificationsOn = true;
+            await discord.Send(new() { ["evt"] = "NOTIFICATION_CREATE", ["data"] = new JsonObject { ["title"] = "Ada", ["body"] = "secret DM" } });
+            for (var i = 0; i < 200 && monitor.Snapshot().Notifications.Count == 0; i++) await Task.Delay(25);
+            var hidden = Assert.Single(monitor.Snapshot().Notifications);
+            Assert.Equal("Ada", hidden.Title);
+            Assert.Equal("", hidden.Body);
+
+            Store(chat: false, widgetType: "discord-pings", text: true);
+            var shown = Assert.Single(monitor.Snapshot().Notifications);
+            Assert.Equal("secret DM", shown.Body);
+        });
     }
 
     // ---- over a pipe that stands in for Discord ----
@@ -665,6 +723,61 @@ public sealed class DiscordChatTests : IDisposable
         Assert.Equal("A link", msg.Embed);
         Assert.False(msg.Bot);
         Assert.Null(DiscordMonitor.ParseMessage(JsonNode.Parse("""{"content":"no id"}""")!.AsObject(), null));
+    }
+
+    [Fact]
+    public async Task Peek_reads_messages_without_marking_the_channel_seen()
+    {
+        var monitor = Monitor(chat: true);
+        await WithChat(monitor, async discord =>
+        {
+            await Open(monitor, discord, History(("100", "first")));
+            Assert.False(monitor.ChatUnread());
+
+            await discord.Message("500", "101", "new while closed");
+            for (var i = 0; i < 200 && !monitor.ChatUnread(); i++) await Task.Delay(25);
+            Assert.True(monitor.ChatUnread());
+
+            // Quick view polls with peek=true: gets the new message without clearing the Discord widget's dot
+            var peeked = Json(await monitor.ChatAsync(null, picker: false, discord.Ct, peek: true));
+            Assert.Equal(["first", "new while closed"], Texts(peeked));
+            Assert.True(monitor.ChatUnread());
+
+            // Opening the chat tab (peek=false) marks it seen
+            _ = Json(await monitor.ChatAsync(null, picker: false, discord.Ct, peek: false));
+            Assert.False(monitor.ChatUnread());
+        });
+    }
+
+    [Fact]
+    public void ParseMessage_marks_own_messages_and_mentions_by_user_id()
+    {
+        var ownWithNick = JsonNode.Parse("""
+            {"id":"20","content":"hello","timestamp":"2026-01-01T00:00:00Z",
+             "nick":"ServerNick","author":{"id":"1","username":"al","global_name":"Al","bot":false}}
+            """)!.AsObject();
+        var ownMsg = DiscordMonitor.ParseMessage(ownWithNick, null, meId: "1")!;
+        Assert.Equal("ServerNick", ownMsg.Author);
+        Assert.True(ownMsg.Self);
+        Assert.False(ownMsg.Mention);
+
+        var otherMentioningAlan = JsonNode.Parse("""
+            {"id":"21","content":"hi <@99>","timestamp":"2026-01-01T00:00:01Z",
+             "author":{"id":"2","username":"ada","global_name":"Ada"},
+             "mentions":[{"id":"99","username":"alan","global_name":"Alan"}]}
+            """)!.AsObject();
+        var otherMsg = DiscordMonitor.ParseMessage(otherMentioningAlan, null, meId: "1")!;
+        Assert.False(otherMsg.Self);
+        Assert.False(otherMsg.Mention);
+
+        var mentioningMe = JsonNode.Parse("""
+            {"id":"22","content":"hi <@1>","timestamp":"2026-01-01T00:00:02Z",
+             "author":{"id":"2","username":"ada","global_name":"Ada"},
+             "mentions":[{"id":"1","username":"al","global_name":"Al"}]}
+            """)!.AsObject();
+        var pingMsg = DiscordMonitor.ParseMessage(mentioningMe, null, meId: "1")!;
+        Assert.False(pingMsg.Self);
+        Assert.True(pingMsg.Mention);
     }
 
     [Theory]

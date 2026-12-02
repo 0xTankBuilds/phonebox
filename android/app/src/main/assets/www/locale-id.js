@@ -308,7 +308,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.discord.screenShare": "Mulai dan hentikan berbagi layar Discord dari ponsel",
       "s.discord.screenShareHint": "Meminta izin Discord untuk memulai berbagi layar, jadi Discord meminta Anda menyetujui PhoneBox sekali lagi. Selama tampilan berbagi terbuka di ponsel, PhoneBox menampilkan aplikasi yang punya jendela di komputer ini (hanya nama). Discord yang menentukan apa yang bisa dibagikan langsung; untuk yang lain gunakan pemilihnya di komputer. Juga memerlukan widget Discord dengan kontrol aktif.",
       "s.discord.chat": "Tampilkan obrolan Discord dan titik pesan baru di ponsel (hanya baca)",
-      "s.discord.chatHint": "Mengirim teks saluran yang Anda buka di widget ke ponsel. Meminta izin Discord untuk membaca pesan, jadi Discord meminta Anda menyetujui PhoneBox sekali lagi. Teks hanya ada di memori (tidak pernah di file atau log) dan hilang saat Discord terputus atau ini dimatikan. Jika Anda menolak, hanya obrolan yang tetap mati.",
+      "s.discord.chatHint": "Mengirim teks saluran yang Anda buka di widget Discord — dan selama tampilan cepat Discord ada di layar, obrolan yang dipilih atau saluran suara maupun panggilan aktif Anda — ke ponsel. Meminta izin Discord untuk membaca pesan, jadi Discord meminta Anda menyetujui PhoneBox sekali lagi. Teks hanya ada di memori (tidak pernah di file atau log) dan hilang saat Discord terputus atau ini dimatikan. Jika Anda menolak, hanya obrolan yang tetap mati.",
       "w.steam.turnOn": "Sambungkan Steam di Pengaturan › Umum",
       "w.steam.stale": "Steam refresh gagal; menampilkan data lama",
       "w.steam.onlineCount": "{online} online · {total} teman",
@@ -1214,9 +1214,18 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.idx.clear": "Bersihkan",
       "s.idx.on": "Aktif",
       "s.idx.off": "Nonaktif",
-      "s.idx.unset": "Belum diatur"
+      "s.idx.unset": "Belum diatur",
+      "w.discord.allClear": "Semua bersih · tidak ada pemberitahuan terbaru",
+      "w.discord.markRead": "Tandai sudah dibaca",
+      "w.discord.nextPing": "Ping berikutnya",
+      "w.discord.unread": "{n} belum dibaca",
+      "w.discord.clear": "Bersihkan",
+      "w.discord.dmCount": "DM {n}"
     },
     "catalog": {
+      "1": "1",
+      "2": "2",
+      "3": "3",
       "MQTT": "MQTT",
       "The MQTT connection's state and the time of its last message, the values your subscriptions put into pushed values and, if you allow it, buttons, toggles and sliders for the actions set on the computer. The broker, the subscriptions and the actions are set in Settings › General › MQTT.": "Status koneksi MQTT dan waktu pesan terakhirnya, nilai yang dimasukkan langganan Anda ke nilai yang didorong, dan, jika Anda izinkan, tombol, sakelar, dan penggeser untuk tindakan yang diatur di komputer. Broker, langganan, dan tindakan diatur di Pengaturan › Umum › MQTT.",
       "Actions to show, by their IDs, separated by commas (Settings › General › MQTT › Actions)": "Tindakan yang ditampilkan, menurut ID, dipisahkan koma (Pengaturan › Umum › MQTT › Tindakan)",
@@ -1226,9 +1235,6 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "The local LLM router: which models are loaded, the requests in flight, requests and tokens for today, and the generation speed. The server address is set in Settings › General › llama-swap.": "Router LLM lokal: model yang dimuat, permintaan berjalan, permintaan dan token hari ini, serta kecepatan generasi. Alamat server diatur di Pengaturan › Umum › llama-swap.",
       "Only this category (its category in Settings; empty = all)": "Hanya kategori ini (kategorinya di Pengaturan; kosong = semua)",
       "Claude Code / Codex / Grok / Cursor / OpenCode / Antigravity sessions: working, waiting, idle.": "Claude Code / Codex / Grok / Cursor / OpenCode / Antigravity sesi: bekerja, menunggu, diam.",
-      "1": "1",
-      "2": "2",
-      "3": "3",
       "90-second history chart.": "90 detik chart sejarah.",
       "A classic clock face; optionally for another time zone.": "Sebuah wajah jam klasik; optional untuk zona waktu lain.",
       "A focus timer, what is next on the calendar, the AI sessions and your quota.": "Sebuah fokus timer, apa yang berikutnya di kalender, sesi AI dan kuota Anda.",
@@ -1972,7 +1978,13 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Pages (none ticked = all)": "Halaman (tidak ada yang dicentang = semua)",
       "Plex playlists": "Daftar putar Plex",
       "Start configured Plex playlists on a Plex player.": "Memulai daftar putar Plex yang dikonfigurasi pada pemutar Plex.",
-      "Plex playlists (none ticked = all)": "Daftar putar Plex (tidak ada yang dicentang = semua)"
+      "Plex playlists (none ticked = all)": "Daftar putar Plex (tidak ada yang dicentang = semua)",
+      "Allow opening the channel in Discord from the phone": "Izinkan membuka saluran di Discord dari ponsel",
+      "Discord quick view": "Tampilan cepat Discord",
+      "Recent messages from the active voice channel or the chat chosen in the Discord widget at a glance, with optional Open in Discord (needs the Discord app on the PC and Show Discord chat turned on).": "Pesan terbaru dari saluran suara aktif atau obrolan yang dipilih di widget Discord secara sekilas, dengan opsi Buka di Discord (memerlukan aplikasi Discord di PC dan obrolan Discord aktif).",
+      "Discord ping ticker": "Ticker ping Discord",
+      "A compact cycling ticker bar for recent Discord DMs and mentions, with next and clear controls (needs the Discord app on the PC).": "Bilah ringkas yang berganti antara DM dan sebutan Discord terbaru, dengan tombol berikutnya dan bersihkan (memerlukan aplikasi Discord di PC).",
+      "Hide when there are no recent pings (the widgets next to it take its place)": "Sembunyikan saat tidak ada pemberitahuan terbaru (widget di sebelahnya mengambil tempatnya)"
     },
     "panel": {
       "Last message": "Pesan terakhir",

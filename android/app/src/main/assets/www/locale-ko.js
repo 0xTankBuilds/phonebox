@@ -308,7 +308,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.discord.screenShare": "휴대폰에서 Discord 화면 공유 시작 및 중지",
       "s.discord.screenShareHint": "Discord에 화면 공유를 시작할 권한을 요청하므로 Discord에서 PhoneBox를 한 번 더 승인해야 합니다. 휴대폰에서 공유 화면이 열려 있는 동안 PhoneBox는 이 컴퓨터에서 창이 있는 앱을 나열합니다(이름만). 바로 공유할 수 있는지는 Discord가 정합니다. 그 밖에는 컴퓨터에서 Discord의 선택 창을 사용하세요. 제어를 켠 Discord 위젯도 필요합니다.",
       "s.discord.chat": "휴대폰에 Discord 채팅과 새 메시지 점 표시 (읽기 전용)",
-      "s.discord.chatHint": "위젯에서 연 채널의 텍스트를 휴대폰으로 보냅니다. Discord에 메시지 읽기 권한을 요청하므로 Discord에서 PhoneBox를 한 번 더 승인해야 합니다. 텍스트는 메모리에만 있고(파일이나 로그에는 절대 남지 않음) Discord 연결이 끊기거나 이 설정을 끄면 사라집니다. 거부하면 채팅만 꺼진 상태로 남습니다.",
+      "s.discord.chatHint": "Discord 위젯에서 연 채널의 텍스트와, Discord 빠른 보기가 화면에 표시되는 동안 선택한 채팅 또는 참여 중인 음성 채널·통화의 텍스트를 휴대폰으로 보냅니다. Discord에 메시지 읽기 권한을 요청하므로 Discord에서 PhoneBox를 한 번 더 승인해야 합니다. 텍스트는 메모리에만 있고(파일이나 로그에는 절대 남지 않음) Discord 연결이 끊기거나 이 설정을 끄면 사라집니다. 거부하면 채팅만 꺼진 상태로 남습니다.",
       "w.steam.turnOn": "설정 › 일반에서 Steam 연결",
       "w.steam.stale": "Steam 새로 고침 실패; 이전 데이터 표시",
       "w.steam.onlineCount": "{online} 온라인 · {total} 친구",
@@ -1214,9 +1214,18 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.idx.clear": "지우기",
       "s.idx.on": "켜짐",
       "s.idx.off": "꺼짐",
-      "s.idx.unset": "설정 안 됨"
+      "s.idx.unset": "설정 안 됨",
+      "w.discord.allClear": "모두 비움 · 최근 알림 없음",
+      "w.discord.markRead": "읽음으로 표시",
+      "w.discord.nextPing": "다음 알림",
+      "w.discord.unread": "읽지 않음 {n}",
+      "w.discord.clear": "지우기",
+      "w.discord.dmCount": "DM {n}"
     },
     "catalog": {
+      "1": "1",
+      "2": "2",
+      "3": "3",
       "MQTT": "MQTT",
       "The MQTT connection's state and the time of its last message, the values your subscriptions put into pushed values and, if you allow it, buttons, toggles and sliders for the actions set on the computer. The broker, the subscriptions and the actions are set in Settings › General › MQTT.": "MQTT 연결 상태와 마지막 메시지 시간, 구독이 푸시 값에 넣은 값, 그리고 허용하면 컴퓨터에서 설정한 동작을 위한 버튼, 토글, 슬라이더를 보여 줍니다. 브로커, 구독, 동작은 설정 › 일반 › MQTT에서 설정합니다.",
       "Actions to show, by their IDs, separated by commas (Settings › General › MQTT › Actions)": "표시할 동작, ID로, 쉼표로 구분 (설정 › 일반 › MQTT › 동작)",
@@ -1226,9 +1235,6 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "The local LLM router: which models are loaded, the requests in flight, requests and tokens for today, and the generation speed. The server address is set in Settings › General › llama-swap.": "로컬 LLM 라우터: 로드된 모델, 진행 중인 요청, 오늘의 요청 및 토큰 수, 생성 속도. 서버 주소는 설정 › 일반 › llama-swap에서 설정합니다.",
       "Only this category (its category in Settings; empty = all)": "이 분류만 (설정의 분류, 비우면 전체)",
       "Claude Code / Codex / Grok / Cursor / OpenCode / Antigravity sessions: working, waiting, idle.": "Claude Code / Codex / Grok / Cursor / OpenCode / Antigravity 세션: 작업, 대기, 유휴.",
-      "1": "1",
-      "2": "2",
-      "3": "3",
       "90-second history chart.": "90초 역사 차트.",
       "A classic clock face; optionally for another time zone.": "클래식 시계 다이얼; 다른 시간대를 선택적으로.",
       "A focus timer, what is next on the calendar, the AI sessions and your quota.": "포커스 타이머, 일정에 다음 무엇인가 AI 세션 및 할당량.",
@@ -1972,7 +1978,13 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Pages (none ticked = all)": "페이지(선택 안 함 = 전체)",
       "Plex playlists": "Plex 재생목록",
       "Start configured Plex playlists on a Plex player.": "설정한 Plex 재생목록을 Plex 플레이어에서 시작합니다.",
-      "Plex playlists (none ticked = all)": "Plex 재생목록 (선택 안 함 = 전체)"
+      "Plex playlists (none ticked = all)": "Plex 재생목록 (선택 안 함 = 전체)",
+      "Allow opening the channel in Discord from the phone": "휴대전화에서 Discord 채널 열기 허용",
+      "Discord quick view": "Discord 빠른 보기",
+      "Recent messages from the active voice channel or the chat chosen in the Discord widget at a glance, with optional Open in Discord (needs the Discord app on the PC and Show Discord chat turned on).": "참여 중인 음성 채널 또는 Discord 위젯에서 선택한 채팅의 최신 메시지를 한눈에 보며, 선택적으로 Discord에서 열 수 있습니다 (PC용 Discord 앱과 Discord 채팅 활성화 필요).",
+      "Discord ping ticker": "Discord 알림 티커",
+      "A compact cycling ticker bar for recent Discord DMs and mentions, with next and clear controls (needs the Discord app on the PC).": "최근 Discord DM과 멘션을 순환 표시하는 컴팩트 바이며 다음 및 지우기 버튼을 제공합니다 (PC용 Discord 앱 필요).",
+      "Hide when there are no recent pings (the widgets next to it take its place)": "최근 알림이 없을 때 숨기기 (인접 위젯이 그 자리를 차지합니다)"
     },
     "panel": {
       "Last message": "마지막 메시지",

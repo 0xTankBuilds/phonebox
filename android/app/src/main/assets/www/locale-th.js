@@ -308,7 +308,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.discord.screenShare": "เริ่มและหยุดการแชร์หน้าจอ Discord จากโทรศัพท์",
       "s.discord.screenShareHint": "ขอสิทธิ์เริ่มแชร์หน้าจอจาก Discord ดังนั้น Discord จะให้คุณอนุมัติ PhoneBox อีกครั้ง ขณะเปิดหน้าแชร์บนโทรศัพท์ PhoneBox จะแสดงแอปที่มีหน้าต่างบนคอมพิวเตอร์นี้ (เฉพาะชื่อ) Discord เป็นผู้ตัดสินว่าแชร์อะไรได้โดยตรง สำหรับอย่างอื่นให้ใช้ตัวเลือกของ Discord บนคอมพิวเตอร์ ต้องมีวิดเจ็ต Discord ที่เปิดการควบคุมด้วย",
       "s.discord.chat": "แสดงแชท Discord และจุดข้อความใหม่บนโทรศัพท์ (อ่านอย่างเดียว)",
-      "s.discord.chatHint": "ส่งข้อความของช่องที่คุณเปิดในวิดเจ็ตไปยังโทรศัพท์ ขอสิทธิ์อ่านข้อความจาก Discord ดังนั้น Discord จะให้คุณอนุมัติ PhoneBox อีกครั้ง ข้อความอยู่ในหน่วยความจำเท่านั้น (ไม่เขียนลงไฟล์หรือบันทึก) และหายไปเมื่อ Discord ตัดการเชื่อมต่อหรือปิดตัวเลือกนี้ หากปฏิเสธ จะปิดเฉพาะแชทเท่านั้น",
+      "s.discord.chatHint": "ส่งข้อความของช่องที่คุณเปิดในวิดเจ็ต Discord — และขณะที่มุมมองด่วน Discord อยู่บนหน้าจอ จะส่งแชทที่เลือกหรือช่องเสียงหรือสายที่กำลังใช้อยู่ด้วย — ไปยังโทรศัพท์ ขอสิทธิ์อ่านข้อความจาก Discord ดังนั้น Discord จะให้คุณอนุมัติ PhoneBox อีกครั้ง ข้อความอยู่ในหน่วยความจำเท่านั้น (ไม่เขียนลงไฟล์หรือบันทึก) และหายไปเมื่อ Discord ตัดการเชื่อมต่อหรือปิดตัวเลือกนี้ หากปฏิเสธ จะปิดเฉพาะแชทเท่านั้น",
       "w.steam.turnOn": "เชื่อมต่อ Steam ในตัวตั้งค่า › ทั่วไป",
       "w.steam.stale": "การปรับปรุงข้อมูล Steam ล้มเหลว แสดงข้อมูลเก่า",
       "w.steam.onlineCount": "{online} อยู่บนเว็บ {total} เพื่อน",
@@ -1214,9 +1214,18 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.idx.clear": "ล้าง",
       "s.idx.on": "เปิด",
       "s.idx.off": "ปิด",
-      "s.idx.unset": "ยังไม่ตั้งค่า"
+      "s.idx.unset": "ยังไม่ตั้งค่า",
+      "w.discord.allClear": "เคลียร์แล้ว · ไม่มีแจ้งเตือนล่าสุด",
+      "w.discord.markRead": "ทำเครื่องหมายว่าอ่านแล้ว",
+      "w.discord.nextPing": "การแจ้งเตือนถัดไป",
+      "w.discord.unread": "ยังไม่อ่าน {n}",
+      "w.discord.clear": "ล้าง",
+      "w.discord.dmCount": "DM {n}"
     },
     "catalog": {
+      "1": "1",
+      "2": "2",
+      "3": "3",
       "MQTT": "MQTT",
       "The MQTT connection's state and the time of its last message, the values your subscriptions put into pushed values and, if you allow it, buttons, toggles and sliders for the actions set on the computer. The broker, the subscriptions and the actions are set in Settings › General › MQTT.": "สถานะการเชื่อมต่อ MQTT และเวลาของข้อความล่าสุด ค่าที่การสมัครรับของคุณใส่ไว้ในค่าที่ถูกพุช และหากคุณอนุญาต ปุ่ม สวิตช์ และแถบเลื่อนสำหรับการทำงานที่ตั้งไว้ในคอมพิวเตอร์ ตั้งค่าโบรกเกอร์ การสมัครรับ และการทำงานได้ที่ การตั้งค่า › ทั่วไป › MQTT",
       "Actions to show, by their IDs, separated by commas (Settings › General › MQTT › Actions)": "การทำงานที่จะแสดง ตาม ID คั่นด้วยจุลภาค (การตั้งค่า › ทั่วไป › MQTT › การทำงาน)",
@@ -1226,9 +1235,6 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "The local LLM router: which models are loaded, the requests in flight, requests and tokens for today, and the generation speed. The server address is set in Settings › General › llama-swap.": "LLM router บนเครื่อง: โมเดลที่โหลดไว้ คำขอที่กำลังประมวลผล คำขอและโทเคนวันนี้ และความเร็วในการสร้าง ตั้งที่อยู่เซิร์ฟเวอร์ใน Settings › General › llama-swap",
       "Only this category (its category in Settings; empty = all)": "เฉพาะหมวดหมู่นี้ (หมวดหมู่ในการตั้งค่า; ว่าง = ทั้งหมด)",
       "Claude Code / Codex / Grok / Cursor / OpenCode / Antigravity sessions: working, waiting, idle.": "วาระงาน Claude Code / Codex / Grok / เคลื่อนเคอร์เซอร์ / OpenCode / Antigravity: ทำงาน, คอย, ไม่มีกิจกรรม",
-      "1": "1",
-      "2": "2",
-      "3": "3",
       "90-second history chart.": "ประวัติศาสตร์ของราคาหุ้น 90 วินาที",
       "A classic clock face; optionally for another time zone.": "หน้านาฬิกาคลาสสิก; เลือกใช้กับเขตเวลาอื่นๆได้",
       "A focus timer, what is next on the calendar, the AI sessions and your quota.": "ตัวจับเวลาการโฟกัส อะไรต่อไปในปฏิทิน การประชุม AI และคูณของคุณ",
@@ -1972,7 +1978,13 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Pages (none ticked = all)": "หน้า (ไม่เลือกเลย = ทั้งหมด)",
       "Plex playlists": "เพลย์ลิสต์ Plex",
       "Start configured Plex playlists on a Plex player.": "เริ่มเพลย์ลิสต์ Plex ที่กำหนดไว้บนเครื่องเล่น Plex",
-      "Plex playlists (none ticked = all)": "เพลย์ลิสต์ Plex (ไม่เลือกเลย = ทั้งหมด)"
+      "Plex playlists (none ticked = all)": "เพลย์ลิสต์ Plex (ไม่เลือกเลย = ทั้งหมด)",
+      "Allow opening the channel in Discord from the phone": "อนุญาตให้เปิดช่องใน Discord จากโทรศัพท์",
+      "Discord quick view": "มุมมองด่วน Discord",
+      "Recent messages from the active voice channel or the chat chosen in the Discord widget at a glance, with optional Open in Discord (needs the Discord app on the PC and Show Discord chat turned on).": "ดูข้อความล่าสุดจากช่องเสียงที่ใช้งานอยู่หรือแชทที่เลือกในวิดเจ็ต Discord ได้อย่างรวดเร็ว พร้อมตัวเลือกเปิดใน Discord (ต้องมีแอป Discord บนพีซีและเปิดแชท Discord)",
+      "Discord ping ticker": "แถบแจ้งเตือน Discord",
+      "A compact cycling ticker bar for recent Discord DMs and mentions, with next and clear controls (needs the Discord app on the PC).": "แถบกะทัดรัดที่สลับแสดงข้อความส่วนตัวและการกล่าวถึงล่าสุดใน Discord พร้อมปุ่มถัดไปและล้าง (ต้องมีแอป Discord บนพีซี)",
+      "Hide when there are no recent pings (the widgets next to it take its place)": "ซ่อนเมื่อไม่มีแจ้งเตือนล่าสุด (วิดเจ็ตข้างเคียงจะใช้พื้นที่แทน)"
     },
     "panel": {
       "Last message": "ข้อความล่าสุด",
