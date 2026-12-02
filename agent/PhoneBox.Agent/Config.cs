@@ -242,6 +242,16 @@ public sealed class NightConfig
     public string Start { get; set; } = "00:30";
     public string End { get; set; } = "07:30";
     public double Brightness { get; set; } = 0.02;
+    /// <summary>
+    /// A flashlight icon on the night screen (#369): off, flash (the phone's camera flash, or the white screen when it
+    /// has none) or screen (white at full brightness).
+    /// </summary>
+    [JsonConverter(typeof(LenientStringJsonConverter))]
+    public string Torch { get; set; } = "off";
+    /// <summary>Minutes before the flashlight turns itself off: 1, 5 or 15.</summary>
+    [JsonConverter(typeof(TorchMinJsonConverter))]
+    public int TorchMin { get; set; } = 5;
+    public static readonly int[] TorchMinutes = [1, 5, 15];
 }
 
 /// <summary>The wallpaper's look; the picture itself is <see cref="WallpaperStore"/>'s.</summary>
@@ -1122,6 +1132,8 @@ public sealed partial class ConfigStore(string path)
         if (string.IsNullOrWhiteSpace(c.Lan.Token)) c.Lan.Token = NewToken();
         if (string.IsNullOrWhiteSpace(c.Lan.WebhookToken)) c.Lan.WebhookToken = NewToken();
         c.Night.Brightness = Math.Clamp(c.Night.Brightness, 0.01, 1);
+        c.Night.Torch = c.Night.Torch?.Trim().ToLowerInvariant() switch { "flash" => "flash", "screen" => "screen", _ => "off" };
+        if (!NightConfig.TorchMinutes.Contains(c.Night.TorchMin)) c.Night.TorchMin = 5;
 
         c.Pages = NormalizePages(c.Pages, out var originalPageIds);
         // an exact match first; a reference with stray spaces around it still finds the page it names
@@ -1624,6 +1636,30 @@ internal sealed class LlamaSwapRefreshJsonConverter : JsonConverter<int>
         }
         reader.Skip();
         return LlamaSwapConfig.DefaultRefreshSeconds;
+    }
+
+    public override void Write(Utf8JsonWriter writer, int value, JsonSerializerOptions options) => writer.WriteNumberValue(value);
+}
+
+/// <summary>
+/// night.torchMin: a whole number is kept, also when written as 1.0 or 1e0 (Normalize keeps 1, 5 or 15 and makes
+/// anything else 5), and anything else (null, a string, a fraction) is the 5-minute default - never an exception that
+/// would cost the rest of the file.
+/// </summary>
+internal sealed class TorchMinJsonConverter : JsonConverter<int>
+{
+    public override bool HandleNull => true;
+
+    public override int Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.Number)
+        {
+            if (reader.TryGetInt32(out var n)) return n;
+            if (reader.TryGetDouble(out var d) && d == Math.Floor(d) && d is >= int.MinValue and <= int.MaxValue) return (int)d;
+            return 5;
+        }
+        reader.Skip();
+        return 5;
     }
 
     public override void Write(Utf8JsonWriter writer, int value, JsonSerializerOptions options) => writer.WriteNumberValue(value);

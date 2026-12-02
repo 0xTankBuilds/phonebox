@@ -91,6 +91,7 @@ class MainActivity : Activity(), SensorEventListener {
     private val light = LightRelay()
     private val sensorHandler = Handler(Looper.getMainLooper())
     private val lightFlush = Runnable { flushLight() }
+    private val torch by lazy { Torch(applicationContext) }
     private var near: Boolean? = null
 
     private val assetLoader by lazy {
@@ -832,7 +833,12 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     override fun onPause() {
-        resumed = false
+        // The flash goes out with the pause, under the lock the bridge's setTorch checks `resumed` with, so a light
+        // that raced the pause cannot outlast it; the panel's own off may not run once the WebView is paused.
+        synchronized(torch) {
+            resumed = false
+            torch.set(false)
+        }
         link.searchesAutomatically = false
         PhoneMediaMonitor.onChange = null
         dictation.cancel(0) // the microphone is never left open behind another app or a dark screen
@@ -1071,6 +1077,10 @@ class MainActivity : Activity(), SensorEventListener {
                 window.attributes = lp
             }
         }
+
+        /** The night screen's flashlight (see [Torch]); true when the flash is now in the asked state. */
+        @JavascriptInterface
+        fun setTorch(key: String, on: Boolean): Boolean = ok(key) && synchronized(torch) { (!on || resumed) && torch.set(on) }
 
         @JavascriptInterface
         fun haptic(key: String) {

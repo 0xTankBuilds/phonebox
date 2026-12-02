@@ -69,7 +69,10 @@
 <div class="toast" id="toast"></div>
 <div id="offline"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 16.5a5 5 0 0 1 7 0M2 8.82a15 15 0 0 1 4.17-2.65M10.66 5c4.01-.36 8.14.9 11.34 3.76M16.85 11.25a10 10 0 0 1 2.22 1.68M5 13a10 10 0 0 1 5.24-2.76M12 20h.01M2 2l20 20"/></svg><span data-i18n="panel.pcNotConnected">PC not connected</span></div>
 <div id="wake" hidden><button type="button" data-i18n="panel.wake">Wake the PC</button><span class="note" role="status"></span></div>
-<div id="night"><div id="nClock">--:--</div><div id="nDate"></div><div id="nWx" hidden></div><button type="button" id="nAodExit" hidden data-i18n="panel.aodExit">Exit AOD</button></div>
+<div id="night"><div id="nClock">--:--</div><div id="nDate"></div><div id="nWx" hidden></div><button type="button" id="nAodExit" hidden data-i18n="panel.aodExit">Exit AOD</button>
+  <button type="button" id="nTorch" hidden aria-label="Flashlight" data-i18n-aria="panel.torch"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6c0 2-2 2-2 4v10a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V10c0-2-2-2-2-4V2h12zM6 6h12M12 12v.01"/></svg></button>
+</div>
+<button type="button" id="torch" hidden><span data-i18n="panel.torchOff">Tap to turn off the flashlight</span></button>
 
 <div id="webviewWarn" hidden role="status" style="position:fixed;top:8px;left:8px;right:8px;z-index:90;align-items:center;gap:10px;padding:8px 12px;border-radius:10px;background:rgba(24,20,12,.94);border:1px solid rgba(245,158,11,.45);color:#fde68a;font:12.5px/1.35 system-ui,sans-serif">
   <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0zM12 9v4M12 17h.01"/></svg>
@@ -186,6 +189,7 @@
 <script src="locale-zh-Hant.js"></script>
 <script src="locale-zz-night.js"></script>
 <script src="locale-zz-prayer.js"></script>
+<script src="locale-zz-torch.js"></script>
 <script src="i18n.js"></script>
 <script type="module" src="main.js"></script>
 </body>

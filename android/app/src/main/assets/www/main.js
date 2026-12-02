@@ -66,7 +66,7 @@ export const $ = (id) => document.getElementById(id);
 // The native bridge (window.Android) is in every frame, sandboxed widgets included, so each call carries a key that only
 // the panel's own frames receive (MainActivity.bridgeKey). This wrapper adds it.
 const BRIDGE = ['battery', 'buzz', 'haptic', 'is24Hour', 'pcs', 'connectionSettings', 'selectPc', 'forgetPc', 'setBrightness', 'setHomeScreen', 'setOrientation',
-  'setPinned', 'setVolumeKeys', 'setStandby', 'setLanguage', 'transport', 'sensors', 'version', 'canListen', 'listen', 'stopListening', 'cancelListening', 'trackpad', 'canWake', 'wakePc', 'openBridge', 'phoneMedia', 'phoneMediaArt', 'phoneMediaControl', 'phoneAudio', 'phoneVolume', 'phoneMute', 'openGitHubPullRequest', 'nextAlarm', 'openAlarms'];
+  'setPinned', 'setVolumeKeys', 'setStandby', 'setLanguage', 'transport', 'sensors', 'version', 'canListen', 'listen', 'stopListening', 'cancelListening', 'trackpad', 'canWake', 'wakePc', 'openBridge', 'phoneMedia', 'phoneMediaArt', 'phoneMediaControl', 'phoneAudio', 'phoneVolume', 'phoneMute', 'openGitHubPullRequest', 'nextAlarm', 'openAlarms', 'setTorch'];
 export const bridge = typeof Android === 'undefined' ? null : Object.fromEntries(BRIDGE.filter((m) => typeof Android[m] === 'function')
   .map((m) => [m, (...args) => Android[m](window.__phoneboxKey || '', ...args)]));
 // Live preview inside the agent's layout editor: the layout comes from the editor (unsaved), not from the agent.
@@ -2851,7 +2851,9 @@ const activePointers = new Map();
 const ignoredPointers = new Set();
 const activeTouchMap = new Map();
 const ignoredTouches = new Set();
-const isNavControl = (e) => !!e.target?.closest?.('#navCard, #navChip');
+// The night flashlight's icon and layer count here too: their taps must not wake the night screen or count as use.
+const UNTRACKED = '#navCard, #navChip, #nTorch, #torch';
+const isNavControl = (e) => !!e.target?.closest?.(UNTRACKED);
 function clearActiveInput() {
   activePointers.clear();
   ignoredPointers.clear();
@@ -2950,7 +2952,7 @@ window.addEventListener('touchstart', (e) => {
   for (let i = 0; list && i < list.length; i++) {
     const t = list[i];
     const id = t.identifier ?? i;
-    if (nav || t.target?.closest?.('#navCard, #navChip')) {
+    if (nav || t.target?.closest?.(UNTRACKED)) {
       ignoredTouches.add(id);
       activeTouchMap.delete(id);
     } else {
@@ -3028,6 +3030,7 @@ export function setNight(on) {
   nightOn = on;
   document.body.classList.toggle('night', on);
   refreshBatteryReminder?.();
+  if (!on) setTorch(false); // the flashlight belongs to the night screen and never outlasts it
   applyBrightness(true);
 }
 
@@ -3086,6 +3089,53 @@ function renderAodBtn() {
   b.title = t('panel.aodHint');
   b.replaceChildren(icon('moon', 'm'), t('panel.aod'));
 }
+
+// ---------------------------------------------------------------- night flashlight (#369)
+// Settings › Night mode › Flashlight puts an icon under the night clock. "flash" lights the camera flash through the
+// shell (no camera permission), or the white screen when the phone has none; "screen" is white at full brightness.
+// It always turns itself off: after the chosen minutes, on any tap, when the night screen ends and when the panel
+// leaves the screen.
+export let torchOn = null; // null, 'flash' or 'screen'
+let torchTimer = 0;
+const torchMode = () => (['flash', 'screen'].includes(cfg.night?.torch) ? cfg.night.torch : 'off');
+
+export function setTorch(on) {
+  if (!!on === !!torchOn) return;
+  clearTimeout(torchTimer);
+  if (on) {
+    let mode = torchMode();
+    if (mode === 'off' || !nightOn) return;
+    if (mode === 'flash') {
+      let lit = false;
+      try { lit = !!bridge?.setTorch?.(true); } catch (_) {}
+      if (!lit) mode = 'screen';
+    }
+    torchOn = mode;
+    const min = [1, 5, 15].includes(+cfg.night?.torchMin) ? +cfg.night.torchMin : 5;
+    torchTimer = setTimeout(() => setTorch(false), min * 60_000);
+  } else {
+    if (torchOn === 'flash') try { bridge?.setTorch?.(false); } catch (_) {}
+    torchOn = null;
+  }
+  const layer = $('torch');
+  if (layer) {
+    // keyboard users land on the way out while it is on, and back on the icon afterwards
+    const hadFocus = document.activeElement === layer;
+    layer.hidden = !torchOn;
+    if (torchOn) layer.focus();
+    else if (hadFocus && nightOn) $('nTorch')?.focus();
+  }
+  document.body.classList.toggle('torch-screen', torchOn === 'screen');
+  applyBrightness(true);
+}
+function renderTorch() {
+  const off = PREVIEW || torchMode() === 'off';
+  if ($('nTorch')) $('nTorch').hidden = off;
+  if (off) setTorch(false);
+}
+$('nTorch')?.addEventListener('click', () => setTorch(true));
+$('torch')?.addEventListener('click', () => setTorch(false));
+document.addEventListener('visibilitychange', () => { if (document.hidden) setTorch(false); });
 let unreachableSince = 0;
 
 function reconcileUnreachableNight(now = new Date()) {
@@ -3122,7 +3172,8 @@ export const luxToBrightness = (l) => Math.max(0.05, Math.min(1, 0.05 + (0.95 * 
 export function applyBrightness(force = false) {
   if (!bridge) return;
   let v = -1; // the phone's own setting
-  if (nightOn) v = cfg.night?.brightness ?? 0.02;
+  if (torchOn === 'screen') v = 1;
+  else if (nightOn) v = cfg.night?.brightness ?? 0.02;
   else if (cfg.display?.autoBrightness && lux != null) v = luxToBrightness(lux);
   if (!force && lastBrightness != null && v >= 0 && lastBrightness >= 0 && Math.abs(v - lastBrightness) < 0.04) return;
   lastBrightness = v;
@@ -3134,7 +3185,8 @@ window.onAndroidSensor = (kind, value) => {
     lux = +value;
     // dark room: below 3 lux for 30 s; light again above 15 lux
     if (lux < 3) { darkSince = darkSince || Date.now(); } else darkSince = 0;
-    if (darkRoom && lux > 15) darkRoom = false;
+    // the flashlight's own light is not the room's: it must not end the dark room's night screen it lights
+    if (darkRoom && lux > 15 && !torchOn) darkRoom = false;
     applyBrightness();
   } else if (kind === 'proximity' && value === true && cfg.display?.proximityWake !== false && (nightOn || dimmed)) {
     undim();
@@ -3216,6 +3268,7 @@ export function tick() {
   if (touching) { lastTouch = lastUserTouch = nowMs; extendWake(nowMs); }
   if (darkSince && !touching && nowMs - Math.max(darkSince, lastUserTouch) > 30_000) darkRoom = true;
   reconcileUnreachableNight(now);
+  renderTorch();
   if (!PREVIEW && idleDue() && !navQueue.some((r) => r.kind === 'home')) {
     if (curPage === homeIndex()) { closeSheet(); closeOverview(); lastNav = Date.now(); } // only a sheet to close
     else { navQueue.push({ kind: 'home', at: Date.now(), priority: -1 }); pump(); }
@@ -3514,7 +3567,7 @@ export const idle = () => appPaused || document.hidden;
 window.onAppPause = (paused) => {
   const was = idle();
   appPaused = !!paused;
-  if (appPaused) clearActiveInput();
+  if (appPaused) { clearActiveInput(); setTorch(false); }
   if (was && !idle()) wokeUp();
 };
 document.addEventListener('visibilitychange', () => {
