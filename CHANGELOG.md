@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Docker widget: with both Docker and Podman installed, Podman's containers show again. The agent asked `docker`
+  first and moved on to `podman` only when `docker ps` failed, so a running Docker with no containers hid every
+  rootless Podman one, without an error. When the first command finds none, the other is asked too, and used for start /
+  stop / restart when it has some (#1074, report by [jara505](https://github.com/jara505)).
+- Night screen flashlight: a **Flashlight on the night screen** option (off by default, under Night mode) puts a small
+  icon under the night clock that lights the phone's flash, or a white screen at full brightness on a phone without
+  one. It goes out after 1, 5 or 15 minutes, on a tap anywhere, when the night screen ends or when the app leaves the
+  screen; no camera permission is needed (#369, #1073, [baraamoh18](https://github.com/baraamoh18)).
+- Calendar widget: ‹ and › next to the month's name show the previous and next months; tapping the name, or a minute
+  without a touch, goes back to the current one (#1071, [kaozteamx](https://github.com/kaozteamx)).
+
 ## 0.10.7 — 2026-12-02
 
 - Night mode in a dark room: the night screen now comes on when the room goes dark quickly. A light sensor reports only

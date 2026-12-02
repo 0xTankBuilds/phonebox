@@ -177,4 +177,85 @@ public class DockerTests
             Directory.Delete(dir, true);
         }
     }
+
+    private static DockerMonitor TwoClis(string dir, Func<string, string[], (int, string, string)> run)
+    {
+        var cfgPath = Path.Combine(dir, "config.json");
+        File.WriteAllText(cfgPath, """
+            { "pages": [ { "id": "p1", "title": "Main", "enabled": true,
+              "widgets": [ { "id": "d1", "type": "docker", "x": 0, "y": 0, "w": 6, "h": 4, "options": { "control": true } } ] } ] }
+            """);
+        return new DockerMonitor(new ConfigStore(cfgPath), Microsoft.Extensions.Logging.Abstractions.NullLogger<DockerMonitor>.Instance)
+        {
+            ClisOverride = ["docker", "podman"],
+            RunnerOverride = (cli, _, args) => Task.FromResult(run(cli, args)),
+        };
+    }
+
+    [Fact]
+    public async Task AnEmptyDockerLeavesTheContainersOfPodmanShown()
+    {
+        // #1074: both installed, docker's daemon answers with no containers, the user's are rootless Podman ones
+        var dir = Path.Combine(Path.GetTempPath(), "phonebox-docker-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var stopped = "";
+            var mon = TwoClis(dir, (cli, args) => (cli, args) switch
+            {
+                ("docker", ["ps", ..]) => (0, "", ""),
+                ("podman", ["ps", ..]) => (0, """[{"Id":"c0ffee000001","Image":"nginx","Names":["web"],"State":"running","Status":"Up 2 minutes"}]""", ""),
+                ("podman", ["stats", ..]) => (0, """[{"ID":"c0ffee000001","CPUPerc":"1.50%","MemUsage":"12MiB / 1GiB"}]""", ""),
+                ("podman", ["stop", var id]) => (0, (stopped = id), ""),
+                _ => (1, "", "unexpected"),
+            });
+            var snap = await mon.SnapshotAsync();
+            Assert.Null(snap.Error);
+            // the stats, read from podman as well, are merged into podman's list, not docker's empty one
+            Assert.Equal("web", Assert.Single(snap.Containers).Name);
+            Assert.Equal("web", Assert.Single(mon.Snapshot().Containers).Name);
+            // and the actions go to the command that listed it
+            Assert.Null(await mon.ActAsync("c0ffee000001", "stop"));
+            Assert.Equal("c0ffee000001", stopped);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public async Task AnOtherCommandThatHangsLeavesDockersEmptyAnswer()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "phonebox-docker-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var mon = TwoClis(dir, (cli, args) => (cli, args) switch
+            {
+                ("docker", ["ps", ..]) => (0, "", ""),
+                ("podman", ["ps", ..]) => throw new OperationCanceledException("simulated podman timeout"),
+                _ => (1, "", "unexpected"),
+            });
+            var snap = await mon.SnapshotAsync();
+            Assert.True(snap.Available);
+            Assert.Null(snap.Error);
+            Assert.Empty(snap.Containers);
+            Assert.NotEqual(0, snap.Updated);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public async Task NoContainersAnywhereIsAnEmptyListNotAnError()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "phonebox-docker-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var mon = TwoClis(dir, (_, args) => args is ["ps", ..] ? (0, "", "") : (1, "", "unexpected"));
+            var snap = await mon.SnapshotAsync();
+            Assert.True(snap.Available);
+            Assert.Null(snap.Error);
+            Assert.Empty(snap.Containers);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
 }
