@@ -35,6 +35,9 @@ class NotificationFilter(
     companion object {
         /** In-call apps that post a call for the default dialer: the dialer's own package is not the one that rings. */
         val IN_CALL_UIS = setOf("com.samsung.android.incallui")
+
+        /** Whether this maker's phones post calls from one of [IN_CALL_UIS]: only those calls ever look a name up in Contacts. */
+        fun looksUpCallers(manufacturer: String?): Boolean = manufacturer.equals("samsung", ignoreCase = true)
     }
 
     fun decide(n: NotificationInfo): Decision {

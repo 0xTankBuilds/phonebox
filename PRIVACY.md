@@ -75,8 +75,8 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   the connection to your computer), `POST_NOTIFICATIONS` (so that notification can show, asked when you turn the
   switch on) and `RECEIVE_BOOT_COMPLETED` (to start that service again after a restart; the receiver is switched off,
   and the app does not start at boot, while the bridge is off). Notification forwarding uses Android's **Notification
-  access**, which you grant in Settings. Android may also ask for **Contacts** so PhoneBox can resolve a caller's
-  number as described below. PhoneBox requests no SMS, call-log or phone-state permission for forwarding and lists
+  access**, which you grant in Settings. On Samsung phones Android may also ask for **Contacts** so PhoneBox can resolve
+  a caller's number as described below. PhoneBox requests no SMS, call-log or phone-state permission for forwarding and lists
   launchable apps so you can choose which ones to send.
 - **Computer data shown on the panel** (CPU, GPU, memory, disks, processes, media, volume, AI coding sessions and
   quotas, Docker / Podman, OBS) is read locally and goes only to your phone: over the USB cable (`adb reverse` to
@@ -235,8 +235,8 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   on (their name, title, text and kind; for a call, who is calling) and sends them only to your paired computer over the
   same USB / paired Wi-Fi link, together with the posting app's icon (a small PNG, so the computer can show it as the
   notification's picture). The **All apps** switch on the Phone bridge screen (off until you turn it on) sends every app's
-  notifications instead of the list, which includes banking, security and other private ones. Opening the Phone bridge
-  screen while forwarding is on can prompt once for **Contacts**. With permission, PhoneBox can look up the number shown
+  notifications instead of the list, which includes banking, security and other private ones. On a Samsung phone, opening
+  the Phone bridge screen while forwarding is on can prompt once for **Contacts**. With permission, PhoneBox can look up the number shown
   in a Samsung in-call UI notification and use a matching contact name as its title. Selecting the default dialer also
   allows Samsung's in-call UI call notifications because that app posts calls for the dialer. Its incoming and outgoing
   calls use the same format, so either can be forwarded. If PhoneBox learns the name later for a Samsung call, it sends
