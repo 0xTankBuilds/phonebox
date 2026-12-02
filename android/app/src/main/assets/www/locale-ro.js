@@ -1220,6 +1220,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "w.discord.dmCount": "MD {n}"
     },
     "catalog": {
+      "Swap": "Swap",
+      "Swap used": "Swap folosit",
       "1": "1",
       "2": "2",
       "3": "3",
@@ -1681,7 +1683,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Quote": "Citat",
       "RAM": "RAM",
       "RAM used": "RAM utilizată",
-      "RAM, VRAM and disk usage bars, uptime.": "Bare de utilizare RAM, VRAM și disc, timp de funcționare.",
+      "RAM, swap, VRAM and disk usage bars, uptime.": "Bare de utilizare RAM, swap, VRAM și disc, timp de funcționare.",
       "Range": "Interval",
       "Recent alerts when friends come online, start playing or go offline. Steam chat messages are not available from the public Web API.": "Alerte recente când prietenii intră online, încep să joace sau ies offline. Mesajele din chatul Steam nu sunt disponibile prin Web API-ul public.",
       "Recognize on the phone only (Android 12+, with its offline language)": "Recunoaștere doar pe telefon (Android 12+, cu limba sa offline)",
@@ -1984,6 +1986,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Hide when there are no recent pings (the widgets next to it take its place)": "Ascunde când nu există notificări recente (widgeturile vecine îi iau locul)"
     },
     "panel": {
+      "Swap": "Swap",
+      "SWAP": "SWAP",
+      "No swap": "Fără swap",
       "Last message": "Ultimul mesaj",
       "Turn on MQTT in Settings › General › MQTT.": "Activează MQTT în Setări › General › MQTT.",
       "Tap again to send": "Atinge din nou pentru a trimite",

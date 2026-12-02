@@ -1225,6 +1225,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "w.discord.dmCount": "SZ {n}"
     },
     "catalog": {
+      "Swap": "Swap",
+      "Swap used": "Využité swap",
       "1": "1",
       "2": "2",
       "3": "3",
@@ -1686,7 +1688,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Quote": "Citace",
       "RAM": "RAM",
       "RAM used": "RAM použité",
-      "RAM, VRAM and disk usage bars, uptime.": "RAM , VRAM a disk využití bars, uptime.",
+      "RAM, swap, VRAM and disk usage bars, uptime.": "Pruhy využití RAM, swapu, VRAM a disků, doba provozu.",
       "Range": "Range",
       "Recent alerts when friends come online, start playing or go offline. Steam chat messages are not available from the public Web API.": "Nedávná upozornění, když se přátelé připojí online, začnou hrát nebo přejdou offline.Zprávy chatu Steam nejsou dostupné z veřejného webového rozhraní API.",
       "Recognize on the phone only (Android 12+, with its offline language)": "Rozpoznat pouze na telefonu (Android 12+, s jeho offline jazyk)",
@@ -1989,6 +1991,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Hide when there are no recent pings (the widgets next to it take its place)": "Skrýt, když nejsou žádná nedávná upozornění (sousední widgety zaberou jeho místo)"
     },
     "panel": {
+      "Swap": "Swap",
+      "SWAP": "SWAP",
+      "No swap": "Žádný swap",
       "Last message": "Poslední zpráva",
       "Turn on MQTT in Settings › General › MQTT.": "Zapněte MQTT v Nastavení › Obecné › MQTT.",
       "Tap again to send": "Klepněte znovu pro odeslání",

@@ -1225,6 +1225,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "w.discord.dmCount": "DM {n}"
     },
     "catalog": {
+      "Swap": "スワップ",
+      "Swap used": "スワップ使用量",
       "1": "1",
       "2": "2",
       "3": "3",
@@ -1686,7 +1688,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Quote": "引用",
       "RAM": "RAM",
       "RAM used": "RAM 使ってる",
-      "RAM, VRAM and disk usage bars, uptime.": "RAMこれは，プロセッサの動作状態を示すもので，その動作状態は，プロセッサの動作状態と一致する。",
+      "RAM, swap, VRAM and disk usage bars, uptime.": "RAM、スワップ、VRAM、ディスクの使用量バーと稼働時間。",
       "Range": "範囲",
       "Recent alerts when friends come online, start playing or go offline. Steam chat messages are not available from the public Web API.": "友達がオンラインになり、ゲームを開始したりオフラインになったときの最近の警告。 Steam チャットメッセージは公開 Web API から利用できません。",
       "Recognize on the phone only (Android 12+, with its offline language)": "電話でのみ認識 (Android 12+、オフライン言語)",
@@ -1989,6 +1991,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Hide when there are no recent pings (the widgets next to it take its place)": "最近の通知がないときは隠す（隣のウィジェットがその場所を使います）"
     },
     "panel": {
+      "Swap": "スワップ",
+      "SWAP": "スワップ",
+      "No swap": "スワップなし",
       "Last message": "最後のメッセージ",
       "Turn on MQTT in Settings › General › MQTT.": "「設定 › 一般 › MQTT」で MQTT をオンにしてください。",
       "Tap again to send": "もう一度タップして送信",

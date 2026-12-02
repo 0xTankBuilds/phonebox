@@ -624,6 +624,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "w.discord.dmCount": "DN {n}"
     },
     "catalog": {
+      "Swap": "Swap",
+      "Swap used": "Swap gebraucht",
       "1": "1",
       "2": "2",
       "3": "3",
@@ -1085,7 +1087,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Quote": "Zitat",
       "RAM": "RAM",
       "RAM used": "RAM gebraucht",
-      "RAM, VRAM and disk usage bars, uptime.": "RAM , VRAM und Disk-Usage Bars, Uptime.",
+      "RAM, swap, VRAM and disk usage bars, uptime.": "Auslastungsbalken für RAM, Swap, VRAM und Datenträger, Laufzeit.",
       "Range": "Range",
       "Recognize on the phone only (Android 12+, with its offline language)": "Erkennen Sie nur auf dem Telefon (Android 12+, mit seiner Offline-Sprache)",
       "Recording, pause and stream controls with elapsed time.": "Aufnahme-, Pause- und Stream-Steuerelemente mit abgelaufener Zeit.",
@@ -1373,6 +1375,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Hide when there are no recent pings (the widgets next to it take its place)": "Ausblenden, wenn keine aktuellen Hinweise vorliegen (benachbarte Widgets übernehmen den Platz)"
     },
     "panel": {
+      "Swap": "Swap",
+      "SWAP": "SWAP",
+      "No swap": "Kein Swap",
       "Last message": "Letzte Nachricht",
       "Turn on MQTT in Settings › General › MQTT.": "Schalten Sie MQTT in Einstellungen › Allgemein › MQTT ein.",
       "Tap again to send": "Zum Senden erneut tippen",
@@ -2396,6 +2401,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "w.discord.dmCount": "MP {n}"
     },
     "catalog": {
+      "Swap": "Swap",
+      "Swap used": "Swap utilisé",
       "1": "1",
       "2": "2",
       "3": "3",
@@ -2857,7 +2864,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Quote": "Citation",
       "RAM": "RAM",
       "RAM used": "RAM utilisé",
-      "RAM, VRAM and disk usage bars, uptime.": "RAM , VRAM et barres d'utilisation du disque, uptime.",
+      "RAM, swap, VRAM and disk usage bars, uptime.": "Barres d'utilisation de la RAM, du swap, de la VRAM et des disques, temps de fonctionnement.",
       "Range": "Gamme",
       "Recognize on the phone only (Android 12+, with its offline language)": "Reconnaître sur le téléphone seulement (Android 12+, avec sa langue hors ligne)",
       "Recording, pause and stream controls with elapsed time.": "Contrôles d'enregistrement, de pause et de flux avec le temps écoulé.",
@@ -3145,6 +3152,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Hide when there are no recent pings (the widgets next to it take its place)": "Masquer lorsqu'il n'y a aucune notification récente (les widgets voisins prennent sa place)"
     },
     "panel": {
+      "Swap": "Swap",
+      "SWAP": "SWAP",
+      "No swap": "Pas de swap",
       "Last message": "Dernier message",
       "Turn on MQTT in Settings › General › MQTT.": "Activez MQTT dans Paramètres › Général › MQTT.",
       "Tap again to send": "Appuyez à nouveau pour envoyer",
@@ -4168,6 +4178,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "w.discord.dmCount": "MD {n}"
     },
     "catalog": {
+      "Swap": "Swap",
+      "Swap used": "Swap usado",
       "1": "1",
       "2": "2",
       "3": "3",
@@ -4629,7 +4641,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Quote": "Cita",
       "RAM": "RAM",
       "RAM used": "RAM used",
-      "RAM, VRAM and disk usage bars, uptime.": "RAM , VRAM y barras de uso del disco, tiempo de actividad.",
+      "RAM, swap, VRAM and disk usage bars, uptime.": "Barras de uso de RAM, swap, VRAM y disco, tiempo de actividad.",
       "Range": "Rango",
       "Recognize on the phone only (Android 12+, with its offline language)": "Reconocer en el teléfono solo (Android 12+, con su idioma fuera de línea)",
       "Recording, pause and stream controls with elapsed time.": "Controles de grabación, pausa y transmisión con tiempo transcurrido.",
@@ -4917,6 +4929,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Hide when there are no recent pings (the widgets next to it take its place)": "Ocultar cuando no haya avisos recientes (los widgets vecinos ocupan su lugar)"
     },
     "panel": {
+      "Swap": "Swap",
+      "SWAP": "SWAP",
+      "No swap": "Sin swap",
       "Last message": "Último mensaje",
       "Turn on MQTT in Settings › General › MQTT.": "Activa MQTT en Ajustes › General › MQTT.",
       "Tap again to send": "Toca de nuevo para enviar",
@@ -5940,6 +5955,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "w.discord.dmCount": "MD {n}"
     },
     "catalog": {
+      "Swap": "Swap",
+      "Swap used": "Swap usata",
       "1": "1",
       "2": "2",
       "3": "3",
@@ -6401,7 +6418,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Quote": "Citazione",
       "RAM": "RAM",
       "RAM used": "RAM usato",
-      "RAM, VRAM and disk usage bars, uptime.": "RAM , VRAM e disco di utilizzo bars, uptime.",
+      "RAM, swap, VRAM and disk usage bars, uptime.": "Barre di utilizzo di RAM, swap, VRAM e dischi, tempo di attività.",
       "Range": "Intervallo",
       "Recognize on the phone only (Android 12+, with its offline language)": "Riconoscere sul telefono solo (Android 12+, con la sua lingua offline)",
       "Recording, pause and stream controls with elapsed time.": "Controlli di registrazione, pausa e streaming con tempo trascorso.",
@@ -6689,6 +6706,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Hide when there are no recent pings (the widgets next to it take its place)": "Nascondi quando non ci sono notifiche recenti (i widget vicini occupano il suo spazio)"
     },
     "panel": {
+      "Swap": "Swap",
+      "SWAP": "SWAP",
+      "No swap": "Nessuno swap",
       "Last message": "Ultimo messaggio",
       "Turn on MQTT in Settings › General › MQTT.": "Attiva MQTT in Impostazioni › Generale › MQTT.",
       "Tap again to send": "Tocca di nuovo per inviare",
@@ -7712,6 +7732,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "w.discord.dmCount": "MD {n}"
     },
     "catalog": {
+      "Swap": "Swap",
+      "Swap used": "Swap usado",
       "1": "1",
       "2": "2",
       "3": "3",
@@ -8173,7 +8195,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Quote": "Citação",
       "RAM": "RAM",
       "RAM used": "RAM usado",
-      "RAM, VRAM and disk usage bars, uptime.": "RAM , VRAM e barras de uso do disco, uptime.",
+      "RAM, swap, VRAM and disk usage bars, uptime.": "Barras de utilização de RAM, swap, VRAM e disco, tempo de atividade.",
       "Range": "Intervalo",
       "Recognize on the phone only (Android 12+, with its offline language)": "Reconhecer no telefone apenas (Android 12+, com sua língua off-line)",
       "Recording, pause and stream controls with elapsed time.": "Controles de gravação, pausa e fluxo com tempo decorrido.",
@@ -8461,6 +8483,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Hide when there are no recent pings (the widgets next to it take its place)": "Ocultar quando não houver avisos recentes (os widgets vizinhos ocupam o seu lugar)"
     },
     "panel": {
+      "Swap": "Swap",
+      "SWAP": "SWAP",
+      "No swap": "Sem swap",
       "Last message": "Última mensagem",
       "Turn on MQTT in Settings › General › MQTT.": "Ative o MQTT em Definições › Geral › MQTT.",
       "Tap again to send": "Toque de novo para enviar",
@@ -9021,6 +9046,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.js.keepTwoRotation": "Mantenha pelo menos duas páginas na rotação"
     },
     "catalog": {
+      "Swap": "Swap",
+      "Swap used": "Swap usado",
       "1": "1",
       "2": "2",
       "3": "3",
@@ -9048,6 +9075,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Hide when there are no recent pings (the widgets next to it take its place)": "Ocultar quando não houver avisos recentes (os widgets vizinhos ocupam o lugar)"
     },
     "panel": {
+      "Swap": "Swap",
+      "SWAP": "SWAP",
+      "No swap": "Sem swap",
       "Last message": "Última mensagem",
       "Turn on MQTT in Settings › General › MQTT.": "Ative o MQTT em Configurações › Geral › MQTT.",
       "Tap again to send": "Toque de novo para enviar",
@@ -9753,6 +9783,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "w.discord.dmCount": "PB {n}"
     },
     "catalog": {
+      "Swap": "Swap",
+      "Swap used": "Swap gebruikt",
       "1": "1",
       "2": "2",
       "3": "3",
@@ -10214,7 +10246,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Quote": "Citaat",
       "RAM": "RAM",
       "RAM used": "RAM gebruikt",
-      "RAM, VRAM and disk usage bars, uptime.": "RAM , VRAM en disk gebruik bars, uptime.",
+      "RAM, swap, VRAM and disk usage bars, uptime.": "Gebruiksbalken voor RAM, swap, VRAM en schijven, uptime.",
       "Range": "Bereik",
       "Recognize on the phone only (Android 12+, with its offline language)": "Herken alleen op de telefoon (Android 12+, met zijn offline taal)",
       "Recording, pause and stream controls with elapsed time.": "Opname, pauze en stream controles met verstreken tijd.",
@@ -10502,6 +10534,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Hide when there are no recent pings (the widgets next to it take its place)": "Verbergen als er geen recente meldingen zijn (aangrenzende widgets nemen de ruimte in)"
     },
     "panel": {
+      "Swap": "Swap",
+      "SWAP": "SWAP",
+      "No swap": "Geen swap",
       "Last message": "Laatste bericht",
       "Turn on MQTT in Settings › General › MQTT.": "Zet MQTT aan via Instellingen › Algemeen › MQTT.",
       "Tap again to send": "Tik nogmaals om te versturen",
@@ -11525,6 +11560,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "w.discord.dmCount": "PW {n}"
     },
     "catalog": {
+      "Swap": "Swap",
+      "Swap used": "Swap zajęty",
       "1": "1",
       "2": "2",
       "3": "3",
@@ -11986,7 +12023,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Quote": "Cytat",
       "RAM": "RAM",
       "RAM used": "RAM używany",
-      "RAM, VRAM and disk usage bars, uptime.": "RAM , VRAM i paski wykorzystania dysku, uptime.",
+      "RAM, swap, VRAM and disk usage bars, uptime.": "Paski użycia RAM, swapu, VRAM i dysków, czas pracy.",
       "Range": "Range",
       "Recognize on the phone only (Android 12+, with its offline language)": "Rozpoznaj tylko na telefonie (Android 12+, z jego językiem offline)",
       "Recording, pause and stream controls with elapsed time.": "Nagrywanie, pauza i strumień kontroli z upływem czasu.",
@@ -12274,6 +12311,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Hide when there are no recent pings (the widgets next to it take its place)": "Ukryj, gdy nie ma ostatnich powiadomień (sąsiednie widżety zajmą jego miejsce)"
     },
     "panel": {
+      "Swap": "Swap",
+      "SWAP": "SWAP",
+      "No swap": "Brak swapa",
       "Last message": "Ostatnia wiadomość",
       "Turn on MQTT in Settings › General › MQTT.": "Włącz MQTT w Ustawienia › Ogólne › MQTT.",
       "Tap again to send": "Dotknij ponownie, aby wysłać",
@@ -13297,6 +13337,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "w.discord.dmCount": "ЛС {n}"
     },
     "catalog": {
+      "Swap": "Swap",
+      "Swap used": "Использовано swap",
       "1": "1",
       "2": "2",
       "3": "3",
@@ -13758,7 +13800,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Quote": "Цитата",
       "RAM": "ОЗУ",
       "RAM used": "Занято ОЗУ",
-      "RAM, VRAM and disk usage bars, uptime.": "Заполнение ОЗУ, видеопамяти и дисков, время работы.",
+      "RAM, swap, VRAM and disk usage bars, uptime.": "Заполнение ОЗУ, подкачки, видеопамяти и дисков, время работы.",
       "Range": "Диапазон",
       "Recognize on the phone only (Android 12+, with its offline language)": "Распознавать только на телефоне (Android 12+, с офлайн-языком)",
       "Recording, pause and stream controls with elapsed time.": "Управление записью, паузой и трансляцией с прошедшим временем.",
@@ -14143,6 +14185,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Hide when there are no recent pings (the widgets next to it take its place)": "Скрывать, когда нет недавних уведомлений (соседние виджеты займут его место)"
     },
     "panel": {
+      "Swap": "Swap",
+      "SWAP": "SWAP",
+      "No swap": "Нет swap",
       "Last message": "Последнее сообщение",
       "Turn on MQTT in Settings › General › MQTT.": "Включите MQTT в Настройки › Общие › MQTT.",
       "Tap again to send": "Коснитесь ещё раз, чтобы отправить",
@@ -14716,6 +14761,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "w.discord.dmCount": "Μήν. {n}"
     },
     "catalog": {
+      "Swap": "Swap",
+      "Swap used": "Swap σε χρήση",
       "1": "1",
       "2": "2",
       "3": "3",
@@ -14746,6 +14793,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Hide when there are no recent pings (the widgets next to it take its place)": "Απόκρυψη όταν δεν υπάρχουν πρόσφατες ειδοποιήσεις (τα διπλανά γραφικά παίρνουν τη θέση της)"
     },
     "panel": {
+      "Swap": "Swap",
+      "SWAP": "SWAP",
+      "No swap": "Χωρίς swap",
       "Last message": "Τελευταίο μήνυμα",
       "Turn on MQTT in Settings › General › MQTT.": "Ενεργοποιήστε το MQTT στις Ρυθμίσεις › Γενικά › MQTT.",
       "Tap again to send": "Πατήστε ξανά για αποστολή",
@@ -15296,6 +15346,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "w.discord.dmCount": "TN {n}"
     },
     "catalog": {
+      "Swap": "Swap",
+      "Swap used": "Swap đã dùng",
       "1": "1",
       "2": "2",
       "3": "3",
@@ -15326,6 +15378,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Hide when there are no recent pings (the widgets next to it take its place)": "Ẩn khi không có thông báo gần đây (các widget bên cạnh sẽ lấp chỗ trống)"
     },
     "panel": {
+      "Swap": "Swap",
+      "SWAP": "SWAP",
+      "No swap": "Không có swap",
       "Last message": "Tin nhắn cuối",
       "Turn on MQTT in Settings › General › MQTT.": "Bật MQTT trong Cài đặt › Chung › MQTT.",
       "Tap again to send": "Chạm lại để gửi",
@@ -16349,6 +16404,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "w.discord.dmCount": "私信 {n}"
     },
     "catalog": {
+      "Swap": "交换空间",
+      "Swap used": "已用交换空间",
       "1": "1",
       "2": "2",
       "3": "3",
@@ -16810,7 +16867,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Quote": "名言",
       "RAM": "RAM",
       "RAM used": "已用内存",
-      "RAM, VRAM and disk usage bars, uptime.": "内存、显存和磁盘占用条，以及运行时间。",
+      "RAM, swap, VRAM and disk usage bars, uptime.": "内存、交换空间、显存和磁盘占用条，以及运行时间。",
       "Range": "范围",
       "Recognize on the phone only (Android 12+, with its offline language)": "仅在手机上识别（Android 12+，使用其离线语言包）",
       "Recording, pause and stream controls with elapsed time.": "录制、暂停和推流控制，含已用时间。",
@@ -17098,6 +17155,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Hide when there are no recent pings (the widgets next to it take its place)": "没有近期提醒时隐藏（相邻小组件会占据其位置）"
     },
     "panel": {
+      "Swap": "交换空间",
+      "SWAP": "交换空间",
+      "No swap": "无交换空间",
       "Last message": "最后一条消息",
       "Turn on MQTT in Settings › General › MQTT.": "请在 设置 › 常规 › MQTT 中开启 MQTT。",
       "Tap again to send": "再点一次以发送",

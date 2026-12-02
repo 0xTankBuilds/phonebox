@@ -1225,6 +1225,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "w.discord.dmCount": "DM {n}"
     },
     "catalog": {
+      "Swap": "Swap",
+      "Swap used": "Swap terpakai",
       "1": "1",
       "2": "2",
       "3": "3",
@@ -1686,7 +1688,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Quote": "Kutipan",
       "RAM": "RAM",
       "RAM used": "RAM digunakan",
-      "RAM, VRAM and disk usage bars, uptime.": "RAM , VRAM dan disk penggunaan bar, uptime.",
+      "RAM, swap, VRAM and disk usage bars, uptime.": "Bilah penggunaan RAM, swap, VRAM, dan disk, waktu aktif.",
       "Range": "Range",
       "Recent alerts when friends come online, start playing or go offline. Steam chat messages are not available from the public Web API.": "Peringatan terbaru ketika teman masuk online, mulai bermain atau keluar. Steam pesan chatting tidak tersedia dari API web publik.",
       "Recognize on the phone only (Android 12+, with its offline language)": "Mengenal hanya di telepon (Android 12+, dengan bahasa offlinenya)",
@@ -1989,6 +1991,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Hide when there are no recent pings (the widgets next to it take its place)": "Sembunyikan saat tidak ada pemberitahuan terbaru (widget di sebelahnya mengambil tempatnya)"
     },
     "panel": {
+      "Swap": "Swap",
+      "SWAP": "SWAP",
+      "No swap": "Tanpa swap",
       "Last message": "Pesan terakhir",
       "Turn on MQTT in Settings › General › MQTT.": "Aktifkan MQTT di Pengaturan › Umum › MQTT.",
       "Tap again to send": "Ketuk lagi untuk mengirim",

@@ -1225,6 +1225,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "w.discord.dmCount": "خاص {n}"
     },
     "catalog": {
+      "Swap": "ذاكرة التبديل",
+      "Swap used": "ذاكرة التبديل المستخدمة",
       "1": "1",
       "2": "2",
       "3": "3",
@@ -1721,7 +1723,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Quote": "اقتباس",
       "RAM": "RAM",
       "RAM used": "RAM المستخدمة",
-      "RAM, VRAM and disk usage bars, uptime.": "RAM , VRAM وأسلاك استخدام القرص ، وقت التشغيل.",
+      "RAM, swap, VRAM and disk usage bars, uptime.": "أشرطة استخدام RAM وswap وVRAM والقرص، ووقت التشغيل.",
       "Range": "النطاق",
       "Recent alerts when friends come online, start playing or go offline. Steam chat messages are not available from the public Web API.": "إنذارات حديثة عندما يدخل الأصدقاء على الإنترنت، ويبدأون في اللعب أو يغادرون. Steam رسائل المحادثة غير متاحة من الواجهة العامة لتطبيقات الشبكة.",
       "Recognize on the phone only (Android 12+, with its offline language)": "التعرف على الهاتف فقط (Android 12+، مع لغته خارج الشبكة)",
@@ -2024,6 +2026,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Hide when there are no recent pings (the widgets next to it take its place)": "الإخفاء عند عدم وجود تنبيهات حديثة (تأخذ الأدوات المجاورة مكانه)"
     },
     "panel": {
+      "Swap": "ذاكرة التبديل",
+      "SWAP": "ذاكرة التبديل",
+      "No swap": "لا توجد ذاكرة تبديل",
       "Last message": "آخر رسالة",
       "Turn on MQTT in Settings › General › MQTT.": "شغّل MQTT من الإعدادات › عام › MQTT.",
       "Tap again to send": "انقر مرة أخرى للإرسال",

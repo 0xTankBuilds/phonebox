@@ -1225,6 +1225,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "w.discord.dmCount": "ПП {n}"
     },
     "catalog": {
+      "Swap": "Swap",
+      "Swap used": "Використано swap",
       "1": "1",
       "2": "2",
       "3": "3",
@@ -1686,7 +1688,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Quote": "Цитата",
       "RAM": "RAM",
       "RAM used": "Використано RAM",
-      "RAM, VRAM and disk usage bars, uptime.": "RAM , VRAM і дискові смуги використання, час роботи.",
+      "RAM, swap, VRAM and disk usage bars, uptime.": "Смуги використання RAM, swap, VRAM і дисків, час роботи.",
       "Range": "Діапазон",
       "Recent alerts when friends come online, start playing or go offline. Steam chat messages are not available from the public Web API.": "Недавні сповіщення про те, що друзі під’ єдналися до мережі, почали грати або вийшли з неї. Повідомлення балачки Steam не доступні у загальному веб- API.",
       "Recognize on the phone only (Android 12+, with its offline language)": "Розпізнавати лише на телефоні (Android 12+, з мовою автономного режиму)",
@@ -1989,6 +1991,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Hide when there are no recent pings (the widgets next to it take its place)": "Ховати, коли немає недавніх сповіщень (сусідні віджети займуть її місце)"
     },
     "panel": {
+      "Swap": "Swap",
+      "SWAP": "SWAP",
+      "No swap": "Немає swap",
       "Last message": "Останнє повідомлення",
       "Turn on MQTT in Settings › General › MQTT.": "Увімкніть MQTT у Налаштування › Загальні › MQTT.",
       "Tap again to send": "Торкніться ще раз, щоб надіслати",

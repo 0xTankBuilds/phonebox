@@ -1225,6 +1225,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "w.discord.dmCount": "DM {n}"
     },
     "catalog": {
+      "Swap": "스왑",
+      "Swap used": "스왑 사용량",
       "1": "1",
       "2": "2",
       "3": "3",
@@ -1686,7 +1688,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Quote": "인용",
       "RAM": "RAM",
       "RAM used": "쓰이는 RAM",
-      "RAM, VRAM and disk usage bars, uptime.": "RAM , VRAM 및 디스크 사용 바, 가동 시간.",
+      "RAM, swap, VRAM and disk usage bars, uptime.": "RAM, 스왑, VRAM 및 디스크 사용량 막대, 가동 시간.",
       "Range": "범위",
       "Recent alerts when friends come online, start playing or go offline. Steam chat messages are not available from the public Web API.": "친구가 온라인에 들어오거나, 게임을 시작하거나, 오프라인으로 전환할 때 최근 알림. Steam 채팅 메시지는 공개 웹 API에서 사용할 수 없습니다.",
       "Recognize on the phone only (Android 12+, with its offline language)": "전화에만 인식 ( Android 12+, 그 오프라인 언어)",
@@ -1989,6 +1991,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Hide when there are no recent pings (the widgets next to it take its place)": "최근 알림이 없을 때 숨기기 (인접 위젯이 그 자리를 차지합니다)"
     },
     "panel": {
+      "Swap": "스왑",
+      "SWAP": "스왑",
+      "No swap": "스왑 없음",
       "Last message": "마지막 메시지",
       "Turn on MQTT in Settings › General › MQTT.": "설정 › 일반 › MQTT에서 MQTT를 켜세요.",
       "Tap again to send": "보내려면 다시 탭하세요",

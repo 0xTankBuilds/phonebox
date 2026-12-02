@@ -576,6 +576,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "w.discord.dmCount": "DM {n}"
     },
     "catalog": {
+      "Swap": "Swap",
+      "Swap used": "Kullanılan swap",
       "1": "1",
       "2": "2",
       "3": "3",
@@ -1037,7 +1039,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Quote": "Alıntı",
       "RAM": "RAM",
       "RAM used": "RAM kullanıldı",
-      "RAM, VRAM and disk usage bars, uptime.": "RAM , VRAM ve disk kullanım barları, uptime.",
+      "RAM, swap, VRAM and disk usage bars, uptime.": "RAM, takas, VRAM ve disk kullanım çubukları, çalışma süresi.",
       "Range": "Araç",
       "Recognize on the phone only (Android 12+, with its offline language)": "Sadece telefonda tanı (Android 12+, çevrimdışı diliyle)",
       "Recording, pause and stream controls with elapsed time.": "Kayıt, durdur ve geçen zamanla akışı kontrol.",
@@ -1325,6 +1327,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Hide when there are no recent pings (the widgets next to it take its place)": "Yakın tarihli bildirim yokken gizle (yanındaki bileşenler yerini alır)"
     },
     "panel": {
+      "Swap": "Swap",
+      "SWAP": "SWAP",
+      "No swap": "Swap yok",
       "Last message": "Son ileti",
       "Turn on MQTT in Settings › General › MQTT.": "MQTT'yi Ayarlar › Genel › MQTT altında açın.",
       "Tap again to send": "Göndermek için yeniden dokunun",

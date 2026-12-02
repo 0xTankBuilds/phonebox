@@ -1225,6 +1225,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "w.discord.dmCount": "DM {n}"
     },
     "catalog": {
+      "Swap": "สวอป",
+      "Swap used": "สวอปที่ใช้",
       "1": "1",
       "2": "2",
       "3": "3",
@@ -1686,7 +1688,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Quote": "คำอ้างอิง",
       "RAM": "RAM",
       "RAM used": "ใช้ RAM",
-      "RAM, VRAM and disk usage bars, uptime.": "RAMวีแรมและบาร์การใช้ดิสก์ เวลาใช้งาน",
+      "RAM, swap, VRAM and disk usage bars, uptime.": "แถบการใช้ RAM, swap, VRAM และดิสก์ เวลาทำงาน",
       "Range": "ช่วง",
       "Recent alerts when friends come online, start playing or go offline. Steam chat messages are not available from the public Web API.": "แจ้งเตือนเมื่อเพื่อนเข้าสู่ระบบ, เริ่มเล่นหรือออกจากระบบ Steam ไม่สามารถใช้ข้อความการสนทนาได้จาก API เว็บไซต์สาธารณะ",
       "Recognize on the phone only (Android 12+, with its offline language)": "จำได้เฉพาะบนโทรศัพท์ (Android 12+, ภาษาออฟไลน์)",
@@ -1989,6 +1991,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Hide when there are no recent pings (the widgets next to it take its place)": "ซ่อนเมื่อไม่มีแจ้งเตือนล่าสุด (วิดเจ็ตข้างเคียงจะใช้พื้นที่แทน)"
     },
     "panel": {
+      "Swap": "สวอป",
+      "SWAP": "สวอป",
+      "No swap": "ไม่มีสวอป",
       "Last message": "ข้อความล่าสุด",
       "Turn on MQTT in Settings › General › MQTT.": "เปิด MQTT ที่ การตั้งค่า › ทั่วไป › MQTT",
       "Tap again to send": "แตะอีกครั้งเพื่อส่ง",

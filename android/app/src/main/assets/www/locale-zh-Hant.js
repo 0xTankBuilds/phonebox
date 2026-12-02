@@ -1225,6 +1225,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "w.discord.dmCount": "私訊 {n}"
     },
     "catalog": {
+      "Swap": "交換空間",
+      "Swap used": "已用交換空間",
       "1": "1",
       "2": "2",
       "3": "3",
@@ -1686,7 +1688,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Quote": "引用",
       "RAM": "RAM",
       "RAM used": "RAM 用過",
-      "RAM, VRAM and disk usage bars, uptime.": "RAM , VRAM 和磁碟使用條, 正常執行時間。",
+      "RAM, swap, VRAM and disk usage bars, uptime.": "RAM、交換空間、VRAM 和磁碟使用條，以及運行時間。",
       "Range": "範圍",
       "Recent alerts when friends come online, start playing or go offline. Steam chat messages are not available from the public Web API.": "好友上線、開始遊戲或下線時的近期提醒。公開 Web API 不提供 Steam 聊天訊息。",
       "Recognize on the phone only (Android 12+, with its offline language)": "只能在電話上辨識 (Android 12+, 有離線語言)",
@@ -1989,6 +1991,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Hide when there are no recent pings (the widgets next to it take its place)": "沒有近期提醒時隱藏（相鄰小工具會接手位置）"
     },
     "panel": {
+      "Swap": "交換空間",
+      "SWAP": "交換空間",
+      "No swap": "無交換空間",
       "Last message": "最後一則訊息",
       "Turn on MQTT in Settings › General › MQTT.": "請在 設定 › 一般 › MQTT 中開啟 MQTT。",
       "Tap again to send": "再點一次以傳送",
