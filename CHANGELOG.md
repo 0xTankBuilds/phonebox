@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Night mode in a dark room: the night screen now comes on when the room goes dark quickly. A light sensor reports only
+  when the light changes, and the panel passed a reading on at most every 0.7 s (a small change every 10 s), dropping
+  the rest; when the light fell fast, the last reading (0 lux) was dropped and none came after it, so the panel never
+  saw the room go dark. The latest held-back reading is now sent once its time comes, and the same goes for the light
+  coming back (#1063, report by [amirabasalinaghi](https://github.com/amirabasalinaghi)).
+
 ## 0.10.6 — 2026-12-02
 
 - Agent memory: reading Codex sessions no longer takes gigabytes. On its first look at a rollout written in the last
