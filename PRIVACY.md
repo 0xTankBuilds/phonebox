@@ -66,7 +66,8 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   scripts shouldn't write files of their own under these names.
 - **Log**: `agent.log` in `%LOCALAPPDATA%\PhoneBox` (Windows), `~/.local/share/PhoneBox` (Linux) or
   `~/Library/Application Support/PhoneBox` (macOS).
-- **Phone app**: caches (weather, rates, widget state) in its own app storage. The app asks for `INTERNET`,
+- **Phone app**: caches (weather, rates, widget state) and the keys to your paired computers in its own app storage,
+  which is left out of Android's cloud backup and device-to-device transfer (a new phone is paired again). The app asks for `INTERNET`,
   `VIBRATE` and `ACCESS_NETWORK_STATE` (only to tell which network is Wi-Fi when the Wake button sends its packet; Android
   grants it without a prompt), and for the microphone (`RECORD_AUDIO`) only when a Dictation widget's button is tapped for
   the first time. For the phone bridge's clipboard sharing (off until you turn it on in the app's Phone bridge screen)

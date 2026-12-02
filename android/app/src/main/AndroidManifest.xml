@@ -31,14 +31,19 @@
         </intent>
     </queries>
 
+    <!-- No backup or transfer: the app's data holds the keys to the paired computers. allowBackup covers cloud backup;
+         from Android 12 a device-to-device transfer ignores it, so the rules leave everything out as well. -->
     <application
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:label="PhoneBox"
         android:networkSecurityConfig="@xml/network_security_config"
         android:supportsRtl="true"
         android:localeConfig="@xml/locales_config"
-        android:theme="@style/Theme.DeskPanel">
+        android:theme="@style/Theme.DeskPanel"
+        tools:targetApi="s">
 
         <!-- The USB key (UsbKey.kt) for the computer's "adb shell content query". DUMP is held by the adb shell and can't
              be granted to an installed app, so no other app on the phone can read it. -->
