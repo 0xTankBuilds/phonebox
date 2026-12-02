@@ -81,9 +81,11 @@ public sealed class SlackMonitorTests : IDisposable
     public async Task NoRequestWithoutTokenSlackOrWidget(bool enabled, string? token, bool widget, bool pageEnabled)
     {
         var (_, monitor) = Start(Json(enabled, token, widget, pageEnabled));
+        Assert.Equal((false, 0, (long?)null), monitor.Refresh()); // a tap is refused without a wait on the phone
         await monitor.Tick(CancellationToken.None);
         Assert.Empty(_slack.Calls);
         Assert.Empty(monitor.Snapshot(true).Items);
+        Assert.Null(monitor.Snapshot(true).Checked);
     }
 
     [Fact]
@@ -922,6 +924,8 @@ public sealed class SlackMonitorTests : IDisposable
         Assert.False(s.Connected);
         Assert.NotNull(s.Error);
         Assert.DoesNotContain(Token, s.Error);
+        Assert.NotNull(s.Checked); // a failed attempt ends a tap's wait too, also when the list is cleared
+        Assert.NotEqual(good.Checked, s.Checked);
         if (clears)
         {
             Assert.Contains(error, s.Error);
@@ -973,6 +977,222 @@ public sealed class SlackMonitorTests : IDisposable
         await monitor.Tick(CancellationToken.None);
         Assert.Empty(monitor.Snapshot(true).Items);
         Assert.False(monitor.Snapshot(true).Connected);
+    }
+
+    // ---------------------------------------------------------------- the refresh button
+
+    private int Searches() { lock (_slack.Calls) return _slack.Calls.Count(c => c.Method == "search.messages"); }
+
+    [Fact]
+    public async Task ATapWithinThirtySecondsIsRefusedAndChangesNothing()
+    {
+        var (_, monitor) = Start(Json());
+        await monitor.Tick(CancellationToken.None);
+        _slack.Calls.Clear();
+        _time.Now += TimeSpan.FromSeconds(10);
+        Assert.Equal((false, 20, (long?)null), monitor.Refresh());
+        await monitor.Tick(CancellationToken.None);
+        Assert.Empty(_slack.Calls);
+
+        // without taps, a poll each minute
+        _time.Now += TimeSpan.FromSeconds(49);
+        await monitor.Tick(CancellationToken.None);
+        Assert.Empty(_slack.Calls);
+        _time.Now += TimeSpan.FromSeconds(2);
+        await monitor.Tick(CancellationToken.None);
+        Assert.Equal(2, Searches());
+    }
+
+    [Fact]
+    public async Task ManyTapsAtOnceCauseOnePoll()
+    {
+        var (_, monitor) = Start(Json());
+        await monitor.Tick(CancellationToken.None);
+        var before = monitor.Snapshot(true).Checked;
+        Assert.NotNull(before);
+        _slack.Calls.Clear();
+        _time.Now += TimeSpan.FromSeconds(31);
+        var taps = await Task.WhenAll(Enumerable.Range(0, 10).Select(_ => Task.Run(monitor.Refresh)));
+        Assert.All(taps, t => Assert.Equal((true, 0, before), t)); // the phone waits for a Checked after this one
+        await monitor.Tick(CancellationToken.None);
+        Assert.NotEqual(before, monitor.Snapshot(true).Checked);
+        await monitor.Tick(CancellationToken.None);
+        Assert.Equal(2, Searches());
+        Assert.False(monitor.Refresh().Accepted);
+    }
+
+    [Fact]
+    public async Task ATapAtAnyMomentOfAPollIsRefusedOrWaitsForTheNextChecked()
+    {
+        var (_, monitor) = Start(Json());
+        await monitor.Tick(CancellationToken.None);
+        var before = monitor.Snapshot(true).Checked;
+        var taps = new List<(bool Accepted, int RetryIn, long? Checked)>();
+        // a tap at each clock read of the scheduled poll, the last ones after its end
+        _time.OnRead = () =>
+        {
+            var hook = _time.OnRead;
+            _time.OnRead = null;
+            taps.Add(monitor.Refresh());
+            _time.OnRead = hook;
+        };
+        await Poll(monitor);
+        _time.OnRead = null;
+        Assert.NotEqual(before, monitor.Snapshot(true).Checked);
+        Assert.Contains(taps, t => t.Accepted);
+        Assert.Contains(taps, t => !t.Accepted);
+        Assert.All(taps, t => Assert.True(!t.Accepted || t.Checked == before, $"accepted with the new Checked {t.Checked}"));
+
+        _slack.Calls.Clear(); // the accepted taps joined this poll
+        await monitor.Tick(CancellationToken.None);
+        Assert.Empty(_slack.Calls);
+    }
+
+    [Fact]
+    public async Task ATapIsDroppedWhenSlackIsTurnedOffBeforeThePoll()
+    {
+        var (store, monitor) = Start(Json());
+        await monitor.Tick(CancellationToken.None);
+        _slack.Calls.Clear();
+        _time.Now += TimeSpan.FromSeconds(31);
+        Assert.True(monitor.Refresh().Accepted);
+        Assert.Null(store.Save(Json(enabled: false)));
+        await monitor.Tick(CancellationToken.None);
+        Assert.Empty(_slack.Calls);
+    }
+
+    [Fact]
+    public async Task ATapNeverShortensARateLimitWait()
+    {
+        var (_, monitor) = Start(Json());
+        await monitor.Tick(CancellationToken.None);
+        _slack.Override = method => method == "search.messages"
+            ? new HttpResponseMessage(HttpStatusCode.TooManyRequests) { Headers = { RetryAfter = new(TimeSpan.FromSeconds(300)) } } : null;
+        await Poll(monitor);
+        _slack.Override = null;
+        _slack.Calls.Clear();
+
+        _time.Now += TimeSpan.FromSeconds(31);
+        Assert.Equal((false, 269, (long?)null), monitor.Refresh());
+        await monitor.Tick(CancellationToken.None);
+        _time.Now += TimeSpan.FromSeconds(268);
+        Assert.Equal((false, 1, (long?)null), monitor.Refresh());
+        await monitor.Tick(CancellationToken.None);
+        Assert.Empty(_slack.Calls);
+        _time.Now += TimeSpan.FromSeconds(2); // the wait ends when it would have without taps
+        await monitor.Tick(CancellationToken.None);
+        Assert.Equal(2, Searches());
+    }
+
+    [Fact]
+    public async Task ATapRetriesThirtySecondsAfterAFailureAndTheAutomaticRetryKeepsBackingOff()
+    {
+        var (_, monitor) = Start(Json());
+        await monitor.Tick(CancellationToken.None);
+        _slack.Override = method => method == "search.messages" ? new HttpResponseMessage(HttpStatusCode.InternalServerError) : null;
+        await Poll(monitor);
+        var failed = monitor.Snapshot(true);
+        Assert.False(failed.Connected);
+
+        _slack.Calls.Clear();
+        _time.Now += TimeSpan.FromSeconds(31);
+        Assert.True(monitor.Refresh().Accepted);
+        await monitor.Tick(CancellationToken.None);
+        Assert.Equal(1, Searches()); // the first search fails again
+        var again = monitor.Snapshot(true);
+        Assert.Equal(failed.Error, again.Error);
+        Assert.NotEqual(failed.Checked, again.Checked); // the same error still ends the phone's wait
+
+        // the tapped poll was the second failure in a row: the automatic retry comes 2 minutes after it, not 1
+        _slack.Calls.Clear();
+        _time.Now += TimeSpan.FromSeconds(119);
+        await monitor.Tick(CancellationToken.None);
+        Assert.Empty(_slack.Calls);
+        _time.Now += TimeSpan.FromSeconds(2);
+        await monitor.Tick(CancellationToken.None);
+        Assert.Equal(1, Searches());
+    }
+
+    [Fact]
+    public async Task ATapWakesTheRunningLoopAtOnce()
+    {
+        var (_, monitor) = Start(Json());
+        using var cts = new CancellationTokenSource();
+        await monitor.StartAsync(cts.Token);
+        try
+        {
+            var deadline = DateTime.UtcNow.AddSeconds(10);
+            while (monitor.Snapshot(true).Checked is null && DateTime.UtcNow < deadline) await Task.Delay(10);
+            Assert.NotNull(monitor.Snapshot(true).Checked);
+            lock (_slack.Calls) _slack.Calls.Clear();
+
+            _time.Now += TimeSpan.FromSeconds(31);
+            Assert.True(monitor.Refresh().Accepted);
+            deadline = DateTime.UtcNow.AddSeconds(2); // the loop's own turn is 5 s
+            while (Searches() == 0 && DateTime.UtcNow < deadline) await Task.Delay(10);
+            Assert.True(Searches() > 0);
+        }
+        finally
+        {
+            await monitor.StopAsync(CancellationToken.None);
+            monitor.Dispose();
+        }
+    }
+
+    [Fact]
+    public async Task AStrictLookupErrorEndsTheAttemptLikeAnyFailure()
+    {
+        _slack.Direct.Add(Match("D1", Ts(1), im: true));
+        _slack.ConversationMarks["D1"] = "1.000000";
+        var (_, monitor) = Start(Json());
+        await monitor.Tick(CancellationToken.None);
+        var before = monitor.Snapshot(true).Checked;
+        _slack.Override = m => m == "conversations.info" ? FakeSlack.Respond(FakeSlack.Error("internal_error")) : null;
+        _time.Now += TimeSpan.FromSeconds(31);
+        Assert.True(monitor.Refresh().Accepted);
+        await monitor.Tick(CancellationToken.None);
+        var failed = monitor.Snapshot(true);
+        Assert.Contains("internal_error", failed.Error);
+        Assert.NotEqual(before, failed.Checked); // the phone's wait ends
+        _time.Now += TimeSpan.FromSeconds(29);
+        Assert.Equal((false, 1, (long?)null), monitor.Refresh()); // the floor was set by the failed attempt
+    }
+
+    [Fact]
+    public async Task ATapIsRefusedWithoutAWaitWhileSlackRefusesTheToken()
+    {
+        _slack.Override = m => m == "auth.test" ? FakeSlack.Respond(FakeSlack.Error("invalid_auth")) : null;
+        var (_, monitor) = Start(Json());
+        await monitor.Tick(CancellationToken.None);
+        _slack.Calls.Clear();
+        _time.Now += TimeSpan.FromMinutes(5);
+        Assert.Equal((false, 0, (long?)null), monitor.Refresh());
+        await monitor.Tick(CancellationToken.None);
+        Assert.Empty(_slack.Calls);
+    }
+
+    [Fact]
+    public async Task ATapEndsWithANewCheckedAlsoWhenTheNewItemsOnlyWaitForTheirReadMarks()
+    {
+        for (var i = 0; i < 21; i++)
+        {
+            _slack.Direct.Add(Match("D" + i, Ts(100 + i), im: true));
+            _slack.ConversationMarks["D" + i] = Ts(90);
+        }
+        var (_, monitor) = Start(Json());
+        await monitor.Tick(CancellationToken.None);
+        await Poll(monitor);
+        for (var i = 0; i < 21; i++) _slack.Direct.Add(Match("D" + i, Ts(0, 1), im: true)); // one of them waits for its mark
+        var before = monitor.Snapshot(true).Checked;
+        _time.Now += TimeSpan.FromSeconds(31);
+        var tap = monitor.Refresh();
+        Assert.Equal((true, 0, before), tap);
+        await monitor.Tick(CancellationToken.None);
+        var after = monitor.Snapshot(true);
+        Assert.NotEqual(before, after.Checked); // one new Checked for the attempt
+        Assert.Equal(20, after.Count);          // 20 new items shown, the 21st still waits
+        await monitor.Tick(CancellationToken.None);
+        Assert.Equal(after.Checked, monitor.Snapshot(true).Checked); // no attempt, no new Checked
     }
 
     // ---------------------------------------------------------------- the token is write-only
@@ -1448,7 +1668,13 @@ public sealed class SlackMonitorTests : IDisposable
     private sealed class FakeTime(DateTimeOffset now) : TimeProvider
     {
         public DateTimeOffset Now { get; set; } = now;
-        public override DateTimeOffset GetUtcNow() => Now;
+        /// <summary>Runs at each clock read, before it returns: a test can act at that moment of the monitor's work.</summary>
+        public Action? OnRead;
+        public override DateTimeOffset GetUtcNow()
+        {
+            OnRead?.Invoke();
+            return Now;
+        }
     }
 
     /// <summary>Slack's Web API, as far as the monitor uses it.</summary>

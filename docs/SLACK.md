@@ -137,7 +137,7 @@ Every minute, while Slack is on and an enabled page has a Slack widget, the agen
 | Call | When | Why |
 |---|---|---|
 | `auth.test` | Once for each token | Your user id, for the mention search |
-| `search.messages` | Twice a minute | The newest 50 messages that mention you (`<@your id>`), and the newest 50 direct and group messages (`to:me`) |
+| `search.messages` | Twice a minute, and twice more for each accepted tap on ↻ (at most once every 30 seconds) | The newest 50 messages that mention you (`<@your id>`), and the newest 50 direct and group messages (`to:me`) |
 | `users.info` | At most 10 new people per poll | The names of the senders and of the people mentioned in the messages |
 | `conversations.info`, `conversations.replies` | At most 20 per poll | Your read position in a conversation or a thread |
 
@@ -151,6 +151,10 @@ minute later, then after longer waits as above. So a message is never shown as u
 
 When Slack refuses the token, the agent clears the list and asks Slack nothing more until you paste a new token, or
 turn Slack or the widget off and on again.
+
+The ↻ button next to the widget's title asks the agent to poll now. The agent accepts a tap only 30 seconds or more
+after the end of its last poll, also after a failure, and never during a rate-limit wait or while Slack refuses the
+token. A refused tap does nothing, and the button dims for the time left, up to a minute.
 
 What reaches the phone, through the agent's `/api/slack`: the number of unread items, and for each of the newest 50 the
 kind (mention or direct message), the sender's name, the conversation's name and the time. With **Show message text**

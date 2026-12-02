@@ -1506,6 +1506,18 @@ html.beat-4 .obs-pill.on .obs-led { box-shadow: 0 0 34px rgba(239, 68, 68, .9); 
 .sl-where::before { content: '·'; padding: 0 5px; }
 .sl-text { color: var(--muted); font-size: 11px; }
 .sl-time { align-self: start; color: var(--dim); font-size: 10px; white-space: nowrap; }
+/* ↻ sits after the title. In the header's flow it is only its glyph: its block margins cancel its height, and its inline
+   margins leave 4 px before it and 2 px after it instead of the two 8 px gaps, so the title keeps its room. The 44 px
+   target is its ::before (a pseudo-element takes its button's taps): around the glyph, from the widget's top edge, over
+   the title's end, the free space and the first row. position: relative; z-index: 1 keeps it on top of them. */
+.w-slack .st-count { margin-inline-start: auto; }
+.sl-refresh { position: relative; z-index: 1; flex-shrink: 0; height: 1em; margin-block: -.5em; margin-inline: -4px -6px; padding: 0; border: 0;
+  background: none; color: var(--muted); font: inherit; font-size: 15px; line-height: 1; cursor: pointer; }
+.sl-refresh::before { content: ''; position: absolute; top: calc(50% - 17px); left: calc(50% - 22px); width: 44px; height: 44px; }
+.sl-refresh > span { display: block; }
+.sl-refresh.busy > span { animation: sl-spin 1s linear infinite; }
+.sl-refresh.dim { opacity: .35; }
+@keyframes sl-spin { to { transform: rotate(360deg); } }
 .w-ha { padding: 9px 10px; display: flex; flex-direction: column; gap: 6px; }
 .w-ha .w-title { color: #41bdf5; }
 .ha-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); grid-auto-rows: minmax(64px, 1fr); gap: 6px; overflow: hidden; }

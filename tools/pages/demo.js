@@ -883,12 +883,14 @@
       activity: [{ id: '76561198000000001', name: 'Ada', hasAvatar: true, kind: 'playing', game: 'Hades II', at: now() - 180000 }],
     } });
     // Slack: the agent's last list of unread mentions and direct messages (made up; the agent never sends ids or links),
-    // with the text only while a Slack widget on an enabled page has "Show message text" on, like the agent
+    // with the text only while a Slack widget on an enabled page has "Show message text" on, like the agent.
+    // ↻ is always accepted, and every read is newer than its baseline
+    if (path === '/api/slack/refresh' && method === 'POST') return json({ accepted: true, retryIn: 0, checked: 0 });
     if (path === '/api/slack') {
       const text = shownWidgets(await config()).some((w) => w.type === 'slack' && w.options?.text === true);
       const item = (kind, sender, conversation, ago, said) => ({ kind, sender, conversation, at: now() - ago, text: text ? said : null });
       return json({ enabled: true, snapshot: {
-        connected: true, error: null, updated: now() - 20000, count: 4, capped: false,
+        connected: true, error: null, updated: now() - 20000, checked: now(), count: 4, capped: false,
         items: [
           item('dm', 'Ada', 'Ada', 120000, 'Can you look at the <build> logs before the 3 pm sync?'),
           item('mention', 'Linus', '#releases', 900000, '@demo the release notes are ready for review'),

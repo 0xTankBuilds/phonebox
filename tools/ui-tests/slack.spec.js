@@ -1,13 +1,16 @@
 // The Slack widget against the web demo: the demo's /api/slack list, and each state from a fixture answered in front of
-// the demo's own fetch mock.
+// the demo's own fetch mock. The fixture answers GET /api/slack with "answer" until the first POST /api/slack/refresh,
+// then with "after" when given; the POST gets "refresh". A test can change window.__slack while it runs: with "hold"
+// set, the next request waits until the test calls window.__slack.release().
 const { test, expect } = require('@playwright/test');
 
 const at = (minutesAgo) => Date.now() - minutesAgo * 60000;
 const SNAPSHOT = (over) => ({ connected: true, error: null, updated: at(0.2), count: 0, capped: false, items: [], ...over });
 
-/** Answers GET /api/slack with body, in front of the demo's own mock; fails it once window.slackFails is set. */
-async function answerSlack(page, body) {
-  await page.addInitScript((body) => {
+/** Answers /api/slack from the fixture, in front of the demo's own mock; fails it once window.slackFails is set. */
+async function answerSlack(page, { answer, after = null, refresh = null }) {
+  await page.addInitScript((fixture) => {
+    window.__slack = { ...fixture, posts: 0 };
     // the fallback is fixed when the wrapper is handed out: demo.js keeps the first one as its "real" fetch
     let inner = window.fetch;
     Object.defineProperty(window, 'fetch', {
@@ -16,18 +19,26 @@ async function answerSlack(page, body) {
         const fallback = inner;
         return (input, init) => {
           const url = typeof input === 'string' ? input : input.url;
-          if (!url.includes('/api/slack')) return fallback(input, init);
-          if (window.slackFails) return Promise.reject(new TypeError('Failed to fetch'));
-          return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+          if (url.includes('/api/slack')) {
+            if (window.slackFails) return Promise.reject(new TypeError('Failed to fetch'));
+            const s = window.__slack, post = init?.method === 'POST';
+            if (post) s.posts++;
+            const body = post ? s.refresh : s.posts && s.after ? s.after : s.answer;
+            const answer = () => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
+            if (!s.hold) return Promise.resolve(answer());
+            s.hold = false;
+            return new Promise((ok) => { s.release = () => ok(answer()); });
+          }
+          return fallback(input, init);
         };
       },
       set: (v) => { inner = v; },
     });
-  }, body);
+  }, { answer, after, refresh });
 }
 
-async function show(page, { answer = null, language = 'en', w = 6, h = 4, options = {} } = {}) {
-  if (answer) await answerSlack(page, answer);
+async function show(page, { answer = null, after = null, refresh = null, language = 'en', w = 6, h = 4, options = {} } = {}) {
+  if (answer) await answerSlack(page, { answer, after, refresh });
   await page.goto('/panel/');
   await page.evaluate(({ language, w, h, options }) => {
     localStorage.clear();
@@ -74,8 +85,8 @@ test('without "Show message text" a row has the kind, the sender with the conver
 
 test('each Slack widget shows the text only with its own "Show message text" on', async ({ page }) => {
   // one answer for both: it carries the text because one widget asks for it
-  await answerSlack(page, { enabled: true, snapshot: SNAPSHOT({ count: 1,
-    items: [{ kind: 'dm', sender: 'Ada', conversation: 'Ada', at: at(2), text: 'private text' }] }) });
+  await answerSlack(page, { answer: { enabled: true, snapshot: SNAPSHOT({ count: 1,
+    items: [{ kind: 'dm', sender: 'Ada', conversation: 'Ada', at: at(2), text: 'private text' }] }) } });
   await page.goto('/panel/');
   await page.evaluate(() => {
     localStorage.clear();
@@ -175,7 +186,7 @@ test('a removed Slack token stays removed after typing in the field and emptying
 });
 
 test('Settings warns when the Slack token has scopes the widget does not need', async ({ page }) => {
-  await answerSlack(page, { extraScopes: ['admin', 'chat:write'] }); // /api/slack/scopes, the settings page's own path
+  await answerSlack(page, { answer: { extraScopes: ['admin', 'chat:write'] } }); // /api/slack/scopes, the settings page's own path
   await page.goto('/panel/style.css');
   await page.evaluate(() => localStorage.setItem('pb-demo-config', JSON.stringify({
     display: { language: 'en', theme: 'default' }, pages: [], slack: { enabled: true, tokenSet: true },
@@ -184,4 +195,143 @@ test('Settings warns when the Slack token has scopes the widget does not need', 
   await expect(page.locator('#slackScopes')).toBeVisible();
   await expect(page.locator('#slackScopes')).toHaveText(
     'This token has scopes the widget does not need: admin, chat:write. Make the app from the manifest in docs/SLACK.md.');
+});
+
+// ---------------------------------------------------------------- the ↻ button
+
+const ITEM = (text) => ({ kind: 'dm', sender: 'Ada', conversation: 'Ada', at: at(1), text });
+
+/** The widget, with "Show message text" on, on a stopped clock: only clock.runFor moves time, so each wait is exact. */
+async function stopped(page, options) {
+  await page.clock.install();
+  const box = await show(page, { options: { text: true }, ...options });
+  await expect(box.locator('.sl-refresh')).toBeVisible();
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  return box;
+}
+
+const posts = (page) => page.evaluate(() => window.__slack.posts);
+
+/** Moves time 2 s at a time (one re-read each) until the spin ends: 10 s at most, well before the 30 s deadline. The
+ *  re-read timer starts only when the POST's answer is read, so a single step could come before it. */
+async function reread(page, button) {
+  for (let i = 0; i < 5 && /busy/.test(await button.getAttribute('class')); i++) await page.clock.runFor(2000);
+  await expect(button).not.toHaveClass(/busy/);
+}
+
+test('a tap on ↻ asks the agent once, spins, and shows the new list when "checked" changes', async ({ page }) => {
+  const box = await stopped(page, {
+    answer: { enabled: true, snapshot: SNAPSHOT({ count: 1, items: [ITEM('old')], checked: 1000 }) },
+    refresh: { accepted: true, checked: 1000 },
+    after: { enabled: true, snapshot: SNAPSHOT({ count: 1, items: [ITEM('new')], checked: 2000 }) },
+  });
+  const button = box.locator('.sl-refresh');
+  await expect(button).toHaveAttribute('aria-label', 'Refresh');
+  await button.click();
+  await expect(button).toHaveClass(/busy/);
+  await expect(button).toBeDisabled();
+  expect(await posts(page)).toBe(1);
+  await reread(page, button);
+  await expect(box.locator('.sl-text')).toHaveText('new');
+  await expect(button).toBeEnabled();
+  expect(await posts(page)).toBe(1);
+});
+
+test('the same error again ends the spin: only "checked" changed', async ({ page }) => {
+  const failed = (checked) => ({ enabled: true, snapshot: SNAPSHOT({ connected: false, updated: at(3), error: 'Could not reach Slack.', checked }) });
+  const box = await stopped(page, { answer: failed(1000), refresh: { accepted: true, checked: 1000 }, after: failed(2000) });
+  await box.locator('.sl-refresh').click();
+  await expect(box.locator('.sl-refresh')).toHaveClass(/busy/);
+  await reread(page, box.locator('.sl-refresh'));
+  await expect(box.locator('.st-error').nth(1)).toHaveText('Could not reach Slack.');
+});
+
+test('a refused tap dims ↻ for the time left, at most a minute, and a refusal with no wait does not', async ({ page }) => {
+  const box = await stopped(page, { answer: { enabled: true, snapshot: SNAPSHOT({ checked: 1000 }) }, refresh: { accepted: false, retryIn: 20 } });
+  const button = box.locator('.sl-refresh');
+  await button.click();
+  await expect(button).toHaveClass(/dim/);
+  await expect(button).not.toHaveClass(/busy/);
+  await page.clock.runFor(19000);
+  await expect(button).toHaveClass(/dim/);
+  await page.clock.runFor(1000);
+  await expect(button).not.toHaveClass(/dim/);
+
+  await page.evaluate(() => { window.__slack.refresh = { accepted: false, retryIn: 3600 }; });
+  await button.click();
+  await expect(button).toHaveClass(/dim/);
+  await page.clock.runFor(60000);
+  await expect(button).not.toHaveClass(/dim/);
+
+  // each answer replaces the dim: one with no wait ends it at once (the clock does not move)
+  await page.evaluate(() => { window.__slack.refresh = { accepted: false, retryIn: 20 }; });
+  await button.click();
+  await expect(button).toHaveClass(/dim/);
+  await page.evaluate(() => { window.__slack.refresh = { accepted: false, retryIn: 0 }; });
+  await button.click();
+  await expect.poll(() => posts(page)).toBe(4);
+  await expect(button).not.toHaveClass(/dim|busy/);
+});
+
+test('a widget removed by a new layout during a spin changes nothing when its answer comes', async ({ page }) => {
+  const box = await stopped(page, { answer: { enabled: true, snapshot: SNAPSHOT({ checked: 1000 }) }, refresh: { accepted: false, retryIn: 20 } });
+  await page.evaluate(() => { window.__slack.hold = true; });
+  await box.locator('.sl-refresh').click();
+  await expect.poll(() => page.evaluate(() => !!window.__slack.release)).toBe(true);
+  await page.evaluate(() => { window.__old = document.querySelector('.sl-refresh'); });
+  await page.setViewportSize({ width: 360, height: 780 }); // portrait: a new layout and a new widget
+  await expect.poll(() => page.evaluate(() => !!document.querySelector('.sl-refresh') && !window.__old.isConnected)).toBe(true);
+  await page.evaluate(() => window.__slack.release()); // a refusal with a wait, for the old widget
+  await page.waitForTimeout(300);
+  await page.clock.runFor(31000);
+  // the old widget drew nothing after it was removed: no dim, and the spin it showed then was never redrawn
+  expect(await page.evaluate(() => window.__old.className)).toBe('sl-refresh busy');
+  await expect(page.locator('.sl-refresh')).not.toHaveClass(/dim|busy/);
+});
+
+test('the spin ends 30 s after the tap when "checked" never changes', async ({ page }) => {
+  const box = await stopped(page, { answer: { enabled: true, snapshot: SNAPSHOT({ checked: 1000 }) }, refresh: { accepted: true, checked: 1000 } });
+  const button = box.locator('.sl-refresh');
+  await button.click();
+  await page.clock.runFor(29000);
+  await expect(button).toHaveClass(/busy/);
+  await page.clock.runFor(1000);
+  await expect(button).not.toHaveClass(/busy/);
+  expect(await posts(page)).toBe(1);
+});
+
+for (const [language, w, h] of [['ar', 3, 2], ['en', 6, 4]]) {
+  test(`↻ is a 44 px target inside the widget that leaves the header its height and the title its width (${language}, ${w}x${h})`, async ({ page }) => {
+    const box = await show(page, { language, w, h });
+    await expect(box.locator('.sl-refresh')).toBeVisible();
+    // the target is the button's ::before: each corner, 1 px in, is the button, and inside the widget
+    const target = await box.locator('.sl-refresh').evaluate((b) => {
+      const r = b.getBoundingClientRect(), t = getComputedStyle(b, '::before');
+      const left = r.left + parseFloat(t.left), top = r.top + parseFloat(t.top), width = parseFloat(t.width), height = parseFloat(t.height);
+      const widget = b.closest('.w-slack').getBoundingClientRect();
+      const corners = [[left + 1, top + 1], [left + width - 1, top + 1], [left + 1, top + height - 1], [left + width - 1, top + height - 1]];
+      return {
+        width, height,
+        hits: corners.map(([x, y]) => document.elementFromPoint(x, y)?.closest('.sl-refresh') === b),
+        inside: corners.every(([x, y]) => x > widget.left && x < widget.right && y > widget.top && y < widget.bottom),
+        glyph: Math.abs(left + width / 2 - (r.left + r.width / 2)) < 1 && top <= r.top && top + height >= r.bottom, // around the glyph
+      };
+    });
+    expect(target).toEqual({ width: 44, height: 44, hits: [true, true, true, true], inside: true, glyph: true });
+    const head = await box.locator('.st-head').boundingBox();
+    const title = await box.locator('.w-title').boundingBox();
+    await page.addStyleTag({ content: '.sl-refresh { display: none; }' });
+    expect((await box.locator('.st-head').boundingBox()).height).toBe(head.height);
+    expect((await box.locator('.w-title').boundingBox()).width).toBe(title.width); // the title is not cut for the button
+  });
+}
+
+test('before any list, ↻ shows only after a poll attempt failed', async ({ page }) => {
+  const noList = (over) => ({ enabled: true, snapshot: SNAPSHOT({ connected: false, updated: null, ...over }) });
+  let box = await show(page, { answer: noList({ error: 'Slack refused the token (token_revoked).', checked: at(0.1) }) });
+  await expect(box.locator('.empty')).toHaveText('Slack refused the token (token_revoked).');
+  await expect(box.locator('.sl-refresh')).toBeVisible();
+  box = await show(page, { answer: noList({ error: 'Paste your Slack user token in Settings › General › Slack.' }) });
+  await expect(box.locator('.empty')).toHaveText('Paste your Slack user token in Settings › General › Slack.');
+  await expect(box.locator('.sl-refresh')).toHaveCount(0);
 });

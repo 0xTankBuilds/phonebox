@@ -12,9 +12,11 @@ public sealed record SlackMessage(string Kind, string Sender, string Conversatio
 
 /// <summary>
 /// Count: every unread item found. Capped: a search returned its 50-match cap and the oldest of them is unread, so older
-/// unread items may be missing and the count is a lower bound.
+/// unread items may be missing and the count is a lower bound. Checked: when the last poll attempt ended, success or not
+/// (ms since the epoch); null before the first one. A tap on the widget's refresh button waits for it to change.
 /// </summary>
-public sealed record SlackSnapshot(bool Connected, string? Error, long? Updated, int Count, bool Capped, IReadOnlyList<SlackMessage> Items);
+public sealed record SlackSnapshot(bool Connected, string? Error, long? Updated, int Count, bool Capped, IReadOnlyList<SlackMessage> Items,
+    long? Checked = null);
 
 internal sealed class SlackErrorException(string message, string? code = null, bool rateLimited = false, TimeSpan? retryAfter = null)
     : Exception(message)
@@ -48,6 +50,8 @@ public sealed class SlackMonitor : BackgroundService
     private static readonly TimeSpan PollEvery = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan MarkGrace = TimeSpan.FromMinutes(10);
     private static readonly TimeSpan MaxRetryAfter = TimeSpan.FromHours(1);
+    /// <summary>A tap polls no sooner than this after the end of the last attempt.</summary>
+    internal static readonly TimeSpan MinGap = TimeSpan.FromSeconds(30);
     /// <summary>A list older than this (the polls keep failing) reaches the phone without its text.</summary>
     private static readonly TimeSpan TextFor = TimeSpan.FromHours(1);
 
@@ -84,7 +88,7 @@ public sealed class SlackMonitor : BackgroundService
     private string? _me;
     private string? _meName;
     private volatile string[]? _extraScopes;
-    private bool _rejected; // Slack refused this token: no call until the token changes or Slack or the widget is off and on
+    private volatile bool _rejected; // Slack refused this token: no call until the token changes or Slack or the widget is off and on
     private readonly Dictionary<string, Item> _items = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string?> _people = new(StringComparer.Ordinal);
     private readonly Dictionary<string, decimal> _lastRead = new(StringComparer.Ordinal);
@@ -92,6 +96,9 @@ public sealed class SlackMonitor : BackgroundService
     private readonly Dictionary<string, DateTimeOffset> _checked = new(StringComparer.Ordinal);
     private DateTimeOffset _nextPoll = DateTimeOffset.MinValue;
     private int _failures;
+    private long _floor; // UTC ticks: no tap polls before it (the end of the last attempt + MinGap, or the rate-limit wait)
+    private int _asked; // 1: a tap was accepted since the last Tick
+    private TaskCompletionSource _wake = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private decimal? _toastBaseline; // when the toasts started: the first successful poll with the option on
     private readonly HashSet<string> _toasted = new(StringComparer.Ordinal); // items present then, or toasted since
     internal int ToastedCount => _toasted.Count;
@@ -142,6 +149,31 @@ public sealed class SlackMonitor : BackgroundService
         return includeText && TextWanted(cfg) && fresh ? s : s with { Items = s.Items.Select(m => m with { Text = null }).ToArray() };
     }
 
+    private DateTimeOffset Floor
+    {
+        get => new(Volatile.Read(ref _floor), TimeSpan.Zero);
+        set => Volatile.Write(ref _floor, value.UtcTicks);
+    }
+
+    /// <summary>
+    /// A tap on the widget's refresh button, from any thread: only wakes the loop. RetryIn 0: no poll could run (also while
+    /// Slack refuses the token); otherwise the seconds left. Accepted: Checked is the baseline the phone waits to see change.
+    /// </summary>
+    public (bool Accepted, int RetryIn, long? Checked) Refresh()
+    {
+        var cfg = _config.Get();
+        if (!cfg.Slack.Enabled || !WidgetWanted(cfg) || !TokenOf(cfg).StartsWith("xoxp-", StringComparison.Ordinal) || _rejected)
+            return (false, 0, null);
+        // the baseline before the floor: an attempt sets its floor before it publishes its Checked, so a tap that sees the
+        // new Checked sees the new floor too and is refused
+        var baseline = Snapshot(false).Checked;
+        var left = Floor - _time.GetUtcNow();
+        if (left > TimeSpan.Zero) return (false, (int)Math.Ceiling(left.TotalSeconds), null);
+        Interlocked.Exchange(ref _asked, 1);
+        Interlocked.Exchange(ref _wake, new(TaskCreationOptions.RunContinuationsAsynchronously)).TrySetResult();
+        return (true, 0, baseline);
+    }
+
     private bool IsActive(string token) => IsActive(_config.Get(), token);
 
     private static bool IsActive(AgentConfig cfg, string token) => cfg.Slack.Enabled && WidgetWanted(cfg) && TokenOf(cfg) == token;
@@ -150,14 +182,16 @@ public sealed class SlackMonitor : BackgroundService
     {
         while (!ct.IsCancellationRequested)
         {
+            var wake = Volatile.Read(ref _wake).Task; // before Tick: a tap during it still ends the wait
             await Tick(ct);
-            await Task.Delay(TimeSpan.FromSeconds(5), ct);
+            await Wake.Delay(TimeSpan.FromSeconds(5), ct, wake);
         }
     }
 
-    /// <summary>One turn of the loop: start, stop or switch token, and poll when a poll is due.</summary>
+    /// <summary>One turn of the loop: start, stop or switch token, and poll when a poll is due or a tap asked for one.</summary>
     internal async Task Tick(CancellationToken ct)
     {
+        var asked = Interlocked.Exchange(ref _asked, 0) == 1; // taken first, so no early return leaves it set
         var cfg = _config.Get();
         if (!cfg.Slack.Enabled || !WidgetWanted(cfg))
         {
@@ -182,7 +216,8 @@ public sealed class SlackMonitor : BackgroundService
             _toastBaseline = null;
             _toasted.Clear();
         }
-        if (_rejected || _time.GetUtcNow() < _nextPoll) return;
+        var now = _time.GetUtcNow();
+        if (_rejected || (now < _nextPoll && !(asked && now >= Floor))) return;
         try
         {
             await Poll(token, ct);
@@ -209,9 +244,12 @@ public sealed class SlackMonitor : BackgroundService
             }
             _failures++;
             _nextPoll = end + RateLimitWait(_failures, (ex as SlackErrorException)?.RetryAfter);
+            // a tap never shortens a rate-limit wait; after any other failure it may retry sooner than the back-off
+            Floor = ex is SlackErrorException { RateLimited: true } ? _nextPoll : end + MinGap;
+            // published after the floor (see Refresh)
             var previous = _published;
             var kept = previous.Token == token ? previous.Value : Empty(null);
-            _published = new(kept with { Connected = false, Error = message }, token);
+            _published = new(kept with { Connected = false, Error = message, Checked = end.ToUnixTimeMilliseconds() }, token);
             _log.LogInformation("slack: {Msg}", message);
         }
     }
@@ -228,6 +266,7 @@ public sealed class SlackMonitor : BackgroundService
         _noMark.Clear();
         _checked.Clear();
         _nextPoll = DateTimeOffset.MinValue;
+        Floor = DateTimeOffset.MinValue;
         _failures = 0;
         _toastBaseline = null;
         _toasted.Clear();
@@ -342,8 +381,10 @@ public sealed class SlackMonitor : BackgroundService
             && _items.TryGetValue(Text(found[^1]["channel"]?["id"]) + ":" + Text(found[^1]["ts"]), out var oldest) && Unread(oldest) == true;
         var capped = CapReached(mentions) || CapReached(direct);
         if (!IsActive(token)) return;
+        var end = _time.GetUtcNow();
+        Floor = end + MinGap; // before the new Checked (see Refresh)
         _published = new(new(true, null, now.ToUnixTimeMilliseconds(), unread.Count, capped,
-            unread.Take(MaxPhoneItems).Select(Project).ToArray()), token);
+            unread.Take(MaxPhoneItems).Select(Project).ToArray(), end.ToUnixTimeMilliseconds()), token);
         Toast(unread, slackNow, token);
     }
 

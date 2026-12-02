@@ -880,6 +880,13 @@ app.MapGet("/api/slack/scopes", (SlackMonitor slack, HttpResponse res) =>
     res.Headers.CacheControl = "no-store";
     return Results.Json(new { extraScopes = slack.ExtraScopes() });
 });
+// The widget's refresh button: see SlackMonitor.Refresh.
+app.MapPost("/api/slack/refresh", (SlackMonitor slack, HttpResponse res) =>
+{
+    res.Headers.CacheControl = "no-store";
+    var (accepted, retryIn, @checked) = slack.Refresh();
+    return Results.Json(new { accepted, retryIn, @checked });
+});
 
 // Steam library from Steam's own files on this computer (no API key, no account): installed games, covers, the game
 // being played. Nothing is read while no Steam library widget is on an enabled page.

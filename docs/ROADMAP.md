@@ -68,10 +68,6 @@ people who proposed or prototyped something are credited in the [changelog](../C
   output Listen to PC audio captures, so a virtual cable can feed only the phone (PR
   [#884](https://github.com/ersinkoc/phonebox/pull/884)). Playing on while another page is shown (its own option)
   and a lighter audio transport are judged after that step.
-- **Slack: toast and refresh** ([#949](https://github.com/ersinkoc/phonebox/issues/949)): the read-only list shipped in
-  [#901](https://github.com/ersinkoc/phonebox/pull/901); an optional toast for new items (sender and conversation only,
-  never the text) in [#954](https://github.com/ersinkoc/phonebox/pull/954), then a refresh button in
-  [#955](https://github.com/ersinkoc/phonebox/pull/955).
 - **Minimum size for Custom HTML widgets** ([#916](https://github.com/ersinkoc/phonebox/issues/916)): "Minimum width"
   and "Minimum height" options (grid cells, default the type's 1×1) that the layout editor and the config
   normalization use like a built-in widget's own minimum.
