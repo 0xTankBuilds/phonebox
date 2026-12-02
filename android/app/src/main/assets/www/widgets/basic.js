@@ -1,4 +1,4 @@
-import { $, API, D, LEVEL_COLOR, alarmWake, phoneMediaArt, phoneMediaControl, phoneAudio, phoneMute, phoneVolume, setMediaChoice, swapOn, swapPhone, LOCALE, mediaHtml, METRICS, PANEL_HEADERS, PREVIEW, Q_STYLE, S_ORDER, agentClock, ago, api, averageColor, buildLayout, buzz, cfg, chime, cfgVersion, chart, color, cssVar, currentProcessesSort, emit, fillIcon, fmtClock, clockPeriod, fmtDur, fmtHM, fmtMem, fmtReset, fmtTime, fmtValue, gotoProcesses, gpuMem, gpusOf, h, en, haptic, hasProcessesPage, hist, hour12, icon, keyButton, setKeyFace, labelled, levelOf, media, mediaPosMs, metricText, online, openSheet, paceInfo, pad, prRow, pushView, quotaProviders, quotaWanted, r1, registerProcessesSorter, renderStatus, ringSvg, setArtColor, configMark, configReadSince, localWriteStored, setMediaState, setVolDragging, shortDur, shortGpu, store, t, tick, toast, volDragging, wxBlock, wxDeg, wxIcon, emo, rich, tp, tpv, quotaText, providersFor, pages, curPage, gotoPageRef } from '../main.js';
+import { $, API, D, LEVEL_COLOR, alarmWake, isWorkBuddyApproval, approvals, lightOf, phoneMediaArt, phoneMediaControl, phoneAudio, phoneMute, phoneVolume, setMediaChoice, swapOn, swapPhone, LOCALE, mediaHtml, METRICS, PANEL_HEADERS, PREVIEW, Q_STYLE, S_ORDER, agentClock, ago, api, averageColor, buildLayout, buzz, cfg, chime, cfgVersion, chart, color, cssVar, currentProcessesSort, emit, fillIcon, fmtClock, clockPeriod, fmtDur, fmtHM, fmtMem, fmtReset, fmtTime, fmtValue, gotoProcesses, gpuMem, gpusOf, h, en, haptic, hasProcessesPage, hist, hour12, icon, keyButton, setKeyFace, labelled, levelOf, media, mediaPosMs, metricText, online, openSheet, paceInfo, pad, prRow, pushView, quotaProviders, quotaWanted, r1, registerProcessesSorter, renderStatus, ringSvg, setArtColor, configMark, configReadSince, localWriteStored, setMediaState, setVolDragging, shortDur, shortGpu, store, t, tick, toast, volDragging, wxBlock, wxDeg, wxIcon, emo, rich, tp, tpv, quotaText, providersFor, pages, curPage, gotoPageRef } from '../main.js';
 import { W } from '../registry.js';
 import { weekStartDay } from './time.js';
 import { invalidateDeckState } from './controls.js';
@@ -686,9 +686,19 @@ W.codexbar = W.quotas;
 W.sessions = {
   needs: ['work', 'tick'],
   create(box) {
+    // The WorkBuddy light lives in this widget's own header and only exists while WorkBuddy sessions and task
+    // progress are both shared. A grey dot would say "nothing to report", not "this is turned off".
+    // Nothing is judged before the first work frame, so the dot is hidden until one arrives: a green dot on a phone
+    // that cannot see the computer would claim "all clear" about work it knows nothing about.
+    const light = cfg.workBuddy?.sessions === true && cfg.workBuddy.showProgress === true ? h('span', 'wb-light') : null;
+    if (light) light.hidden = true;
+    // The last colour written, not the dataset's: the first paint must name itself to a screen reader even when it is
+    // green, which is also the colour a fresh span would carry — a comparison against the DOM would skip that write.
+    let painted = null;
     const sum = h('span', 'w-sum');
+    const head = h('div', 'w-head', h('span', 's-label', t('w.sessions')), light, sum);
     const list = h('div', 's-list', h('div', 'empty', t('sess.waitingData')));
-    box.append(h('div', 'w-head', h('span', 's-label', t('w.sessions')), sum), list);
+    box.append(head, list);
     box.style.setProperty('--c', '#d97757');
     const tokens = (n) => n == null ? '—' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : String(n);
     const statusText = (s) => s.status === 'busy' ? t('sess.working') : s.status === 'waiting' ? t('sess.waiting') : s.status === 'shell' ? t('sess.shell') : s.status === 'completed' ? t('sess.completed') : s.status === 'failed' ? t('sess.failed') : s.status === 'stopped' ? t('sess.stopped') : s.status === 'unknown' ? tp('unknown') : s.outcome === 'completed' ? t('sess.completed') : s.outcome === 'failed' ? t('sess.failed') : s.outcome === 'aborted' ? t('sess.aborted') : t('sess.idle');
@@ -856,7 +866,24 @@ W.sessions = {
     return {
       update() {
         const sessions = D.work?.sessions;
-        if (!sessions) return;
+        // Without a work frame there is nothing to judge: the dot goes away instead of keeping the colour of a frame
+        // the phone no longer has. A green one there would claim "all clear" about a computer it cannot see.
+        if (!sessions) { if (light) light.hidden = true; return; }
+        // The light follows only WorkBuddy's rows and its own prompts (lightOf decides); the headline and the list below
+        // keep describing every tool. Written only when the colour changes: the dot is meant to be ignored until it
+        // moves, so nothing here may cause a repaint for its own sake. The count is taken here rather than passed in as
+        // approvals.length, because a Claude prompt must not paint this dot red for a chat that is not on it.
+        if (light) {
+          const verdict = lightOf(sessions, approvals.filter(isWorkBuddyApproval).length, agentClock());
+          light.hidden = false;
+          if (verdict !== painted) {
+            painted = verdict;
+            light.dataset.light = verdict;
+            // the dot is decorative to a screen reader, but the answer itself is worth naming
+            light.setAttribute('role', 'img');
+            light.setAttribute('aria-label', tp(verdict === 'red' ? 'Needs attention' : verdict === 'amber' ? 'Work in progress' : 'All clear'));
+          }
+        }
         const counts = { waiting: 0, busy: 0, shell: 0, idle: 0 };
         sessions.forEach((s) => (counts[s.status] = (counts[s.status] || 0) + 1));
         // the statuses that mean a turn is over count together as finished; unknown gets its own
@@ -880,9 +907,17 @@ W.sessions = {
           // (Claude, Codex…) send no such flag and never go stale — a since that records the last
           // status change grows on its own while a busy session keeps working.
           const stale = s.tool === 'workbuddy' && s.recent === false;
+          // How far a WorkBuddy chat's own task list has got, keyed by the row's id. The agent sends an entry only
+          // for a chat that has a list, so a row without one draws nothing rather than an empty "0/0" — a chat with
+          // no plan is the ordinary case, not a state worth a line.
+          const progressOf = (s) => D.work?.progress?.[s.id] || null;
           const row = h('button', 'sess ' + s.status + (stale ? ' stale' : ''),
             h('span', 'st'), h('span', 'tl ' + s.tool, toolIcon(s.tool)),
-            h('span', 'sess-main', h('span', 'nm', titleOf(s)), h('span', 'sess-meta', [folderOf(s), [s.model, s.effort].filter(Boolean).join(' · ') || statusText(s)].filter(Boolean).join(' · '))),
+            h('span', 'sess-main', h('span', 'nm', titleOf(s)), h('span', 'sess-meta', [
+              folderOf(s),
+              [s.model, s.effort].filter(Boolean).join(' · ') || statusText(s),
+              progressOf(s) ? tpv('{done}/{total} steps', { done: progressOf(s).done, total: progressOf(s).total }) + (progressOf(s).current ? ' · ' + progressOf(s).current : '') : '',
+            ].filter(Boolean).join(' · '))),
             h('span', 'ds', shortDur(Date.now() - s.since)),
             stale ? h('span', 'stale-badge', tp('stale')) : null);
           row.type = 'button';

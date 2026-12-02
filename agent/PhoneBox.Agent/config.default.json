@@ -53,7 +53,11 @@
   // the phone answer. "watchWsl" adds OpenCode inside running WSL distros, "shareSessionTitles" the session titles.
   "opencode": { "phoneApprovals": false, "sessions": false, "timeoutSec": 90, "alwaysCountdownSec": 10, "watchWsl": false, "shareSessionTitles": false },
   "stocks": [],
-  "workBuddy": { "sessions": false, "phoneApprovals": false, "onlyWhenAway": false, "timeoutSec": 90 },
+  // WorkBuddy task progress and change summaries (off by default). "showProgress" is the outer switch: while it is off
+  // the tasks and changes-index folders are not read at all. "shareSessionTitles" is the inner one, and only its text:
+  // the running step's subject and the names of the files a turn touched are sentences from the chat, so with this off
+  // the row still shows "3/7" and "3 files · +127 −40", only without the words
+  "workBuddy": { "sessions": false, "showProgress": false, "shareSessionTitles": false, "phoneApprovals": false, "onlyWhenAway": false, "timeoutSec": 90 },
   // App console widget (Windows): keys and dial bindings per app, matched by the focused window's process name
   "console": { "profiles": [] },
   // Phone mic (Windows, off by default): the phone's microphone played into a virtual cable ("endpoint", e.g. VB-CABLE's CABLE Input),

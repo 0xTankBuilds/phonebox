@@ -1069,6 +1069,8 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <div class="field" style="max-width:260px;margin-top:12px"><label for="workBuddyTimeout" data-i18n="s.claude.timeout">Seconds to answer before the terminal takes over</label><input id="workBuddyTimeout" type="number" min="10" max="3600" data-bind="workBuddy.timeoutSec" data-type="int"></div>
         <p class="hint" data-i18n="s.claude.timeoutReinstall">Each hook keeps the seconds it was installed with: after changing them, remove the hook and install it again.</p>
         <label class="check"><input type="checkbox" data-bind="workBuddy.sessions"> <span data-i18n="s.workbuddy.sessions">Show WorkBuddy sessions</span></label>
+        <label class="check"><input type="checkbox" data-bind="workBuddy.showProgress"> <span data-i18n="s.workbuddy.showProgress">Show task progress and what the last turn changed</span></label>
+        <label class="check"><input type="checkbox" data-bind="workBuddy.shareSessionTitles"> <span data-i18n="s.workbuddy.shareSessionTitles">Show step and file names (they are read from your chat)</span></label>
 
         <div class="row" style="margin:14px 0 4px"><b style="min-width:92px">OpenCode</b></div>
         <p class="hint" style="margin:-2px 0 12px" data-i18n="s.opencode.hint">OpenCode permission prompts and agent questions reach the phone while its background service is running. Off until you turn it on here. Allow always saves the requested pattern for the project, so it arms only after a short countdown.</p>
@@ -1217,6 +1219,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 <script src="../panel/locale-ro.js"></script>
 <script src="../panel/locale-ar.js"></script>
 <script src="../panel/locale-zh-Hant.js"></script>
+<script src="../panel/locale-workbuddy.js"></script>
 <script src="../panel/locale-zz-night.js"></script>
 <script src="../panel/locale-zz-prayer.js"></script>
 <script src="../panel/locale-zz-torch.js"></script>
@@ -4993,7 +4996,7 @@ function fillDefaults() {
   cfg.steam ??= { enabled: false };
   cfg.slack ??= { enabled: false };
   cfg.stocks ??= [];
-  cfg.workBuddy = { sessions: false, phoneApprovals: false, onlyWhenAway: false, timeoutSec: 90, ...cfg.workBuddy };
+  cfg.workBuddy = { sessions: false, phoneApprovals: false, onlyWhenAway: false, timeoutSec: 90, showProgress: false, shareSessionTitles: false, ...cfg.workBuddy };
   // Pi and Gentle Shell ask through the same hook; the switches are what tells the two prompts apart
   cfg.pi = { sessions: false, shareSessionTitles: false, phoneApprovals: false, ...cfg.pi };
   cfg.gentleShell = { sessions: false, shareSessionTitles: false, phoneApprovals: false, ...cfg.gentleShell };

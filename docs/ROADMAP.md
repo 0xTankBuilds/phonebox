@@ -77,9 +77,6 @@ people who proposed or prototyped something are credited in the [changelog](../C
 - **Discord soundboard from the phone** ([#922](https://github.com/ersinkoc/phonebox/issues/922)): a Soundboard tab
   in the Side by side layout, through Discord's local RPC with the scopes mute and deafen already have; the list read
   only while the tab is shown, a sound played only with Control on and only from the list the agent read itself.
-- **WorkBuddy progress on the phone** ([#852](https://github.com/ersinkoc/phonebox/issues/852), PR
-  [#853](https://github.com/ersinkoc/phonebox/pull/853)): task progress, a change summary and a status light, read-only
-  from WorkBuddy's own files; task subjects and file names only while session titles are shared.
 - **Grafana values** ([#863](https://github.com/ersinkoc/phonebox/issues/863)): a "Grafana value" widget showing a
   chosen dashboard panel's current value with its unit and threshold colours, read by the agent with a Viewer token
   that never leaves the computer; off until set up, polled only while shown. Firing alerts later, read-only.
@@ -149,6 +146,11 @@ people who proposed or prototyped something are credited in the [changelog](../C
   marking ([#771](https://github.com/ersinkoc/phonebox/pull/771)) are in; next, off by default, notifications and a rule
   trigger when a WorkBuddy chat fails or finishes (a fresh pull request from current `main`, after
   [#703](https://github.com/ersinkoc/phonebox/pull/703)).
+- **Reliable WorkBuddy finish detection**: with WorkBuddy 5.11.3 the agent reads each chat's own files, and a file
+  without an explicit completion state is shown as busy or unknown — the finish and failed
+  toasts only fire when the file carries a `status` or `outcome` of `completed`, `stopped` or `failed`, so a row that
+  is still running does not toast "finished". When WorkBuddy writes such a state, the toast can fire from it without a
+  second source of truth ([#700](https://github.com/ersinkoc/phonebox/issues/700)).
 
 - **Popup pages** ([#941](https://github.com/ersinkoc/phonebox/issues/941), with
   [#942](https://github.com/ersinkoc/phonebox/issues/942)): a page shown over the current one, opened by a tap on a

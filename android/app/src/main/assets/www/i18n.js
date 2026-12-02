@@ -14926,6 +14926,71 @@
     if (strings['s.opencode.sessions'])
       strings['s.workbuddy.sessions'] = strings['s.opencode.sessions'].replace('OpenCode', 'WorkBuddy');
   }
+  // The one settings label that is WorkBuddy's own: the switch that lets a row carry its task list and its last
+  // turn's changes. Written out per language because it names both halves, and no existing label splits that way.
+  const WORKBUDDY_PROGRESS_LABEL = {
+    en: 'Show task progress and what the last turn changed',
+    tr: 'Görev ilerlemesini ve son turun neyi değiştirdiğini göster',
+    de: 'Fortschritt und die Änderungen des letzten Durchlaufs zeigen',
+    fr: 'Afficher la progression et ce que le dernier tour a changé',
+    es: 'Mostrar el progreso y qué cambió la última vuelta',
+    it: 'Mostra i progressi e cosa ha cambiato l\'ultimo turno',
+    pt: 'Mostrar o progresso e o que a última ronda alterou',
+    'pt-BR': 'Mostrar o progresso e o que a última rodada alterou',
+    ro: 'Arată progresul și ce a schimbat ultima rundă',
+    nl: 'Voortgang en wat de laatste ronde wijzigde tonen',
+    pl: 'Pokaż postęp i zmiany z ostatniego przebiegu',
+    ru: 'Показывать прогресс и изменения последнего прохода',
+    el: 'Εμφάνιση προόδου και αλλαγών της τελευταίας εκτέλεσης',
+    vi: 'Hiện tiến độ và những gì lượt trước đã đổi',
+    zh: '显示任务进度与上一轮改动',
+    ja: 'タスクの進捗と前回の変更を表示',
+    ko: '작업 진행률과 지난 턴의 변경 사항 표시',
+    id: 'Tampilkan kemajuan tugas dan perubahan putaran terakhir',
+    th: 'แสดงความคืบหน้าและสิ่งที่รอบล่าสุดเปลี่ยน',
+    uk: 'Показувати поступ і зміни останнього проходу',
+    hi: 'कार्य प्रगति और पिछले चरण के बदलाव दिखाएँ',
+    cs: 'Zobrazit postup a změny z posledního běhu',
+    ar: 'إظهار تقدم المهام وما غيّره الدور الأخير',
+    'zh-Hant': '顯示任務進度與上一輪改動',
+  };
+  for (const [lang, strings] of Object.entries(STRINGS)) {
+    if (strings['s.workbuddy.sessions'] && !strings['s.workbuddy.showProgress'])
+      strings['s.workbuddy.showProgress'] = WORKBUDDY_PROGRESS_LABEL[lang] || WORKBUDDY_PROGRESS_LABEL.en;
+  }
+  // The second WorkBuddy switch, and only its words: the subject of the step a chat is on and the names of the files
+  // a turn touched. Both are sentences from the chat, so they have a switch of their own inside the one above. Written
+  // out per language like the label beside it, since no existing label splits "the counts" from "the words".
+  const WORKBUDDY_TITLES_LABEL = {
+    en: 'Show step and file names (they are read from your chat)',
+    tr: 'Adım ve dosya adlarını göster (sohbetinden okunur)',
+    de: 'Schritt- und Dateinamen zeigen (sie stammen aus deinem Chat)',
+    fr: 'Afficher les noms des étapes et des fichiers (ils viennent de votre conversation)',
+    es: 'Mostrar nombres de pasos y archivos (se leen de tu conversación)',
+    it: 'Mostra i nomi dei passaggi e dei file (vengono dalla tua conversazione)',
+    pt: 'Mostrar nomes de passos e ficheiros (vêm da sua conversa)',
+    'pt-BR': 'Mostrar nomes de etapas e arquivos (vêm da sua conversa)',
+    ro: 'Arată numele pașilor și fișierelor (sunt citite din conversația ta)',
+    nl: 'Stap- en bestandsnamen tonen (ze komen uit je gesprek)',
+    pl: 'Pokaż nazwy kroków i plików (pochodzą z twojej rozmowy)',
+    ru: 'Показывать названия шагов и файлов (они берутся из вашего чата)',
+    el: 'Εμφάνιση ονομάτων βημάτων και αρχείων (διαβάζονται από τη συνομιλία σας)',
+    vi: 'Hiện tên bước và tệp (đọc từ cuộc trò chuyện của bạn)',
+    zh: '显示步骤与文件名（从你的会话中读取）',
+    ja: 'ステップ名とファイル名を表示（チャットから読み取ります）',
+    ko: '단계 및 파일 이름 표시 (대화에서 읽습니다)',
+    id: 'Tampilkan nama langkah dan file (dibaca dari obrolan Anda)',
+    th: 'แสดงชื่อขั้นตอนและไฟล์ (อ่านจากแชทของคุณ)',
+    uk: 'Показувати назви кроків і файлів (вони з вашого чату)',
+    hi: 'चरण और फ़ाइल नाम दिखाएँ (आपकी चैट से पढ़े जाते हैं)',
+    cs: 'Zobrazit názvy kroků a souborů (čtou se z vašeho chatu)',
+    ar: 'إظهار أسماء الخطوات والملفات (تُقرأ من محادثتك)',
+    'zh-Hant': '顯示步驟與檔案名稱（從你的工作階段讀取）',
+  };
+  for (const [lang, strings] of Object.entries(STRINGS)) {
+    if (strings['s.workbuddy.showProgress'] && !strings['s.workbuddy.shareSessionTitles'])
+      strings['s.workbuddy.shareSessionTitles'] = WORKBUDDY_TITLES_LABEL[lang] || WORKBUDDY_TITLES_LABEL.en;
+  }
   const WORKBUDDY_APPROVAL_LABEL = {
     "tr": "WorkBuddy onaylarına telefonda izin ver",
     "de": "WorkBuddy-Freigaben am Telefon erlauben",

@@ -509,14 +509,98 @@ export const cssVar = (name) => getComputedStyle(document.documentElement).getPr
 export const color = (c) => (c && c.startsWith('--') ? cssVar(c) : c);
 
 export let toastTimer = 0;
-export function toast(msg, kind = '', title = '', seconds = 2.6) {
+// How many changed files an opened summary lists before it counts the rest instead: a long turn can touch more files
+// than a toast has room for, and a list the user has to scroll to finish reading is no longer a glance.
+const CHANGE_LIST_MAX = 8;
+// How long an opened summary stays before folding itself: long enough to read eight names, short enough that a list
+// the user walked away from does not sit on top of the panel.
+const CHANGE_LIST_SECONDS = 8;
+// Folds an opened summary, if one is open. Held at module scope because the toast is a single shared element: a new
+// toast has to take the old list down, outside-click listener and all, or the listener would outlive what it guards.
+let foldSummary = null;
+
+// Takes away everything that makes the toast reachable: a toast that has gone (it only fades to opacity 0) must not
+// stay focusable, or a keyboard or switch user could still land on it and reopen an old list (#852).
+function toastInert(t) {
+  t.onclick = null;
+  t.onkeydown = null;
+  t.removeAttribute('tabindex');
+  t.removeAttribute('role');
+  if (document.activeElement === t) t.blur();
+}
+
+export function toast(msg, kind = '', title = '', seconds = 2.6, onTap = null) {
   const t = $('toast');
+  if (foldSummary) foldSummary();
   const ic = { ok: 'check', err: 'err', warn: 'warn' }[kind] || 'info';
-  const msgSpan = h('span', null, icon(ic, 'm'), msg);
+  // A tappable toast draws its line as a row so the chevron sits beside the text instead of under it; a plain toast
+  // keeps the bare text node, which is what its ellipsis was written for.
+  const msgSpan = onTap
+    ? h('span', 'tmsg-row', icon(ic, 'm'), h('span', 'tmsg', msg), icon('chevron-down', 'tchev'))
+    : h('span', null, icon(ic, 'm'), msg);
   t.replaceChildren(...(title ? [h('b', null, rich(title)), msgSpan] : [msgSpan]));
-  t.className = 'toast on ' + kind;
+  t.className = 'toast on ' + kind + (onTap ? ' tap' : '');
+  // assigned rather than added, so the callers that pass no handler cannot inherit one from the toast before them;
+  // a plain toast also stays pointer-events: none, so its taps fall through to the panel as they always did.
+  // The same applies to everything that makes the element reachable: a toast with something to open becomes a
+  // focusable button that answers Enter and Space, and a plain one gives those attributes back, because a div that
+  // is focusable but does nothing is worse for a keyboard or switch user than one that is skipped.
+  t.onclick = onTap || null;
+  if (onTap) {
+    t.tabIndex = 0;
+    t.setAttribute('role', 'button');
+    t.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); t.click(); } };
+  } else {
+    toastInert(t);
+  }
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (t.className = 'toast ' + kind), Math.max(1, seconds) * 1000);
+  toastTimer = setTimeout(() => { t.className = 'toast ' + kind; toastInert(t); }, Math.max(1, seconds) * 1000);
+}
+
+/**
+ * Opens a finish toast into the files its turn changed. The line the toast already showed becomes the list's header, so
+ * a tap adds detail rather than replacing the summary the user just read (#852).
+ * `total` is the turn's own file count, which can be larger than the names that came with it: a long turn records more
+ * files than the agent keeps names for, and the list has to say so rather than quietly showing a short list as if it
+ * were everything.
+ */
+function toastChanges(line, files, total) {
+  const t = $('toast');
+  if (!t || !files?.length) return;
+  if (foldSummary) foldSummary();
+  clearTimeout(toastTimer);
+  const away = (ev) => { if (!t.contains(ev.target)) fold(); };
+  // hoisted so the listeners below can name it before this line runs. Folding dismisses the toast outright rather than
+  // collapsing it back to one line: the summary has already been read (it is what the tap was on), the plain toast
+  // would clear itself within seconds anyway, and leaving the rows in the element would let a later reader of #toast
+  // find a list nobody has open.
+  function fold() {
+    foldSummary = null;
+    clearTimeout(toastTimer);
+    toastInert(t);
+    document.removeEventListener('pointerdown', away, true);
+    t.replaceChildren();
+    t.className = 'toast ok';
+  }
+  // the marker is a glyph, not a word: it says what happened to the file without carrying a translation of its own
+  // the name is cut back to its last segment here as well, because a folder would name this computer's user and the
+  // record comes from another program: the agent already cuts it, and a row must not depend on that alone
+  const row = (f) => h('div', 'tchg-row',
+    h('i', 'tchg-a ' + (f.action || 'modify'), f.action === 'create' ? '+' : f.action === 'delete' ? '×' : '●'),
+    h('span', 'tchg-n', String(f.name).split(/[\\/]/).pop() || String(f.name)),
+    h('span', 'tchg-c', h('b', 'add', '+' + f.additions), h('b', 'del', '−' + f.deletions)));
+  const shown = files.slice(0, CHANGE_LIST_MAX);
+  const rest = Math.max(files.length, Number(total) || 0) - shown.length;
+  t.replaceChildren(
+    h('span', 'tmsg-row', icon('check', 'm'), h('span', 'tmsg', line), icon('chevron-down', 'tchev')),
+    h('div', 'tchg', shown.map(row),
+      rest > 0 ? h('div', 'tchg-row more', tpv('{n} more files', { n: rest })) : null));
+  t.className = 'toast on ok open tap';
+  foldSummary = fold;
+  t.onclick = () => { haptic(); fold(); };
+  // capture, because the panel's own widgets stop their taps from reaching anything else
+  document.addEventListener('pointerdown', away, true);
+  toastTimer = setTimeout(fold, CHANGE_LIST_SECONDS * 1000);
 }
 
 // ---------------------------------------------------------------- charts
@@ -1146,12 +1230,21 @@ export function paceInfo(l) {
 export const S_ORDER = { waiting: 0, failed: 1, busy: 2, shell: 3, completed: 4, stopped: 4, idle: 5, unknown: 6 };
 export const prevStatus = new Map();
 export let workLoaded = false;
+let workBuddyBusyAt = new Map();
+const validAgentTime = (ms) => Number.isFinite(ms) && ms > 0;
 
 /** Vibrates and shows a toast when a session finishes or starts waiting for input; the finish toast can be turned off. */
-export function notifyTransitions(sessions) {
+export function notifyTransitions(sessions, changes = null) {
   let finished = 0;
+  const nextBusyAt = new Map();
   for (const s of sessions) {
     const before = prevStatus.get(s.id);
+    if (s.tool === 'workbuddy' && s.id && s.status === 'busy') {
+      // Keep the first busy frame's agent time, even if it is missing: later heartbeats can advance `since`.
+      const at = workBuddyBusyAt.has(s.id) ? workBuddyBusyAt.get(s.id)
+        : validAgentTime(s.turnStartedAt) ? s.turnStartedAt : s.since;
+      nextBusyAt.set(s.id, at);
+    }
     if (workLoaded && before && before !== s.status) {
       if (s.status === 'waiting') {
         buzz('0,90,90,90,90,160');
@@ -1170,12 +1263,28 @@ export function notifyTransitions(sessions) {
         toast(t('sess.failed'), 'err', s.name);
       } else if (s.tool === 'workbuddy' && before === 'busy' && (s.status === 'completed' || s.status === 'stopped')) {
         buzz('0,70,110,70');
-        if (cfg.display?.finishToast !== false) toast(t('panel.sessionFinished', { name: s.name }), 'ok');
+        // the turn's own record of what it touched: "changed 3 files · +127 −40" says whether it is worth a look,
+        // which "finished" alone cannot. The agent sends it only while that chat's steps are shared. Both facts go
+        // into one toast: toast() draws into a single element, so a second call would replace the first outright and
+        // the session's name would never be seen — and the summary would show even with the finish toast turned off.
+        if (cfg.display?.finishToast !== false) {
+          const busyAt = workBuddyBusyAt.get(s.id);
+          const change = s.id ? changes?.[s.id] : null;
+          const c = validAgentTime(busyAt) && validAgentTime(change?.at) && change.at >= busyAt ? change : null;
+          const detail = c ? tpv('changed {n} files · +{add} −{del}', { n: c.files, add: c.additions, del: c.deletions }) : '';
+          const done = t('panel.sessionFinished', { name: s.name });
+          const line = detail ? done + ' · ' + detail : done;
+          // the names the agent sent ride along unwrapped in the greeting: the tap is offered only when there is
+          // something to open, and the file list is a second reading of the same record, not a second toast
+          const files = (c?.names || []).filter((f) => f && f.name);
+          toast(line, 'ok', '', 2.6, files.length ? () => toastChanges(line, files, c.files) : null);
+        }
         finished++;
       }
     }
     prevStatus.set(s.id, s.status);
   }
+  workBuddyBusyAt = nextBusyAt;
   if (finished > 0 && cfg.display?.finishSound) chime(cfg.display.finishSoundVolume ?? 70, true);
   workLoaded = true;
 }
@@ -1864,10 +1973,11 @@ export function buildLayout() {
   document.documentElement.style.setProperty('--pb-cols', String(designed.cols));
   document.documentElement.style.setProperty('--pb-rows', String(designed.rows));
   const h12 = hour12();
-  // the active language belongs in the key: the widgets render their texts once, when they are created. Of the Home
-  // Assistant address only the address itself: the dashboard widget reads the other addresses to try (.local names,
-  // looked up again on the computer every few minutes) on each check, so a change there keeps an open dashboard loaded
-  const key = JSON.stringify([next, cfg.shortcuts, cfg.homeAssistant?.url, cfg.display?.showSeconds, cfg.display?.hour12, h12, cfg.display?.appearance, viewport.cols, viewport.rows, designed.cols, designed.rows, portrait, I18n?.getLang()]);
+  // the active language belongs in the key: the widgets render their texts once, when they are created; so does the
+  // Home Assistant address, which the dashboard widget reads once (of the address only the URL itself: the other
+  // addresses to try, looked up again on the computer every few minutes, are read on each check), and the two
+  // WorkBuddy switches that decide whether the sessions widget builds its light.
+  const key = JSON.stringify([next, cfg.shortcuts, cfg.homeAssistant?.url, cfg.display?.showSeconds, cfg.display?.hour12, h12, cfg.display?.appearance, cfg.workBuddy?.sessions, cfg.workBuddy?.showProgress, viewport.cols, viewport.rows, designed.cols, designed.rows, portrait, I18n?.getLang()]);
   if (key === layoutKey) return;
   layoutKey = key;
   lastHour12 = h12;
@@ -1974,6 +2084,63 @@ export function setActive(all = false) {
       for (const k of m.def.needs) runUpdate(m, k);
     }
   }
+}
+
+// ---------------------------------------------------------------- the WorkBuddy light (C6)
+// One small dot in the AI sessions widget's own header that answers "does WorkBuddy need me?" without a number to
+// read: red for a chat that wants a decision or has already gone wrong, amber for work in motion (or that just ended),
+// green for nothing to do. It is judged from the frames the panel already gets — the sessions list and WorkBuddy's own
+// recent flag — so it needs no request of its own and nothing new from the agent.
+//
+// Only WorkBuddy's rows and WorkBuddy's own approval prompts count. Claude, Codex and the rest draw their own row
+// badges a line below, and a light inside this widget going red over another tool's prompt would blame the wrong chat
+// in the wrong place. The app's session rows are easy to tell apart (a `tool` field); an approval is not, so it is
+// matched on the display name the agent writes into `source` — and a name that does not match is treated as "some other
+// agent's", because a missed red is repaired by the row below while a wrong red has no way to be taken back.
+//
+// It never animates: a pulsing or blinking dot is a second thing to look at, and a dot that moves cannot be read at a
+// glance. The colour changes only when the verdict changes, which is what makes the change itself mean something.
+/** How long a finished turn still counts as news. The panel cannot know what has been looked at, and a read-flag kept
+ *  on the phone would lie the moment another phone is paired, so a finish stays amber for a while and then fades. */
+export const LIGHT_FRESH_MS = 10 * 60_000;
+
+/**
+ * Whether an approval prompt came from WorkBuddy. `source` is the only field that names the agent: an approval carries
+ * the session id but not its `workbuddy:` prefix, and `tool` is the tool's title. Compared folded, so the name's
+ * capitalisation in an older hook cannot silently turn the light off.
+ */
+export const isWorkBuddyApproval = (ap) => String(ap?.source ?? '').trim().toLowerCase() === 'workbuddy';
+
+/**
+ * "red", "amber" or "green" for WorkBuddy's rows and its pending prompts; rows of any other tool are ignored. A session
+ * whose feed went quiet reads red: silence is the one case the phone cannot judge, and it must never pass for calm.
+ * @param sessions the rows of the latest "work" frame
+ * @param pending how many WorkBuddy approval prompts are waiting, not the size of the whole approval list
+ * @param now the computer's clock, as `agentClock()` gives it (a status time is on that clock, not the phone's)
+ */
+export function lightOf(sessions, pending = 0, now = agentClock()) {
+  let amber = false;
+  for (const s of sessions || []) {
+    if (s.tool !== 'workbuddy') continue;
+    if (s.status === 'waiting' || s.status === 'failed' || s.outcome === 'failed') return 'red';
+    // a feed that stopped: the row's own badge says why, the dot says it needs looking at
+    if (s.status === 'unknown') return 'red';
+    if (s.status === 'busy' || s.status === 'shell') { amber = true; continue; }
+    if (s.status === 'completed' || s.status === 'stopped' || s.status === 'idle') {
+      // a row with no usable time cannot be judged fresh, and one whose clock is ahead of ours is not news either
+      const age = s.since > 0 ? now - s.since : -1;
+      if (age >= 0 && age < LIGHT_FRESH_MS) { amber = true; continue; }
+      // A heartbeat that stopped is a feed that went quiet, not a finished turn: the agent judged it not recent, and
+      // reaching green would let silence pass for calm. This check must come *after* the window above and never
+      // before it: a turn that just finished is still `recent === false` once its heartbeat is 90 s old, and judging
+      // that first would paint the finish red well inside the ten minutes it is meant to be amber.
+      if (s.recent === false) return 'red';
+    }
+  }
+  // An unanswered prompt is the one thing that keeps the work from going on: a WorkBuddy chat sitting on a question is
+  // exactly what this dot exists to say, and the row itself still reads `busy` while it waits.
+  if (pending > 0) return 'red';
+  return amber ? 'amber' : 'green';
 }
 
 // ---------------------------------------------------------------- a page's photo background (Settings › Pages)
@@ -3403,7 +3570,7 @@ let workEpoch = 0;
 export function applyWork(w) {
   workEpoch++;
   D.work = w;
-  notifyTransitions(w.sessions || []);
+  notifyTransitions(w.sessions || [], w.changes || null);
   emit('work');
 }
 
@@ -3413,7 +3580,7 @@ export async function loadWork() {
     const w = await api('/work');
     if (stamp !== workEpoch) return;
     D.work = w;
-    notifyTransitions(w.sessions || []);
+    notifyTransitions(w.sessions || [], w.changes || null);
     emit('work');
   } catch (_) {}
 }

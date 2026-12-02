@@ -145,9 +145,11 @@ public sealed class AgentConfig
         charge = new { Charge.Enabled, Charge.Min, Charge.Max, Charge.Reminders, Charge.ReminderAutoDismiss },
         // OpenCode prompts: how long the Allow always button waits before it can be pressed (it saves a pattern)
         opencode = new { OpenCode.AlwaysCountdownSec },
-        // the WorkBuddy switches as booleans: the phone's self-check card follows them (the
-        // settings file, the timeouts and the paths all stay on this computer)
-        workBuddy = new { WorkBuddy.PhoneApprovals, WorkBuddy.Sessions, WorkBuddy.OnlyWhenAway },
+        // the WorkBuddy switches as booleans: the phone's self-check card follows them, and ShowProgress is the
+        // one the settings page needs back to draw its own checkbox from the saved file (the settings file, the
+        // timeouts and the paths all stay on this computer). ShareSessionTitles rides along for the same reason:
+        // the settings page has a checkbox of its own for it, and a checkbox drawn from a stale value would lie.
+        workBuddy = new { WorkBuddy.PhoneApprovals, WorkBuddy.Sessions, WorkBuddy.OnlyWhenAway, WorkBuddy.ShowProgress, WorkBuddy.ShareSessionTitles },
         // the bridge switches: the phone's Phone bridge screen follows them (nothing here is a secret). "supported" is what the
         // panel's Phone bridge button waits for: on Windows and Linux there is no bridge, and the screen could only say so.
         bridge = new { Bridge.Clipboard, Bridge.Notifications, Bridge.CopyCodes, supported = bridgeExists ?? BridgeConfig.PlatformHasBridge },
@@ -521,6 +523,20 @@ public sealed class WorkBuddyConfig
     /// <summary>Show WorkBuddy's live sessions on the AI sessions widget (off by default: sharing
     /// what you chat about is opt-in, like OpenCode's and Cursor's).</summary>
     public bool Sessions { get; set; }
+    /// <summary>Show each WorkBuddy chat's own task progress on the phone: how many of its tasks are done, the total,
+    /// and the step running now. Off by default — a chat's task list is its plan, which says what you are working on,
+    /// so it stays here until you ask for it (like the sessions themselves).</summary>
+    // a hand-edited "showProgress": 0 must read as off rather than fail the whole file, which would leave the previous
+    // config (and so the previous value of this switch) in force
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
+    public bool ShowProgress { get; set; }
+    /// <summary>Show the text of those two things on the phone: the step running now ("Sum the quarter · 3/7") and
+    /// the names of the files the last turn touched. Both are sentences from the chat, so they stay here unless this
+    /// is turned on, like Claude's shareSessionTitles. With it off the counts are still shared — "3/7" and
+    /// "3 files · +127 −40" are numbers, and a number names nothing.</summary>
+    // same reason as ShowProgress: a hand-edited 0 is off, not a document the whole config fails on
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
+    public bool ShareSessionTitles { get; set; }
     /// <summary>How long the phone may answer before WorkBuddy asks in its own UI.</summary>
     public int TimeoutSec { get; set; } = 90;
     /// <summary>Only use the phone when the PC has been idle for a minute.</summary>

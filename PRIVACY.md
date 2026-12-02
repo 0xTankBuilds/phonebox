@@ -278,6 +278,41 @@ prompt details (session ID, workspace, working directory, tool, action details a
 agent. The paired phone receives the prompt and replies over USB or pinned TLS over Wi-Fi. Turn off **Ask on
 the phone** in WorkBuddy's settings section, disable the widget's approval option or remove the hook to stop it.
 
+WorkBuddy task progress and change summaries read two more folders on this computer, and are off by default. Two
+switches guard them, and both start off:
+
+- **Task progress and change summaries** together are turned on by Settings › General › WorkBuddy › *Show task
+  progress and what the last turn changed*, because they answer the same question about the same chat. While it is off,
+  `~/.workbuddy/tasks` and `~/.workbuddy/changes-index` are not read at all.
+- **The words** in those two answers are turned on separately by *Show step and file names (they are read from your
+  chat)*, because they are sentences somebody typed into a chat: the subject of the step a chat is on ("Generating the
+  design") and the names of the files a turn touched. While that switch is off the counts still arrive — a row reads
+  "3/7" and "3 files · +127 −40" — and no subject and no file name is sent.
+
+What each of the two folders is read for:
+
+- **Task progress** reads the step files WorkBuddy writes to
+  `~/.workbuddy/tasks/<sessionId>/<n>.json`, and for a chat that runs as a team the list filed under the team's name
+  (found through `leadSessionId` in `~/.workbuddy/teams/<team>/config.json`; the first 200 team folders are looked at,
+  and a config over 64 KB is skipped unread).
+  The whole file is read into memory and parsed, so a description field is decoded along with the rest; nothing but
+  each step's subject, status and update time is kept, and the parsed document is discarded, never stored or sent. The
+  subject is kept, but it is only sent while the titles switch above is on. A running chat's row then shows "Generating
+  the design · 3/7" — or only "3/7" without it. Nothing is read for a chat whose process has exited, and a chat with no
+  task list shows no progress line at all rather than a made-up 0/0. A step file over 256 KB is skipped unread and the
+  first 200 files of a chat are the ones counted, so a folder that does not look like a task list (or is being written
+  unusually large) cannot cost the card its two-second refresh. A chat's list is kept in memory between refreshes and
+  read again only when the folder or one of its files changes; nothing is written to disk.
+- **Change summaries** read `~/.workbuddy/changes-index/<conversationId>.json` for the same
+  chats, and show "changed 3 files · +127 −40" with the list of file names behind a tap. A recorded path is the full
+  path on this computer and contains your user name, so **only each file's own name is kept** and the folder is
+  discarded before anything leaves this computer — and those names are sent only while the titles switch is on. Diff
+  text is parsed but never kept or sent. A record is parsed once and then answered from memory until its own
+  write time moves, and a record over 4 MB is skipped unread.
+
+Both are per-chat facts about your own work, so both switches start off. `~/.workbuddy/models.json` is never opened: it
+holds API keys in plain text, and no part of PhoneBox reads it — not even the model names in it.
+
 ## Connections made by default
 
 Each of these servers sees your IP address, like any web request. PhoneBox sends none of them an identifier for you
