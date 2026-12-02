@@ -634,20 +634,42 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
     /// then the request is repeated with the GitHub CLI's token, if gh is installed and signed in. The token is sent to
     /// api.github.com only (.NET drops the Authorization header when it follows a redirect to the download host).
     /// </summary>
-    private async Task<string> ApiStringAsync(string url, CancellationToken ct)
+    /// <param name="accept">A media type in place of the client's default (application/vnd.github+json).</param>
+    /// <param name="maxBytes">The longest answer read; a longer one fails with <see cref="InvalidDataException"/>.</param>
+    private async Task<string> ApiStringAsync(string url, CancellationToken ct, string? accept = null, long maxBytes = long.MaxValue)
     {
-        try { return await _http.GetStringAsync(url, ct); }
+        try { return await GetStringAsync(_http, url, accept, null, maxBytes, ct); }
         catch (Exception ex) when (Transient(ex, ct))
         {
             var token = await GhTokenAsync(ct);
             if (token is null) throw;
             log.LogInformation("GitHub API without a token failed ({Msg}); retrying with the gh CLI's token", ex.Message);
-            using var req = new HttpRequestMessage(HttpMethod.Get, url);
-            if (IsGitHubApi(url)) req.Headers.Authorization = new("Bearer", token);
-            using var res = await _http.SendAsync(req, ct);
-            res.EnsureSuccessStatusCode();
-            return await res.Content.ReadAsStringAsync(ct);
+            return await GetStringAsync(_http, url, accept, token, maxBytes, ct);
         }
+    }
+
+    /// <summary>
+    /// One GET read as UTF-8 text: with <paramref name="accept"/> in place of the client's default media type, the
+    /// token only for api.github.com, and at most <paramref name="maxBytes"/> read (a longer answer is refused, not cut).
+    /// </summary>
+    internal static async Task<string> GetStringAsync(HttpClient http, string url, string? accept, string? token, long maxBytes, CancellationToken ct)
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Get, url);
+        if (accept is not null) { req.Headers.Accept.Clear(); req.Headers.Accept.ParseAdd(accept); } // replaces the default
+        if (token is not null && IsGitHubApi(url)) req.Headers.Authorization = new("Bearer", token);
+        using var res = await http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
+        res.EnsureSuccessStatusCode();
+        if (res.Content.Headers.ContentLength > maxBytes) throw new InvalidDataException($"the answer is over {maxBytes} bytes");
+        await using var src = await res.Content.ReadAsStreamAsync(ct);
+        using var buf = new MemoryStream();
+        var chunk = new byte[81920];
+        int n;
+        while ((n = await src.ReadAsync(chunk, ct)) > 0)
+        {
+            if (buf.Length + n > maxBytes) throw new InvalidDataException($"the answer is over {maxBytes} bytes");
+            buf.Write(chunk, 0, n);
+        }
+        return System.Text.Encoding.UTF8.GetString(buf.GetBuffer(), 0, (int)buf.Length);
     }
 
     /// <summary>A failed request worth another route: an HTTP error or HttpClient's own timeout (not our cancellation).</summary>
@@ -727,6 +749,109 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
 
     private static bool Newer(string candidate, string current) =>
         Version.TryParse(candidate, out var a) && Version.TryParse(current.Split('-')[0], out var b) && a > b;
+
+    internal sealed record ChangelogRelease(string Version, string? Date, string? Url, string Notes);
+    /// <param name="More">True when older sections were left out by the cap of <see cref="MaxSections"/>.</param>
+    /// <param name="ReleasesUrl">The repo's releases page, for those; null for a repo that is not a plain owner/name.</param>
+    internal sealed record Changelog(string From, string Latest, ChangelogRelease[] Releases, bool More = false, string? ReleasesUrl = null);
+    private sealed record ChangelogCache(string Key, Changelog Value);
+    private volatile ChangelogCache? _changelog;
+
+    /// <summary>The longest notes kept for one version, in chars.</summary>
+    internal const int MaxNotes = 64 * 1024;
+
+    /// <summary>The most sections the dialog shows; older ones are on the releases page.</summary>
+    internal const int MaxSections = 30;
+
+    /// <summary>The largest CHANGELOG.md read, in bytes (it was 208 KB at 0.10.8).</summary>
+    internal const long MaxChangelogBytes = 4L * 1024 * 1024;
+
+    /// <summary>GitHub's media type for a file's own bytes from the contents API.</summary>
+    internal const string RawMediaType = "application/vnd.github.raw";
+
+    /// <summary>The older of the agent and the phone app (null when unknown), so the notes cover both.</summary>
+    internal static string ChangelogFrom(string agent, string? app) =>
+        app is not null && Newer(agent.Split('-')[0], app) ? app : agent;
+
+    /// <summary>
+    /// Settings › Updates › See changelog: the CHANGELOG.md sections after the installed version, up to the latest
+    /// release, read from the latest release's tag. Asked of GitHub only when Settings opens the dialog, and kept until
+    /// the versions change. Not the release bodies: release.yml adds the same footer to each of them.
+    /// </summary>
+    /// <returns>Null when GitHub could not be read (the reason is logged).</returns>
+    internal async Task<Changelog?> ChangelogAsync(bool includeAndroid, CancellationToken ct = default)
+    {
+        var repo = cfg.Get().Updates.Repo;
+        var from = ChangelogFrom(AppPaths.Version, includeAndroid ? AppVersion : null);
+        try
+        {
+            // no check yet: run it (it takes the gate itself; nothing here holds it)
+            if (_latest is null) await CheckAsync(ct);
+            var latest = _latest?.Version ?? throw new InvalidOperationException(_error ?? "no latest release");
+            var key = $"{repo}|{from}|{latest}";
+            if (_changelog is { } cached && cached.Key == key) return cached.Value;
+            // the raw media type: the JSON one leaves out the content of a file over 1 MB (up to 100 MB this way)
+            var text = (await ApiStringAsync(
+                $"https://api.github.com/repos/{repo}/contents/CHANGELOG.md?ref={Uri.EscapeDataString("v" + latest)}", ct,
+                RawMediaType, MaxChangelogBytes)).TrimStart('\uFEFF');
+            var result = ChangelogBetween(text, repo, from, latest);
+            log.LogInformation("changelog read from {Repo}: {Count} versions after {From} up to {Latest}", repo, result.Releases.Length, from, latest);
+            _changelog = new(key, result);
+            return result;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            log.LogWarning("changelog from {Repo} could not be read: {Msg}", repo, ex.Message);
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// The CHANGELOG.md sections ("## &lt;version&gt; — &lt;date&gt;", as release.yml's section() finds them) newer than
+    /// <paramref name="from"/> and not newer than <paramref name="latest"/>, newest first; when none is, only the
+    /// latest one. "## Unreleased" and other headings without a version are skipped. The notes are untrusted text, cut
+    /// to <see cref="MaxNotes"/>; the release link is made only from a plain owner/name repo.
+    /// </summary>
+    internal static Changelog ChangelogBetween(string changelog, string repo, string from, string latest)
+    {
+        var urlOk = System.Text.RegularExpressions.Regex.IsMatch(repo, "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$");
+        var all = new List<ChangelogRelease>();
+        string? version = null, date = null;
+        var lines = new List<string>();
+        foreach (var raw in changelog.Split('\n').Append("## end"))
+        {
+            var line = raw.TrimEnd('\r');
+            if (!line.StartsWith("## ", StringComparison.Ordinal)) { if (version is not null) lines.Add(line); continue; }
+            if (version is not null)
+            {
+                var notes = string.Join("\n", lines.SkipWhile(string.IsNullOrWhiteSpace).Reverse().SkipWhile(string.IsNullOrWhiteSpace).Reverse());
+                all.Add(new(version, date, urlOk ? $"https://github.com/{repo}/releases/tag/v{version}" : null, Cut(notes)));
+            }
+            lines.Clear();
+            var fields = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+            version = fields.Length > 1 && Version.TryParse(fields[1], out _) ? fields[1] : null;
+            var dash = line.IndexOf(" — ", StringComparison.Ordinal);
+            date = dash >= 0 && line[(dash + 3)..].Trim() is { Length: > 0 } d ? d : null;
+        }
+        all.Sort((a, b) => Version.Parse(b.Version).CompareTo(Version.Parse(a.Version)));
+        var newer = all.Where(r => Newer(r.Version, from) && !Newer(r.Version, latest)).ToArray();
+        var shown = newer.Length > 0 ? newer.Take(MaxSections).ToArray() : all.Where(r => r.Version == latest).Take(1).ToArray();
+        if (urlOk) shown = [.. shown.Select(r => r with { Notes = AbsoluteLinks(r.Notes, $"https://github.com/{repo}/blob/v{latest}/") })];
+        return new(from, latest, shown, newer.Length > shown.Length, urlOk ? $"https://github.com/{repo}/releases" : null);
+
+        // a link relative to the repo root ([QNAP](docs/QNAP.md), [x](#anchor)) points at the file at the tag read
+        static string AbsoluteLinks(string notes, string blob) =>
+            System.Text.RegularExpressions.Regex.Replace(notes, @"\]\((?![A-Za-z][A-Za-z0-9+.-]*:)(?!//)([^()\s]{1,2000})\)",
+                m => "](" + blob + (m.Groups[1].Value.StartsWith('#') ? "CHANGELOG.md" + m.Groups[1].Value
+                    : m.Groups[1].Value.StartsWith("./", StringComparison.Ordinal) ? m.Groups[1].Value[2..] : m.Groups[1].Value.TrimStart('/')) + ")");
+
+        static string Cut(string s)
+        {
+            if (s.Length <= MaxNotes) return s;
+            var end = char.IsHighSurrogate(s[MaxNotes - 1]) ? MaxNotes - 1 : MaxNotes;
+            return s[..end] + "…";
+        }
+    }
 
     /// <summary>
     /// Runs adb for the updater, bounded and reaped like every other tool (<see cref="ToolProcess"/>): an install that

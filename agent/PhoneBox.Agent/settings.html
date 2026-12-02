@@ -145,6 +145,12 @@ textarea { width: 100%; resize: vertical; }
 .pair-qr img { width: min(260px, 100%); aspect-ratio: 1; background: #fff; border-radius: 12px; padding: 6px; }
 .pair-qr.expired img { opacity: .15; }
 .modal-box { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; width: min(1000px, 100%); max-height: 90vh; overflow-y: auto; }
+.changelog { overflow-wrap: anywhere; }
+.changelog h4 { margin: 18px 0 6px; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.changelog h5 { margin: 12px 0 4px; font-size: 13px; }
+.changelog ul { margin: 6px 0; padding-inline-start: 20px; }
+.changelog li { margin: 4px 0; }
+.changelog hr { border: 0; border-top: 1px solid var(--line); margin: 10px 0; }
 .tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
 .tpl { display: flex; flex-direction: column; gap: 4px; text-align: start; padding: 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel-2); cursor: pointer; }
 .tpl:hover { border-color: var(--accent); }
@@ -1170,7 +1176,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="updates.auto"><span></span></label> <span data-i18n="s.updates.auto">Install new releases automatically</span></div>
         <p class="hint" style="margin:0 0 12px"><span data-i18n="s.upd.checksBefore">Checks</span> <span id="updRepo"></span> <span data-i18n="s.upd.checksAfter">on GitHub every 6 hours. The phone app is installed over USB without a prompt on the phone; the agent replaces its own files and restarts.</span></p>
         <dl id="updInfo"></dl>
-        <div class="row" style="margin-top:12px"><button class="btn" id="updCheck" data-i18n="s.updates.check">Check now</button><button class="btn primary" id="updApply" hidden data-i18n="s.updates.apply">Update now</button><span class="hint" id="updState"></span></div>
+        <div class="row" style="margin-top:12px"><button class="btn" id="updCheck" data-i18n="s.updates.check">Check now</button><button class="btn" id="updChangelog" data-i18n="s.updates.changelog">See changelog</button><button class="btn primary" id="updApply" hidden data-i18n="s.updates.apply">Update now</button><span class="hint" id="updState"></span></div>
       </div>
     </section>
 
@@ -1239,6 +1245,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 <script src="../panel/locale-zz-prayer.js"></script>
 <script src="../panel/locale-zz-bambu.js"></script>
 <script src="../panel/locale-zz-torch.js"></script>
+<script src="../panel/locale-zz-changelog.js"></script>
 <script src="../panel/i18n.js"></script>
 <script src="../panel/appearance.js"></script>
 <script>
@@ -5269,6 +5276,81 @@ $('updApply').onclick = async () => {
     return;
   }
 };
+// Release notes Markdown (#1090): lists, paragraphs, headings, bold, italic, code and links. The notes come from
+// GitHub, so everything is built from text nodes, and only https addresses become links.
+const httpsUrl = (u) => { try { const url = new URL(u); return url.protocol === 'https:' ? url.href : null; } catch (_) { return null; } };
+function mdInline(s) {
+  // bounded: an unclosed [, ** or ` on a long line must not cost a scan to the end of the line at every character
+  const out = [], re = /\*\*([^*\n]{1,500})\*\*|\*([^*\s][^*\n]{0,500})\*|`([^`\n]{1,500})`|\[([^\]\n]{1,500})\]\(([^()\s]{1,2000})\)/g;
+  let last = 0, m;
+  while ((m = re.exec(s))) {
+    out.push(s.slice(last, m.index));
+    const href = m[4] && httpsUrl(m[5]);
+    out.push(m[1] ? h('strong', {}, mdInline(m[1])) : m[2] ? h('em', {}, mdInline(m[2])) : m[3] ? h('code', {}, m[3])
+      : href ? h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, m[4]) : m[0]);
+    last = re.lastIndex;
+  }
+  out.push(s.slice(last));
+  return out;
+}
+function mdBlocks(md) {
+  const blocks = [];
+  let cur = null, m;
+  for (const line of String(md ?? '').replace(/\r/g, '').split('\n')) {
+    if (!line.trim()) cur = null;
+    else if ((m = /^ {0,3}#{1,6} +(.*)$/.exec(line))) { blocks.push({ tag: 'h5', text: m[1] }); cur = null; }
+    else if (/^ {0,3}(?:-{3,}|\*{3,}|_{3,}) *$/.test(line)) { blocks.push({ tag: 'hr' }); cur = null; }
+    else if ((m = /^( *)[-*+] +(.*)$/.exec(line)) && (m[1].length <= 3 || (cur && cur.tag !== 'p'))) {
+      // an item indented under another item is nested one level (deeper ones stay at that level)
+      const nested = m[1].length >= 2 && cur && cur.tag !== 'p';
+      blocks.push(cur = { tag: nested ? 'li2' : 'li', text: m[2] });
+    }
+    else if (cur) cur.text += ' ' + line.trim(); // an indented continuation, or the next line of a paragraph
+    else blocks.push(cur = { tag: 'p', text: line.trim() });
+  }
+  const out = [];
+  let ul = null, sub = null;
+  for (const b of blocks) {
+    const e = b.tag === 'hr' ? h('hr') : h(b.tag === 'li2' ? 'li' : b.tag, {}, mdInline(b.text));
+    if (b.tag === 'li2' && ul?.lastElementChild) { if (!sub) ul.lastElementChild.append(sub = h('ul')); sub.append(e); }
+    else if (b.tag === 'li' || b.tag === 'li2') { sub = null; if (!ul) out.push(ul = h('ul')); ul.append(e); }
+    else { ul = sub = null; out.push(e); }
+  }
+  return out;
+}
+let changelogRun = 0; // a closed dialog ignores its late answer
+async function openChangelog() {
+  const run = ++changelogRun;
+  const title = h('h3', {}, t('s.upd.changelogTitle'));
+  const body = h('div', { class: 'changelog', 'aria-live': 'polite' }, h('p', { class: 'hint' }, t('s.upd.changelogLoading')));
+  $('modalBody').replaceChildren(title, body);
+  $('modalClose').textContent = t('s.ha.close');
+  onModalClose = () => { changelogRun++; $('modalClose').textContent = t('s.cancel'); $('updChangelog').focus(); };
+  $('modal').hidden = false;
+  $('modalClose').focus();
+  let r, ok = false;
+  try { const res = await fetch('/api/update/changelog'); ok = res.ok; r = await res.json(); } catch (_) { ok = false; } // no answer, or not JSON
+  if (run !== changelogRun) return;
+  if (!ok || !Array.isArray(r?.releases)) {
+    body.replaceChildren(h('p', { style: 'color:var(--danger)' }, t('s.upd.changelogFailed'))); // the agent's log says why
+    return;
+  }
+  if (r.from && r.latest && r.from !== r.latest) title.append(h('span', { class: 'hint' }, ` · ${r.from} → ${r.latest}`));
+  const lang = document.documentElement.lang || undefined;
+  body.replaceChildren(...(r.releases.length ? r.releases.map((rel) => {
+    // "2026-12-02", the date in CHANGELOG.md: a day of the calendar, not midnight UTC (which is the day before in the Americas)
+    const ymd = /^(\d{4})-(\d{2})-(\d{2})$/.exec(rel.date || '');
+    const href = httpsUrl(rel.url), date = ymd ? new Date(+ymd[1], ymd[2] - 1, +ymd[3]) : null;
+    return h('div', {},
+      h('h4', {}, href ? h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, String(rel.version)) : String(rel.version),
+        date && !isNaN(date) ? h('small', { class: 'hint' }, date.toLocaleDateString(lang)) : null),
+      ...mdBlocks(rel.notes));
+  }) : [h('p', { class: 'hint' }, t('s.upd.changelogNone'))]));
+  // the dialog shows the newest 30; the rest are on the releases page
+  const older = r.more && httpsUrl(r.releasesUrl);
+  if (older) body.append(h('p', { class: 'hint' }, h('a', { href: older, target: '_blank', rel: 'noopener noreferrer' }, t('s.upd.changelogOlder'))));
+}
+$('updChangelog').onclick = openChangelog;
 $('lanRegen').onclick = () => {
   cfg.lan = { ...(cfg.lan || {}), token: '' };
   changed();

@@ -353,6 +353,8 @@ The agent checks the latest GitHub release every 6 hours (or **Settings › Gene
 automatic updates on, installs the new APK on the phone with `adb install -r` while it is plugged in (no prompt on the
 phone; over Wi-Fi the panel shows "plug in USB to update") and replaces its own files, then restarts. Android only
 accepts an update signed with the same key as the installed app; the agent never uninstalls to force one.
+**See changelog**, next to Check now, shows the release notes between the installed version (the older of the agent
+and the phone app) and the latest release, newest first; it asks GitHub for them only when you open it.
 When GitHub turns away anonymous requests (it answers 503 / 504 now and then), the agent asks again with the
 [GitHub CLI](https://cli.github.com)'s token if `gh` is signed in; the token only goes to `api.github.com`.
 A Mac agent running from `PhoneBox.app` (the `.dmg` of a release) updates the same way, by replacing the whole app: it
