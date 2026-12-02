@@ -225,6 +225,33 @@ public class ConfigTests
         Assert.NotEqual(c.Lan.Token, c.Lan.WebhookToken);
     }
 
+    [Theory]
+    [InlineData(2, 5)]      // below the minimum
+    [InlineData(5, 5)]      // the minimum
+    [InlineData(30, 30)]
+    [InlineData(99999, 3600)] // above the maximum
+    public void RotationIntervalIsClamped(int configured, int expected)
+    {
+        Assert.Equal(expected, Load($"{{\"display\":{{\"rotationSec\":{configured}}}}}").Display.RotationSec);
+    }
+
+    [Fact]
+    public void RotationPageListKeepsOnlyKnownPages()
+    {
+        var c = Load("{}");
+        var known = c.Pages[0].Id;
+        var path = Path.Combine(Path.GetTempPath(), $"phonebox-cfg-{Guid.NewGuid():N}.json");
+        File.WriteAllText(path, $"{{\"display\":{{\"rotationPages\":[\"{known}\",\"no-such-page\"]}}}}");
+        try { Assert.Equal([known], new ConfigStore(path).Get().Display.RotationPages); }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void RotationPageListOfUnknownPagesBecomesNull()
+    {
+        Assert.Null(Load("{\"display\":{\"rotationPages\":[\"no-such-page\"]}}").Display.RotationPages);
+    }
+
     // The panel converts the forecast itself, so the only values the agent hands it are the two it knows how to show.
     [Theory]
     [InlineData("""{"weather":{"city":"Tallinn","lat":59.437,"lon":24.745}}""", "celsius")]

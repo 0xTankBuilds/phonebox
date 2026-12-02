@@ -377,6 +377,14 @@ public sealed class DisplayConfig
     public int MinDwellSec { get; set; } = 15;
     /// <summary>A rule keeps its page at most this many minutes, then the idle return may take over; 0 = as long as the rule lasts.</summary>
     public int HoldMaxMin { get; set; } = 30;
+    /// <summary>Automatically cycle through the pages every <see cref="RotationSec"/> seconds. A rule holding its page
+    /// still wins while it lasts, and the phone still waits until you are done touching it.</summary>
+    public bool RotationEnabled { get; set; }
+    /// <summary>Seconds between two rotation steps. Below the phone's "at least between two automatic switches" the
+    /// phone paces the switches itself, so raise both together for a fast cycle.</summary>
+    public int RotationSec { get; set; } = 15;
+    /// <summary>Page ids to rotate through, in order; null or empty = every enabled page.</summary>
+    public List<string>? RotationPages { get; set; }
 }
 
 public sealed class LanConfig
@@ -1113,6 +1121,7 @@ public sealed partial class ConfigStore(string path)
         c.Display.TouchGraceSec = Math.Clamp(c.Display.TouchGraceSec, 0, 600);
         c.Display.MinDwellSec = Math.Clamp(c.Display.MinDwellSec, 0, 600);
         c.Display.HoldMaxMin = Math.Clamp(c.Display.HoldMaxMin, 0, 1440);
+        c.Display.RotationSec = Math.Clamp(c.Display.RotationSec, 5, 3600);
         c.Display.FinishSoundVolume = Math.Clamp(c.Display.FinishSoundVolume, 10, 100);
         c.Display.Standby = c.Display.Standby?.Trim().ToLowerInvariant() switch { "power" => "power", "data" => "data", _ => "off" };
         c.Display.StandbyGraceSec = Math.Clamp(c.Display.StandbyGraceSec, 3, 600);
@@ -1158,6 +1167,14 @@ public sealed partial class ConfigStore(string path)
             : originalPageIds.TryGetValue(id.Trim(), out var trimmed) ? trimmed
             : id.Trim();
         c.Display.HomePage = string.IsNullOrWhiteSpace(c.Display.HomePage) ? null : PageId(c.Display.HomePage).Trim();
+        // rotation keeps only ids that name a page that exists; an unknown-only list is the same as no list
+        if (c.Display.RotationPages is { } rotation)
+        {
+            var keep = rotation.Where(id => !string.IsNullOrWhiteSpace(id)).Select(PageId).Distinct().ToList();
+            var existing = c.Pages.Select(p => p.Id).ToHashSet(StringComparer.Ordinal);
+            keep.RemoveAll(id => !existing.Contains(id));
+            c.Display.RotationPages = keep.Count > 0 ? keep : null;
+        }
 
         var used = new HashSet<string>();
         c.Shortcuts = (c.Shortcuts ?? []).Where(s => s is not null).ToList(); // "shortcuts": [null] in a hand-written file

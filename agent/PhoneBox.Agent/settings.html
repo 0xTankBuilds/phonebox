@@ -953,6 +953,13 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
           <div class="field"><label data-i18n="s.pageSwitch.minDwell">At least (seconds between two automatic switches)</label><input type="number" min="0" max="600" data-bind="display.minDwellSec" data-type="int"></div>
           <div class="field"><label data-i18n="s.pageSwitch.holdMax">A rule keeps its page at most (minutes, 0 = while it lasts)</label><input type="number" min="0" max="1440" data-bind="display.holdMaxMin" data-type="int">
             <span class="hint" data-i18n="s.pageSwitch.holdMaxHint">After that the panel goes home when nobody touches it.</span></div>
+          <div class="field"><label class="check"><input type="checkbox" id="rotationEnabledChk" onchange="setRotationEnabled(this.checked)"> <span data-i18n="s.pageSwitch.rotation">Rotate through the pages automatically</span></label>
+            <span class="hint" data-i18n="s.pageSwitch.rotationHint">Steps through the enabled pages every few seconds. A rule holding its page still wins while it lasts, and the phone still waits until you stop touching it. While it rotates, the panel stays on its pages instead of going home.</span></div>
+          <div class="field"><label data-i18n="s.pageSwitch.rotationSec">Rotate every (seconds, minimum 5)</label><input type="number" min="5" max="3600" data-bind="display.rotationSec" data-type="int">
+            <span class="hint" data-i18n="s.pageSwitch.rotationSecHint">Below “At least (seconds between two automatic switches)” the phone paces the steps itself.</span></div>
+          <div class="field"><label data-i18n="s.pageSwitch.rotationPages">Pages in the rotation</label>
+            <div id="rotationPages" class="row" style="flex-wrap:wrap;gap:4px 14px"></div>
+            <span class="hint" data-i18n="s.pageSwitch.rotationPagesHint">Only these pages cycle on their own; the rest stay one swipe away. Check them all to rotate through every enabled page.</span></div>
         </div>
       </div>
 
@@ -1844,8 +1851,47 @@ function fillHomeSelect() {
   sel.value = cfg.display.homePage || '';
 }
 
+function fillRotationPages() {
+  const box = $('rotationPages');
+  if (!box) return;
+  const pages = cfg.pages.filter((p) => p.id);
+  const sel = cfg.display.rotationPages;
+  box.replaceChildren(...pages.map((p) => h('label', { class: 'check' },
+    h('input', { type: 'checkbox', checked: !sel || sel.includes(p.id), onchange: (e) => setRotationPage(p.id, e.target.checked) }),
+    h('span', {}, plain(`${p.icon || ''} ${p.title}`.trim())))));
+}
+function setRotationPage(id, on) {
+  // free editing while rotation is off; while it is on, only an uncheck that would leave fewer than two runnable
+  // pages is refused (ticking a page is always fine, even when the chosen pages have since been disabled)
+  const order = cfg.pages.filter((p) => p.id).map((p) => p.id);
+  const enabled = new Set(cfg.pages.filter((p) => p && p.id && p.enabled !== false).map((p) => p.id));
+  let sel = cfg.display.rotationPages ?? [...order];
+  sel = on ? [...new Set([...sel, id])] : sel.filter((x) => x !== id);
+  sel = order.filter((x) => sel.includes(x));
+  if (cfg.display.rotationEnabled && !on && sel.filter((x) => enabled.has(x)).length < 2) { toast(t('s.js.keepTwoRotation'), true); fillRotationPages(); return; }
+  cfg.display.rotationPages = sel.length === 0 || sel.length === order.length ? null : sel;
+  changed(); fillRotationPages();
+}
+function rotationEnabledCount() {
+  const enabled = new Set(cfg.pages.filter((p) => p.id && p.enabled !== false).map((p) => p.id));
+  const sel = cfg.display.rotationPages ?? cfg.pages.filter((p) => p.id).map((p) => p.id);
+  return sel.filter((id) => enabled.has(id)).length;
+}
+function setRotationEnabled(on) {
+  // the two-page minimum is checked here, not while ticking boxes, so a half-built
+  // selection is never rejected: enabling needs two runnable pages instead.
+  if (on && rotationEnabledCount() < 2) { toast(t('s.js.keepTwoRotation'), true); renderRotationEnabled(); return; }
+  cfg.display.rotationEnabled = on; changed(); renderRotationEnabled();
+}
+function renderRotationEnabled() {
+  const box = $('rotationEnabledChk');
+  if (box) box.checked = !!cfg.display.rotationEnabled;
+}
+
 function renderPageEditor() {
   fillHomeSelect();
+  fillRotationPages();
+  renderRotationEnabled();
   const p = curPage();
   $('stage').hidden = !p;
   if (!p) { $('peHead').replaceChildren(h('p', { class: 'lead' }, t('s.js.noPages'))); $('peRest').replaceChildren(); return; }
