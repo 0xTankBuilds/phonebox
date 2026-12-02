@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Android **Wake the PC**: on phones that refuse to bind a socket to the Wi-Fi network (HyperOS, for one), the magic
+  packet now leaves from the phone's own address on that network instead of not at all, and a failed send is written to
+  the log (tag `PhoneBox`) instead of being silent (#1135, report and diagnosis by
+  [jrevenga](https://github.com/jrevenga)).
 - **Bambu Lab printer** widget (Web & data): each Bambu Lab printer on the local network with its state, progress,
   time left, finish time, layer, file and temperatures, from Settings › General › Bambu Lab printers. Off by default
   and read-only: the agent reads only the printer's report over its own MQTT over TLS and asks only while a widget

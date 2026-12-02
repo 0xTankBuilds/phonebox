@@ -733,15 +733,29 @@ class AgentLink(private val context: Context) {
         val networks = targets.toMap() // looked up once per burst, not for every packet
         return try {
             background.execute {
-                WakePacket.burst(macs, targets.map { it.first }, send = { link, target, packet ->
+                val logged = HashSet<String>() // each kind of failure once per burst, not once per packet
+                val failed = { e: Exception ->
+                    if (logged.add(e.javaClass.name + e.message)) android.util.Log.w("PhoneBox", "wake: a send attempt failed: $e")
+                }
+                val sent = WakePacket.burst(macs, targets.map { it.first }, send = { link, target, packet ->
                     val network = networks.getValue(link)
-                    java.net.DatagramSocket().use {
-                        // inside use: a bind that fails (Wi-Fi gone since the lookup) must still close the socket
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP_MR1) network.bindSocket(it)
-                        it.broadcast = true
-                        it.send(java.net.DatagramPacket(packet, packet.size, target, WakePacket.PORT))
-                    }
-                })
+                    val datagram = java.net.DatagramPacket(packet, packet.size, target, WakePacket.PORT)
+                    WakePacket.sendWithFallback(bound = {
+                        java.net.DatagramSocket().use {
+                            // inside use: a bind that fails (Wi-Fi gone since the lookup) must still close the socket
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP_MR1) network.bindSocket(it)
+                            it.broadcast = true
+                            it.send(datagram)
+                        }
+                    }, fromAddress = {
+                        // bound to the phone's own address on that link: still that network, without Android's network binding
+                        java.net.DatagramSocket(java.net.InetSocketAddress(link.address, 0)).use {
+                            it.broadcast = true
+                            it.send(datagram)
+                        }
+                    }, failed = failed)
+                }, failed = failed)
+                android.util.Log.i("PhoneBox", "wake: $sent packet(s) sent")
             }
             true
         } catch (_: java.util.concurrent.RejectedExecutionException) { false }
