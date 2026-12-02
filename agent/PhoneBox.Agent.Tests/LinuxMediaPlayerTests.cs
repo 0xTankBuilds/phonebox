@@ -57,6 +57,28 @@ public sealed class LinuxMediaPlayerTests
         Assert.Equal("firefox.instance_1_9", MediaMonitor.PickPlayer(untitled, "firefox.instance_1_9")![0]);
     }
 
+    [Theory]
+    [InlineData("200000000", 200_000)]
+    [InlineData("0", 0)]
+    [InlineData("", 0)]
+    [InlineData("nope", 0)]
+    [InlineData("-1", 0)]
+    [InlineData("9223372036854775807", 0)] // Chromium's live-stream sentinel (long.MaxValue microseconds)
+    public void AnUnusableMprisLengthIsNoLength(string raw, long ms) =>
+        Assert.Equal(ms, MediaMonitor.MprisLengthMs(raw));
+
+    [Fact]
+    public void AChromiumLiveSentinelDoesNotCountAsALength()
+    {
+        // both playing and nothing shown yet: the song with a real length wins over a live stream whose length is a sentinel
+        var live = "chromium.instance1\tPlaying\tStream\tChannel\t\t1000\t9223372036854775807\thttps://example.com/a.jpg\tchromium";
+        var song = Line("spotify", "Playing", "Song", "spotify");
+        Assert.Equal("spotify", MediaMonitor.PickPlayer(live + "\n" + song, null)![0]);
+        // on its own the live stream is still the player to show; the snapshot length is what drops the timeline
+        Assert.Equal("chromium.instance1", MediaMonitor.PickPlayer(live, null)![0]);
+        Assert.Equal(0, MediaMonitor.MprisLengthMs("9223372036854775807"));
+    }
+
     [Fact]
     public void AShownPlayerWithoutALengthStaysEvenForASimilarTitle()
     {
