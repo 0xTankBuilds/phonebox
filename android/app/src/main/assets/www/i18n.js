@@ -15665,6 +15665,39 @@
     const strings = STRINGS[lang] || (STRINGS[lang] = {});
     reminderKeys.forEach((key, index) => { strings[key] = labels[index]; });
   }
+
+  // These widget formats also need translations for locales whose other panel entries were loaded above.
+  const widgetDetails = {
+    tr: ['Sürücü {version}', 'ardından {time} saatinde {title}'],
+    de: ['Treiber {version}', 'danach {title} um {time}'],
+    fr: ['Pilote {version}', 'puis {title} à {time}'],
+    es: ['Controlador {version}', 'después, {title} a las {time}'],
+    it: ['Driver {version}', 'poi {title} alle {time}'],
+    pt: ['Controlador {version}', 'a seguir, {title} às {time}'],
+    'pt-BR': ['Driver {version}', 'depois, {title} às {time}'],
+    ro: ['Driver {version}', 'apoi {title} la {time}'],
+    nl: ['Stuurprogramma {version}', 'daarna {title} om {time}'],
+    pl: ['Sterownik {version}', 'następnie {title} o {time}'],
+    ru: ['Драйвер {version}', 'затем {title} в {time}'],
+    el: ['Πρόγραμμα οδήγησης {version}', 'μετά, {title} στις {time}'],
+    vi: ['Trình điều khiển {version}', 'tiếp theo: {title} lúc {time}'],
+    zh: ['驱动 {version}', '下一项 {title} · {time}'],
+    ja: ['ドライバー {version}', '次は {time} に {title}'],
+    ko: ['드라이버 {version}', '다음: {time}에 {title}'],
+    id: ['Driver {version}', 'berikutnya {title} pukul {time}'],
+    th: ['ไดรเวอร์ {version}', 'ถัดไป {title} เวลา {time}'],
+    uk: ['Драйвер {version}', 'далі {title} о {time}'],
+    hi: ['ड्राइवर {version}', 'फिर {time} पर {title}'],
+    cs: ['Ovladač {version}', 'poté {title} v {time}'],
+    ar: ['برنامج التشغيل {version}', 'ثم {title} في {time}'],
+    'zh-Hant': ['驅動程式 {version}', '接下來 {title} · {time}'],
+  };
+  for (const [lang, [driver, next]] of Object.entries(widgetDetails)) {
+    const panel = PANEL[lang] || (PANEL[lang] = {});
+    panel['Driver {version}'] = driver;
+    panel['then {title} at {time}'] = next;
+  }
+
   delete window.PhoneBoxLocaleData;
 
   let pref = 'auto';

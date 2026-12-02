@@ -2474,7 +2474,8 @@ W.nextup = {
         const sameDay = new Date(ev.start).toDateString() === new Date().toDateString();
         when.textContent = cur ? t('w.nowLeft', { dur }) : sameDay || left < 12 * 60 ? t('time.inDur', { dur }) : new Date(ev.start).toLocaleDateString(LOCALE, { weekday: 'long' });
         title.textContent = ev.title;
-        meta.textContent = [`${hm(ev.start)}–${hm(ev.end)}`, ev.location, cur && next ? `then ${next.title} at ${hm(next.start)}` : ''].filter(Boolean).join(' · ');
+        meta.textContent = [`${hm(ev.start)}–${hm(ev.end)}`, ev.location,
+          cur && next ? tpv('then {title} at {time}', { title: next.title, time: hm(next.start) }) : ''].filter(Boolean).join(' · ');
         if (cur) bar.style.width = Math.min(100, ((now - ev.start) / (ev.end - ev.start)) * 100) + '%';
         box.style.setProperty('--nu', ev.color || 'rgb(var(--ambient))');
       },
@@ -2523,7 +2524,7 @@ W.gpu = {
 
         const list = [];
         const mem = gpuMem(g);
-        if (mem) list.push(meter(mem.label === 'VRAM' ? 'VRAM' : tp('GPU memory'), `${r1(mem.used)} / ${Math.round(mem.total)} ${tp('GB')}`, (mem.used / mem.total) * 100));
+        if (mem) list.push(meter(tp(mem.label === 'VRAM' ? 'VRAM' : 'GPU memory'), `${r1(mem.used)} / ${Math.round(mem.total)} ${tp('GB')}`, (mem.used / mem.total) * 100));
         if (!g.integrated && g.sharedTotal && g.sharedUsed != null) list.push(meter(tp('Shared memory'), `${r1(g.sharedUsed)} ${tp('GB')}`, (g.sharedUsed / g.sharedTotal) * 100, '#64748b'));
         if (g.power != null) {
           list.push(meter(tp('Power'), g.powerLimit ? `${Math.round(g.power)} / ${Math.round(g.powerLimit)} ${tp("W")}` : `${Math.round(g.power)} ${tp("W")}`,
@@ -2541,7 +2542,7 @@ W.gpu = {
           g.memClock != null ? tpv('Memory {n} MHz', { n: Math.round(g.memClock) }) : null,
           g.fan != null ? tpv('Fan {n}%', { n: Math.round(g.fan) }) + (g.fanRpm != null ? ' · ' + tpv('{n} rpm', { n: Math.round(g.fanRpm) }) : '')
             : g.fanRpm != null ? tpv('Fan {n} rpm', { n: Math.round(g.fanRpm) }) : null,
-          g.driver ? `Driver ${g.driver}` : null,
+          g.driver ? tpv('Driver {version}', { version: g.driver }) : null,
           g.source ? g.source.split('+').map((x) => GPU_SOURCE[x] || x).join(' + ') : null,
         ].filter(Boolean).map((t) => h('span', 'chip', t)));
       },

@@ -46,8 +46,9 @@ export const I18n = window.PhoneBoxI18n;
 export const t = (key, vars) => (I18n ? I18n.t(key, vars) : key);
 /** A panel literal translated by its English text (i18n.js PANEL); English when the language has no entry. */
 export const tp = (text) => (I18n && I18n.tp ? I18n.tp(text) : text);
-/** tp() with {name} placeholders filled in after the lookup, so the English text with its placeholders is the key. */
-export const tpv = (text, vars) => Object.entries(vars).reduce((s, [k, v]) => s.split(`{${k}}`).join(String(v)), tp(text));
+/** Fill {name} placeholders in the translated template in one pass so inserted values stay literal. */
+export const tpv = (text, vars) => tp(text).replace(/\{([^{}]+)\}/g, (token, key) =>
+  Object.prototype.propertyIsEnumerable.call(vars, key) ? String(vars[key]) : token);
 /** A quota label or note the agent sends in English ("5-hour session", "Weekly · Opus", "Credits: 1,250"), in the panel
  *  language where it has the words; a model or group name in it stays as it is. */
 export function quotaText(s) {

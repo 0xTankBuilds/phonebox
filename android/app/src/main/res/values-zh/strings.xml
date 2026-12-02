@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="pair_title">与电脑配对?</string>
-    <string name="pair_message">“%1$s”，地址 %2$s（端口 %3$d）。\n\n请确认电脑的配对窗口显示代码 %4$s。\n\n仅在你从这台电脑发起了配对时继续。</string>
-    <string name="pair_positive">对</string>
+    <string name="pair_title">要与电脑配对吗？</string>
+    <string name="pair_message">电脑「%1$s」，地址 %2$s（端口 %3$d）。\n\n请确认电脑上的配对码为 %4$s。\n\n请只在由你从这台电脑发起配对时继续。</string>
+    <string name="pair_positive">配对</string>
     <string name="pair_negative">取消</string>
-    <string name="pair_progress">配对 %1$s…</string>
-    <string name="pair_done">配对 %1$s</string>
-    <string name="pair_failed_title">配对无效</string>
-    <string name="pair_failed_unreachable">无法找到 %1$s 2014年1月1日至 %2$s手机和计算机必须处于同一网络(或两者都在同一网络上) Tailscale) , 计算机的防火墙必须允许 PhoneBox.</string>
-    <string name="pair_failed_code">%1$s 没有接受代码:它只能工作一次,并且持续 5 分钟。 在计算机上重新开始配对。</string>
-    <string name="pair_failed_answer">%1$s 答复 %2$d.</string>
-    <string name="pair_failed_certificate">计算机的证书与 QR 代码不同。 重新开始配对。</string>
+    <string name="pair_progress">正在与 %1$s 配对…</string>
+    <string name="pair_done">已与 %1$s 配对</string>
+    <string name="pair_failed_title">配对失败</string>
+    <string name="pair_failed_unreachable">无法连接到 %1$s（%2$s）。请确认手机和电脑接入同一局域网或同一 Tailscale 网络，并且电脑防火墙允许 PhoneBox 连接。</string>
+    <string name="pair_failed_code">%1$s 拒绝了配对码。配对码仅能使用一次，有效期为 5 分钟。请在电脑上重新发起配对。</string>
+    <string name="pair_failed_answer">%1$s 返回了状态码 %2$d。</string>
+    <string name="pair_failed_certificate">电脑证书与二维码中的信息不一致。请重新发起配对。</string>
     <string name="ok">好的</string>
     <string name="webview_failed">面板无法在这部手机上运行：Android 无法启动 WebView。部分 Android 5 手机无法运行 PhoneBox 所需的 WebView 版本。</string>
     <string name="bridge_title">手机桥接</string>
