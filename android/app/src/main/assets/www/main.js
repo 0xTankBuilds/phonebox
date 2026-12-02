@@ -3144,7 +3144,7 @@ window.onAndroidKey = (k) => {
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     const noteEdit = document.querySelector('.note-edit');
-    if (noteEdit) { e.preventDefault(); noteEdit.remove(); return; }
+    if (noteEdit) { e.preventDefault(); (noteEdit.close || noteEdit.remove).call(noteEdit); return; } // its own close: the editor's listeners go too
     if (closeSessionDetails()) { e.preventDefault(); return; }
     if (sheet) { e.preventDefault(); closeSheet(); return; }
     $('overview').hidden ? openOverview() : closeOverview();
@@ -3159,7 +3159,7 @@ document.addEventListener('keydown', (e) => {
 window.onAndroidBack = () => {
   if (!$('approval').hidden) return; // answer it (or let it time out); Back must not dismiss a permission prompt
   const noteEdit = document.querySelector('.note-edit');
-  if (noteEdit) { noteEdit.remove(); return; }
+  if (noteEdit) { (noteEdit.close || noteEdit.remove).call(noteEdit); return; }
   if (closeSessionDetails()) return;
   if (!$('overview').hidden) closeOverview();
   else if (sheet) closeSheet();
