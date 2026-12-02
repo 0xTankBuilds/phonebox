@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.10.7 — 2026-12-02
+
 - Night mode in a dark room: the night screen now comes on when the room goes dark quickly. A light sensor reports only
   when the light changes, and the panel passed a reading on at most every 0.7 s (a small change every 10 s), dropping
   the rest; when the light fell fast, the last reading (0 lux) was dropped and none came after it, so the panel never
