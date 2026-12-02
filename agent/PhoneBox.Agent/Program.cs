@@ -450,14 +450,8 @@ app.MapGet("/api/settings", (HttpRequest req, ConfigStore cfg, HttpResponse res)
 {
     var config = cfg.Get();
     var settings = JsonSerializer.SerializeToNode(config, ConfigStore.WriteOpts)!.AsObject();
-    // Only a same-origin browser fetch from the desktop settings page gets credentials. The phone's native USB proxy
-    // does not send Fetch Metadata headers; redact for every other request on the local port, including callers that
-    // omit the phone headers or try to supply them themselves.
-    var desktopSettingsFetch = req.HttpContext.Connection.LocalPort == Port
-        && req.Headers["Sec-Fetch-Site"] == "same-origin"
-        && req.Headers["Sec-Fetch-Mode"] == "cors"
-        && req.Headers["Sec-Fetch-Dest"] == "empty";
-    if (req.HttpContext.Connection.LocalPort == Port && !desktopSettingsFetch && settings["steam"] is JsonObject steam) steam.Remove("apiKey");
+    // Only a same-origin browser fetch from the desktop settings page gets the keys and tokens (see SettingsSecrets).
+    if (!SettingsSecrets.IsSettingsPage(req.HttpContext.Connection.LocalPort == Port, req.Headers)) SettingsSecrets.Redact(settings);
     // the MQTT password is write-only for everyone, the desktop settings page included: it gets "passwordSet" instead
     MqttConfig.Redact(settings);
     SlackConfig.Redact(settings); // the Slack token too: "tokenSet" instead
@@ -475,15 +469,16 @@ app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck
     var body = await r.ReadToEndAsync();
     if (LanPortCollidesWithLocal(body, Port))
         return Results.BadRequest(new { error = $"Wi-Fi port cannot be the same as the local port ({Port})" });
-    if (LanKeysShared(body))
-        return Results.BadRequest(new { error = "The Wi-Fi key and the webhook key must be different: make a new key for one of them" });
     AgentConfig? proposed = null;
     try { proposed = JsonSerializer.Deserialize<AgentConfig>(body, ConfigStore.ReadOpts); }
     catch (JsonException) { }
-    // /api/settings redacts Steam's key for callers that are not the same-origin desktop page.
-    // Keep the configured secret if that redacted (or older) client sends it back as missing/null.
-    if (ConfigStore.PreserveSteamApiKey(proposed, cfg.Get().Steam.ApiKey))
+    // /api/settings redacts the keys and tokens for callers that are not the same-origin desktop page.
+    // Keep the configured ones if that redacted (or older) client sends them back as missing/null.
+    if (SettingsSecrets.Keep(proposed, cfg.Get(), body))
         body = JsonSerializer.Serialize(proposed, ConfigStore.WriteOpts);
+    // after the stored keys are back in: a webhook key equal to a Wi-Fi key that was left out counts too
+    if (LanKeysShared(body))
+        return Results.BadRequest(new { error = "The Wi-Fi key and the webhook key must be different: make a new key for one of them" });
     // the page never has the MQTT password, the Slack token or the printers' keys and codes: a save without one keeps it
     // (a printer's only for the printer at the address it was saved for), an empty one removes it
     if (ConfigStore.KeepWriteOnly(proposed, cfg.Get()))

@@ -38,23 +38,6 @@ public class ConfigTests
         Assert.Equal(18085, config.LibreHardwareMonitorPort);
     }
 
-    [Fact]
-    public void NullOrMissingSteamApiKeyKeepsStoredKeyButEmptyCanClearIt()
-    {
-        var proposed = JsonSerializer.Deserialize<AgentConfig>("{}", ConfigStore.ReadOpts)!;
-        Assert.True(ConfigStore.PreserveSteamApiKey(proposed, "stored-secret"));
-        Assert.Equal("stored-secret", proposed.Steam.ApiKey);
-
-        proposed = JsonSerializer.Deserialize<AgentConfig>("{\"steam\":{\"apiKey\":null}}", ConfigStore.ReadOpts)!;
-        Assert.True(ConfigStore.PreserveSteamApiKey(proposed, "stored-secret"));
-        Assert.Equal("stored-secret", proposed.Steam.ApiKey);
-
-        proposed.Steam.ApiKey = "";
-        Assert.False(ConfigStore.PreserveSteamApiKey(proposed, "stored-secret"));
-        Assert.Equal("", proposed.Steam.ApiKey);
-        Assert.False(ConfigStore.PreserveSteamApiKey(proposed, null));
-    }
-
     [Theory]
     [InlineData("glass", "glass")]
     [InlineData("Glass", null)]

@@ -196,7 +196,8 @@ The [UMIDIGI BISON extras](extras/umidigi-bison) contain the reversible, no-root
 
 Add-ons are written and maintained by their authors. PhoneBox doesn't review or ship them. They run with your own
 rights on the computer and can change PhoneBox settings through `PUT /api/settings`, so read what an add-on does
-before you install it.
+before you install it. `GET /api/settings` leaves out keys and tokens for them, but that is not a login: a program on
+your computer can imitate the settings page.
 
 | Add-on | What it does | What it sends outside the PC |
 |---|---|---|
