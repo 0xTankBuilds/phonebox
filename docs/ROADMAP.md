@@ -203,6 +203,15 @@ people who proposed or prototyped something are credited in the [changelog](../C
   what an add-on can use today (push API, Pushed value and Custom HTML widgets, `PUT /api/settings`, MQTT), one checked
   example, and what a README listing needs (license, platforms, what leaves the PC, settings it changes, removal
   steps). A list of add-ons inside Settings waits for the plugin work in #40.
+- **Bambu Lab printers** ([#1064](https://github.com/ersinkoc/phonebox/issues/1064)): a read-only widget for up to four
+  printers on the local network (their own MQTT over TLS with the LAN access code, only the report topic and `pushall`):
+  state, progress, time left, finish time, layer and temperatures. Off by default, connected only while a widget is
+  shown or a Test runs in Settings, the certificate pinned on first use (a change is an error, never a silent re-pin),
+  and the phone never gets an address, serial or code.
+- **OpenCode Go plan quota** ([#1066](https://github.com/ersinkoc/phonebox/issues/1066)): a card with the paid Go plan's
+  5-hour, weekly and monthly windows from OpenCode's usage endpoint, on the Grok card's rails: off by default, asked
+  only while shown (at most every 5 minutes), the key read only from `OPENCODE_API_KEY`, `opencode.json` or `auth.json`
+  (no SQLite), never logged or sent to the phone. Zen, a balance with no limit, stays out.
 
 ## Open for a contributor
 
