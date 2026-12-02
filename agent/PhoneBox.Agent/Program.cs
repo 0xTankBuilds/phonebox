@@ -34,6 +34,10 @@ if (!firstInstance)
     return;
 }
 
+// #1030: started without a terminal (launchd, systemd, PhoneBox.app), the agent leads a process group no terminal
+// owns. A tree kill can leave a stopped child in it, and the kernel then sends SIGHUP to the whole group.
+using var hangupGuard = OperatingSystem.IsWindows() ? null : HangupGuard.Install(HangupGuard.HasTerminal());
+
 if (!args.Contains("--config")) AppPaths.EnsureConfig();
 // absolute from here on: a bare file name ("--config profile.json") has no folder, and the files kept next to the
 // config (the Spotify login, backups) need one
