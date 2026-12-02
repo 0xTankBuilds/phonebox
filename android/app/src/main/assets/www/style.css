@@ -499,6 +499,8 @@ body.night #navCard, body.night #navChip { display: none; }
 .bar:focus-visible .scrub-tip { opacity: 1; }
 .bar.scrubbing + .times .m-pos { color: var(--text); font-weight: 600; }
 .times { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: -1px; }
+.w-media.no-length .times { visibility: hidden; } /* no known length: no times (the row keeps its height) */
+.w-media.no-length .bar { cursor: default; }
 .m-controls { display: flex; align-items: center; gap: 4px; }
 .ic { width: 44px; height: 44px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 50%; transition: transform .12s, background .2s; }
 .ic svg { width: 24px; height: 24px; fill: currentColor; }

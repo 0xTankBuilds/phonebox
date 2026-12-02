@@ -170,17 +170,26 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
 
     /// <summary>
     /// The player to show from <c>playerctl --all-players metadata</c> (one tab-separated line per player, instance
-    /// first): the one shown before while it still plays, else the first playing, else the one shown before, else the
-    /// first. Null when no line is complete.
+    /// first): the one shown before while it still plays, else the first playing that reports a length, else the first
+    /// playing, else the one shown before, else the first. Null when no line is complete.
     /// </summary>
+    /// <remarks>
+    /// The length matters for browsers: Firefox's own MPRIS player has no length and stays at Position 0, so a video read
+    /// 0:00 / 0:00, while KDE's Plasma Integration add-on publishes a second player for the same tab with both (#932).
+    /// The shown player still stays while it plays, with or without a length: the add-on's player reports its length
+    /// within seconds, so it is the one picked once the shown player stops or when nothing was shown.
+    /// </remarks>
     internal static string[]? PickPlayer(string? lines, string? previous)
     {
         var players = (lines ?? "").Split('\n').Select(l => l.TrimEnd('\r').Split('\t')).Where(f => f.Length >= 9 && f[0].Length > 0).ToList();
         if (players.Count == 0) return null;
         var before = previous is null ? null : players.FirstOrDefault(f => f[0] == previous);
-        return before is { } b && b[1] == "Playing" ? b
-            : players.FirstOrDefault(f => f[1] == "Playing") ?? before ?? players[0];
+        var playing = players.Where(f => f[1] == "Playing").ToList();
+        if (before is { } b && b[1] == "Playing") return b;
+        return playing.FirstOrDefault(HasLength) ?? playing.FirstOrDefault() ?? before ?? players[0];
     }
+
+    private static bool HasLength(string[] f) => long.TryParse(f[6], out var us) && us > 0;
 
     /// <summary>The app's name from its MPRIS player name ("firefox", "chromium", "vlc", "plasma-browser-integration").</summary>
     internal static string PlayerApp(string playerName)

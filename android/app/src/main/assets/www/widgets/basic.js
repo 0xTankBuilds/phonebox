@@ -269,6 +269,9 @@ W.media = {
           if (!volDragging) { vol.value = a.volume; paintVol(a.volume); }
         } else q('.vol-val').textContent = 'n/a';
         box.classList.toggle('idle', !m);
+        // a player that gives no length (Firefox's own MPRIS player on Linux, #932): an empty bar and no times, not a
+        // "0:00 / 0:00" that reads as the start of the video; a radio stream keeps its LIVE
+        box.classList.toggle('no-length', !!m && !(m.durMs > 0) && m.app !== 'Internet Radio');
         box.classList.toggle('phone-song', !!m?.phone); // its own song needs no computer: the offline message stays off it
         q('.m-swap').hidden = !swapOn; // while the phone has a song, also when the computer shows nothing
         q('.m-swap').classList.toggle('phone', swapPhone);
@@ -296,6 +299,7 @@ W.media = {
           q('.m-dur').textContent = m.playing ? tp('LIVE') : '0:00';
         } else {
           q('.m-dur').textContent = fmtTime(m.durMs);
+          if (!(m.durMs > 0)) { q('.fill').style.width = '0'; q('.m-pos').textContent = '0:00'; } // nothing left from the song before
         }
         // the slider's range and value for assistive technology (its maximum defaults to 100 without this)
         if (m.durMs > 0) {

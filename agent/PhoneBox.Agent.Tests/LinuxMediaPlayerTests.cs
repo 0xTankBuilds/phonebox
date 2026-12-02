@@ -27,6 +27,50 @@ public sealed class LinuxMediaPlayerTests
         Assert.Equal("firefox.instance_1_9", MediaMonitor.PickPlayer(paused, "gone")![0]); // gone: the first
     }
 
+    private static string NoLength(string instance, string status, string title, string name) =>
+        $"{instance}\t{status}\t{title}\tArtist\t\t0\t\tfile:///tmp/a.png\t{name}";
+
+    [Fact]
+    public void APlayingPlayerWithALengthWinsOverOneWithout()
+    {
+        // Firefox's own MPRIS player has no length; KDE's Plasma Integration add-on publishes the same tab with one (#932)
+        var lines = NoLength("firefox.instance_1_9", "Playing", "Video", "firefox") + "\n"
+            + Line("plasma-browser-integration", "Playing", "(3) Video - YouTube", "plasma-browser-integration");
+        Assert.Equal("plasma-browser-integration", MediaMonitor.PickPlayer(lines, null)![0]);
+        Assert.Equal("plasma-browser-integration", MediaMonitor.PickPlayer(lines, "gone")![0]);
+        // only playing ones count: a paused player with a length does not beat one that plays
+        var paused = NoLength("firefox.instance_1_9", "Playing", "Video", "firefox") + "\n" + Line("vlc", "Paused", "Film", "vlc");
+        Assert.Equal("firefox.instance_1_9", MediaMonitor.PickPlayer(paused, null)![0]);
+    }
+
+    [Fact]
+    public void AShownPlayerWithoutALengthIsKeptWhileItPlays()
+    {
+        // another playing player with a length, but something else: no switching
+        var lines = NoLength("firefox.instance_1_9", "Playing", "Video", "firefox") + "\n" + Line("vlc", "Playing", "Film", "vlc");
+        Assert.Equal("firefox.instance_1_9", MediaMonitor.PickPlayer(lines, "firefox.instance_1_9")![0]);
+        // the shown one with a length stays too, whoever else plays
+        var both = NoLength("firefox.instance_1_9", "Playing", "Video", "firefox") + "\n" + Line("vlc", "Playing", "Video", "vlc");
+        Assert.Equal("vlc", MediaMonitor.PickPlayer(both, "vlc")![0]);
+        // an empty title is not the same thing as any other
+        var untitled = NoLength("firefox.instance_1_9", "Playing", "", "firefox") + "\n" + Line("vlc", "Playing", "Film", "vlc");
+        Assert.Equal("firefox.instance_1_9", MediaMonitor.PickPlayer(untitled, "firefox.instance_1_9")![0]);
+    }
+
+    [Fact]
+    public void AShownPlayerWithoutALengthStaysEvenForASimilarTitle()
+    {
+        // the shown player stays while it plays: a title that holds the shown one's ("Live" in "Live at …") may be
+        // something else entirely, so it is no reason to switch
+        var lines = NoLength("firefox.instance_1_9", "Playing", "Live", "firefox") + "\n"
+            + Line("spotify", "Playing", "Live at Wembley", "spotify");
+        Assert.Equal("firefox.instance_1_9", MediaMonitor.PickPlayer(lines, "firefox.instance_1_9")![0]);
+        // once it stops playing, the playing one with a length is taken
+        var stopped = NoLength("firefox.instance_1_9", "Paused", "Live", "firefox") + "\n"
+            + Line("spotify", "Playing", "Live at Wembley", "spotify");
+        Assert.Equal("spotify", MediaMonitor.PickPlayer(stopped, "firefox.instance_1_9")![0]);
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("")]

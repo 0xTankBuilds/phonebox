@@ -110,6 +110,12 @@ public APIs ([Open-Meteo](https://open-meteo.com), [Frankfurter](https://frankfu
 If the phone has no internet, these five supported HTTPS feeds can fall back through the agent over USB.
 The feed proxy is not available over Wi-Fi. See [PRIVACY.md](../PRIVACY.md) for the services contacted.
 
+**Now playing on Linux** reads the players through `playerctl` (MPRIS). Firefox's own player gives no length or
+position, so a browser video shows no timeline; on KDE Plasma, install the **Plasma Integration** add-on in the browser
+(the `plasma-browser-integration` package is the other half), and while its player is the one shown, the video shows
+its time and length and seeks. A player that is playing stays shown, though, so a video already shown through Firefox's
+own player keeps showing no timeline; the add-on's player is picked when nothing playing was shown before.
+
 **Camera** shows an IP camera that streams over RTSP. Add it in **Settings › General › Cameras** with a name and its
 RTSP address (`rtsp://user:password@192.168.1.20:554/…`; the camera's manual or app has the exact path), then pick it
 in the widget. The agent pulls the stream with [ffmpeg](https://ffmpeg.org), which you install: `winget install
