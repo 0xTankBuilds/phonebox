@@ -2398,6 +2398,9 @@ let goingTo = null; // { page, until }
 export function noteFrameTouch() { lastTouch = Date.now(); }
 /** The width of one page: the pager's, which a docked side page bar makes narrower than the window. */
 const pageWidth = () => pager.clientWidth || window.innerWidth;
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+export const scrollBehavior = () => eInk || reducedMotion.matches ? 'auto' : 'smooth';
+
 let rotAt = Date.now(); // when automatic rotation last counted from (its own step or any page change)
 export function goPage(i, instant = false) {
   i = Math.max(0, Math.min(pages.length - 1, i));
@@ -2405,7 +2408,7 @@ export function goPage(i, instant = false) {
   goingTo = i !== curPage ? { page: i, until: Date.now() + 1500 } : null;
   if (i !== curPage) rotAt = Date.now(); // a rule, a webhook or /api/goto: rotation counts from the start of the move
   if (curPage >= 0 && i !== curPage && pagePaused) setPagePaused(false, { feedback: false, resume: false });
-  if (!instant) { pager.scrollTo({ left: i * pageWidth(), behavior: 'smooth' }); return; }
+  if (!instant && scrollBehavior() === 'smooth') { pager.scrollTo({ left: i * pageWidth(), behavior: 'smooth' }); return; }
   // scroll-snap-stop: always would stop a programmatic jump at the next page, so snapping is paused for the jump.
   pager.style.scrollSnapType = 'none';
   pager.scrollLeft = i * pageWidth();
@@ -2522,7 +2525,7 @@ function idleDue() {
 
 function softGo(i) {
   if (i === curPage) return;
-  if (Math.abs(i - curPage) === 1) { goPage(i); return; }
+  if (scrollBehavior() === 'auto' || Math.abs(i - curPage) === 1) { goPage(i); return; }
   pager.classList.add('fade');
   const pausedBefore = pagePaused; // the Back key goes home through here while paused, and that must still work
   setTimeout(() => {
@@ -3056,7 +3059,7 @@ let wrapping = false;
 function wrapTo(i, dir) {
   if (wrapping) return;
   haptic();
-  if (typeof pager.animate !== 'function' || matchMedia('(prefers-reduced-motion: reduce)').matches) { goPage(i, true); return; }
+  if (scrollBehavior() === 'auto' || typeof pager.animate !== 'function') { goPage(i, true); return; }
   wrapping = true;
   const at = (s) => `translateX(${s * 8}%)`;
   // forwards, so the old page stays out of view until the new one starts to come in
@@ -3566,6 +3569,7 @@ export function applyDisplay() {
   LOCALE = I18n ? I18n.getLocale() : 'en-GB';
   I18n?.applyDom();
   applyTheme();
+  applyEInk(d.eInk === true);
   const accent = hexToRgb(d.accent);
   const before = DEFAULT_AMBIENT;
   const beforeTint = artTint;
@@ -3871,6 +3875,26 @@ export async function poll() {
 const PULSING = '.sess.busy, .sess.shell, .sess.waiting, .obs-pill.on, .w-onair.on, .dc-mic.on, .radio-card.is-playing, .ls-dot.on';
 const pulseShown = (el) => { if (el.closest('.stack-item:not(.active)')) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight; };
 let beatN = 0;
+export const E_INK_REFRESH_MS = 5000;
+export let eInk = false;
+let fastTimer = null;
+
+function applyEInk(enabled) {
+  if (fastTimer !== null && enabled === eInk) return;
+  eInk = enabled;
+  document.body.classList.toggle('e-ink', enabled);
+  if (enabled) {
+    beatN = 0;
+    document.documentElement.classList.remove('beat-2', 'beat-3', 'beat-4');
+  }
+  clearInterval(fastTimer);
+  fastTimer = setInterval(() => {
+    if (nightOn || idle()) return;
+    emit('fast');
+    if (!eInk) beat();
+  }, enabled ? E_INK_REFRESH_MS : 250);
+}
+
 function beat() {
   if (![...document.querySelectorAll(PULSING)].some(pulseShown)) return;
   beatN++;
@@ -3885,7 +3909,6 @@ applyDisplay();
 tick();
 loadWeather();
 setInterval(loadWeather, 15 * 60_000);
-setInterval(() => { if (!nightOn && !idle()) { emit('fast'); beat(); } }, 250);
 setInterval(() => { if (online && !idle() && anyNeeds('quotas')) loadQuotas(); }, 30_000);
 setInterval(() => { if (online && !idle() && anyNeeds('llamaswap')) loadLlamaSwap(); }, 30_000);
 // while the router serves requests, their ages change fast: poll every 5 s instead of 30

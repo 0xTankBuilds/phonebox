@@ -327,6 +327,9 @@ public sealed class DisplayConfig
     public bool TabletRows { get; set; }
     /// <summary>default, amoled, midnight, warm, graphite or white.</summary>
     public string Theme { get; set; } = "default";
+    /// <summary>Reduce motion and fast widget refreshes on e-ink displays.</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
+    public bool EInk { get; set; }
     /// <summary>Accent colour (background glow, page dots), e.g. "#2dd4bf".</summary>
     public string Accent { get; set; } = "#2dd4bf";
     /// <summary>Tint the background with the album art's colour while music plays.</summary>

@@ -2213,6 +2213,7 @@ body.controls-top .ap-foot { order: -1; margin-bottom: 4px; }
 .w-lyrics .w-title { color: rgb(var(--ambient)); }
 .ly-list { position: relative; flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; scroll-behavior: smooth;
   -webkit-mask-image: linear-gradient(transparent, #000 22%, #000 78%, transparent); mask-image: linear-gradient(transparent, #000 22%, #000 78%, transparent); }
+@media (prefers-reduced-motion: reduce) { .ly-list { scroll-behavior: auto; } }
 .ly-list::-webkit-scrollbar { display: none; }
 .w-lyrics.timed .ly-list { padding: 40cqh 0; }
 .ly-line { font-size: clamp(13px, 9cqh, 26px); font-weight: 700; line-height: 1.35; padding: 3px 0; color: rgba(255, 255, 255, .32); transition: color .35s, transform .35s; transform-origin: left center; }
@@ -2408,3 +2409,38 @@ body[data-theme="white"] .qt-mark { color: color-mix(in srgb, rgb(var(--ambient)
 body[data-theme="white"] .sq-now.playing .sq-label { color: #15803d; color: color-mix(in srgb, var(--accent, #1db954) 55%, #000); }
 body[data-theme="white"] .hn-r { color: var(--gputemp); }
 body[data-theme="white"] .pb.main { background: var(--text); background: color-mix(in srgb, var(--q) 60%, #000); color: #fff; }
+body.e-ink, body.e-ink::before, body.e-ink::after,
+body.e-ink *, body.e-ink *::before, body.e-ink *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+  text-shadow: none !important;
+}
+body.e-ink :is(.q-dial .fg, .g-dial .fg, .sa-sun, .mo-lit) { filter: none; }
+body.e-ink .key.k-cover .k-label {
+  background: #222;
+  border-radius: 4px;
+  padding-inline: .35em;
+}
+body.e-ink .clock .colon { opacity: .55; }
+body.e-ink :is(.clock, #nClock, .wx-temp, .wc-t, .cd-v, .sw-t, .ct-n, .br-c, .wc-main, .cmd-o.big) { font-weight: 400; }
+
+body.e-ink :is(.status .dot, .sess .st, .obs-pill .obs-led, .ls-dot) {
+  border: 1px solid var(--text);
+  background: transparent;
+  box-shadow: none;
+}
+body.e-ink :is(.status .dot.on, .obs-pill.on .obs-led, .ls-dot.on) {
+  background: var(--text);
+  box-shadow: none;
+}
+body.e-ink .sess.busy .st { background: var(--warn); }
+body.e-ink .sess.shell .st { background: var(--info); }
+body.e-ink :is(.sess.waiting, .sess.failed) .st { background: var(--err); }
+body.e-ink :is(.sess.completed, .sess.stopped) .st { background: var(--ok); }
+body.e-ink :is(.w-onair.on .oa-sign, .dc-mic.on) {
+  background: var(--text);
+  color: var(--bg);
+  border-color: var(--text);
+  box-shadow: none;
+}

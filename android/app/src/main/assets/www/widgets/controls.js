@@ -1,4 +1,4 @@
-import { API, PANEL_HEADERS, api, applyState, bridge, buzz, curPage, D, dimmed, evSeq, fmtTime, h, en, haptic, icon, idle, nightOn, pages, toast, store, t, tp, tpv } from '../main.js';
+import { API, PANEL_HEADERS, api, applyState, bridge, buzz, curPage, D, dimmed, eInk, evSeq, fmtTime, h, en, haptic, icon, idle, nightOn, pages, toast, store, scrollBehavior, t, tp, tpv } from '../main.js';
 import { W } from '../registry.js';
 
 let cached = null, at = 0, epoch = 0, pending = null, cachedLevels = false, pendingLevels = false;
@@ -131,7 +131,7 @@ function meter(value, vertical = false) {
 const meterViews = new Set();
 let levelsTimer = 0, levelsDelay = 100, levelsBusy = false; // one request on its way at a time
 // a meter in a Smart Stack card that is not the one shown sits in an inert card: it counts as hidden
-const meterShown = v => !idle() && !nightOn && !dimmed && v.page && pages[curPage]?.id === v.page.id && v.box.isConnected && !v.box.closest('[inert]');
+const meterShown = v => !eInk && !idle() && !nightOn && !dimmed && v.page && pages[curPage]?.id === v.page.id && v.box.isConnected && !v.box.closest('[inert]');
 export const levelsWanted = () => [...meterViews].some(meterShown);
 function kickLevels() { if (!levelsTimer && !levelsBusy && levelsWanted()) levelsTimer = setTimeout(pollLevels, levelsDelay); }
 async function pollLevels() {
@@ -438,7 +438,7 @@ function radioView(box, options) {
     const stepScroll = (dir) => {
       haptic();
       const step = Math.max(130, Math.round(track.clientWidth * 0.72));
-      track.scrollBy({ left: dir * step, behavior: 'smooth' });
+      track.scrollBy({ left: dir * step, behavior: scrollBehavior() });
     };
     prevBtn = h('button', 'radio-nav radio-nav-prev', '‹');
     prevBtn.type = 'button';
@@ -549,7 +549,7 @@ function radioView(box, options) {
         lastScrolledPlayingId = activeId;
         requestAnimationFrame(() => {
           const target = Math.max(0, activeEntry.el.offsetLeft - (track.clientWidth - activeEntry.el.offsetWidth) / 2);
-          track.scrollTo({ left: target, behavior: firstMount ? 'auto' : 'smooth' });
+          track.scrollTo({ left: target, behavior: firstMount ? 'auto' : scrollBehavior() });
           syncNav();
         });
       }
@@ -609,7 +609,7 @@ function radioView(box, options) {
           syncCardsState(false);
           if (isCarousel && optimisticId) {
             const target = Math.max(0, el.offsetLeft - (track.clientWidth - el.offsetWidth) / 2);
-            track.scrollTo({ left: target, behavior: 'smooth' });
+            track.scrollTo({ left: target, behavior: scrollBehavior() });
           }
           commandBusy = true;
           entry.busy = true;

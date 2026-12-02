@@ -1,4 +1,4 @@
-import { D, api, h, haptic, icon, media, mediaPosMs, t } from '../main.js';
+import { D, api, h, haptic, icon, media, mediaPosMs, scrollBehavior, t } from '../main.js';
 import { W } from '../registry.js';
 
 // ---------------------------------------------------------------- lyrics (LRCLIB, asked by the agent)
@@ -142,7 +142,7 @@ W.lyrics = {
       rows.forEach((r, i) => { r.classList.toggle('now', i === at); r.classList.toggle('past', i < at); });
       const el = rows[Math.max(0, at)];
       const top = el.offsetTop - list.clientHeight / 2 + el.offsetHeight / 2;
-      if (jump) list.scrollTop = top; else list.scrollTo?.({ top, behavior: 'smooth' });
+      if (jump) list.scrollTop = top; else list.scrollTo?.({ top, behavior: scrollBehavior() });
     };
     const fetchFor = async (key) => {
       // only the newest request counts: after A → B → A, the first request for A must not overwrite the second's answer
