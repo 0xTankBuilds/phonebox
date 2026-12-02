@@ -89,3 +89,42 @@ test('the Quick timer plays the opt-in chime once when it expires', async ({ pag
   expect(notes.audible).toBeGreaterThan(0);
   expect(notes.final).toBe(notes.audible);
 });
+
+test('the calendar pages through months and comes back to today', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-12-02T12:00:00Z') });
+  await page.goto('/panel/');
+  await page.clock.setFixedTime(new Date('2026-12-02T12:00:00Z'));
+  const read = () => page.evaluate(() => {
+    const box = window.__cal;
+    return {
+      month: box.querySelector('.cal-month').textContent,
+      away: box.querySelector('.cal-month').classList.contains('away'),
+      today: box.querySelectorAll('.cal-d.today').length,
+      week: box.querySelector('.w-sub').textContent,
+    };
+  });
+  await page.evaluate(async () => {
+    const { cfg } = await import('/panel/main.js');
+    const { W } = await import('/panel/registry.js');
+    cfg.display = { ...cfg.display, weekStart: 'monday' };
+    const box = document.createElement('div');
+    box.className = 'w w-calendar';
+    document.body.append(box);
+    window.__cal = box;
+    W.calendar.create(box).update();
+  });
+  expect(await read()).toEqual({ month: 'December 2026', away: false, today: 1, week: 'Week 49' });
+  expect(await page.evaluate(() => [...window.__cal.querySelectorAll('.cal-nav')].map((b) => b.getAttribute('aria-label'))))
+    .toEqual(['November 2026', 'January 2027']);
+  const nav = (i) => page.evaluate((i) => window.__cal.querySelectorAll('.cal-nav')[i].click(), i);
+  await nav(1);
+  expect(await read()).toEqual({ month: 'January 2027', away: true, today: 0, week: 'Week 49' });
+  await nav(0);
+  await nav(0);
+  expect((await read()).month).toBe('November 2026');
+  await page.evaluate(() => window.__cal.querySelector('.cal-month').click());
+  expect(await read()).toEqual({ month: 'December 2026', away: false, today: 1, week: 'Week 49' });
+  await nav(1);
+  await page.clock.runFor(61_000);
+  expect(await read()).toEqual({ month: 'December 2026', away: false, today: 1, week: 'Week 49' });
+});

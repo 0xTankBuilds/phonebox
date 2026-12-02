@@ -1202,18 +1202,30 @@ W.worldclock = {
   },
 };
 
+// How long a month other than the current one stays on screen without a touch before the widget goes back to today
+const CAL_BROWSE_MS = 60_000;
+
 W.calendar = {
   needs: ['tick'],
   create(box) {
-    let shown = '';
-    return {
+    let shown = '', offset = 0, back = 0;
+    // ‹ and › show the previous and next months; tapping the month's name, or a minute without a touch, comes back
+    const browse = (to) => {
+      haptic();
+      offset = to;
+      clearTimeout(back);
+      if (offset) back = setTimeout(() => { offset = 0; self.update(); }, CAL_BROWSE_MS);
+      self.update();
+    };
+    const self = {
       update() {
         const now = new Date();
         const firstDay = weekStartDay();
-        const key = now.toDateString() + '/' + firstDay;
+        const key = now.toDateString() + '/' + firstDay + '/' + offset;
         if (key === shown) return;
         shown = key;
-        const y = now.getFullYear(), m = now.getMonth();
+        const month = new Date(now.getFullYear(), now.getMonth() + offset, 1);
+        const y = month.getFullYear(), m = month.getMonth();
         const first = new Date(y, m, 1), days = new Date(y, m + 1, 0).getDate();
         const lead = (first.getDay() - firstDay + 7) % 7;
         const weekday = new Intl.DateTimeFormat(LOCALE, { weekday: 'narrow' });
@@ -1226,16 +1238,27 @@ W.calendar = {
         for (let i = 0; i < lead; i++) cells.push(h('span', 'cal-d out', prevDays - lead + 1 + i));
         for (let d = 1; d <= days; d++) {
           const wd = (first.getDay() + d - 1) % 7;
-          cells.push(h('span', 'cal-d' + (d === now.getDate() ? ' today' : '') + (weekend(wd) ? ' we' : ''), d));
+          cells.push(h('span', 'cal-d' + (!offset && d === now.getDate() ? ' today' : '') + (weekend(wd) ? ' we' : ''), d));
         }
         const total = Math.ceil(cells.length / 7) * 7;
         for (let d = 1; cells.length < total; d++) cells.push(h('span', 'cal-d out', d));
         const grid = h('div', 'cal', cells);
         grid.style.gridTemplateRows = `auto repeat(${total / 7 - 1}, 1fr)`;
-        box.replaceChildren(h('div', 'w-title', now.toLocaleDateString(LOCALE, { month: 'long', year: 'numeric' }),
+        const prev = h('button', 'cal-nav', '‹'), next = h('button', 'cal-nav', '›');
+        // each arrow is named by the month it shows, which Intl words in every language
+        const monthName = (d) => new Date(y, m + d, 1).toLocaleDateString(LOCALE, { month: 'long', year: 'numeric' });
+        prev.setAttribute('aria-label', monthName(-1));
+        next.setAttribute('aria-label', monthName(1));
+        const name = h('span', 'cal-month' + (offset ? ' away' : ''), month.toLocaleDateString(LOCALE, { month: 'long', year: 'numeric' }));
+        prev.addEventListener('click', (e) => { e.stopPropagation(); browse(offset - 1); });
+        next.addEventListener('click', (e) => { e.stopPropagation(); browse(offset + 1); });
+        name.addEventListener('click', (e) => { if (offset) { e.stopPropagation(); browse(0); } });
+        box.replaceChildren(h('div', 'w-title', prev, name, next,
           h('span', 'w-sub', tp('Week ') + weekNumber(now, firstDay))), grid);
       },
+      destroy() { clearTimeout(back); },
     };
+    return self;
   },
 };
 

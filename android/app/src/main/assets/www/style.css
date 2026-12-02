@@ -877,6 +877,11 @@ html.beat-3 .sess.busy .st, html.beat-4 .sess.shell .st, html.beat-2 .sess.waiti
 .cal-d.out { color: var(--dim); opacity: .5; }
 .cal .we { color: #fca5a5; }
 .cal-d.today { background: rgb(var(--ambient)); color: #06080b; font-weight: 700; }
+.w-calendar .w-title { align-items: center; gap: 2px; }
+.cal-nav { flex: none; border: 0; padding: 0; width: 2.4em; height: 2em; margin: -.4em 0; border-radius: 8px; background: none; color: inherit; font: inherit; font-size: 1.5em; line-height: 1; }
+.cal-nav:active { background: rgba(255, 255, 255, .12); }
+.cal-month { overflow: hidden; text-overflow: ellipsis; }
+.cal-month.away { color: rgb(var(--ambient)); }
 
 /* ---------- pomodoro ---------- */
 .w-pomodoro { --q: #ef4444; }
