@@ -457,7 +457,17 @@ nav a.on::before { color: var(--accent); }
 .idx-filter input:focus { border-color: var(--accent); }
 .idx-filter .ico { position: absolute; inset-inline-start: 9px; top: 8px; width: 14px; height: 14px; color: var(--muted); }
 .idx-group { margin-bottom: 12px; }
-.idx-title, .idx-sub { display: block; font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); font-weight: 700; padding: 0 10px 3px; }
+.idx-title, .idx-sub { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px;
+  border: 0; border-radius: 8px; background: transparent; text-align: start; font: inherit; font-size: 11px; letter-spacing: .07em;
+  text-transform: uppercase; color: var(--muted); font-weight: 700; padding: 4px 10px; cursor: pointer; }
+.idx-title:hover:not(:disabled), .idx-sub:hover:not(:disabled) { background: var(--panel-2); color: var(--text); }
+.idx-title:disabled, .idx-sub:disabled { cursor: default; opacity: 1; }
+@media (pointer: coarse) { .idx-title, .idx-sub { min-height: 44px; } }
+.idx-title::after, .idx-sub::after { content: ''; width: 6px; height: 6px; margin-inline-end: 3px; flex: none;
+  border-right: 1.5px solid; border-bottom: 1.5px solid; transform: rotate(45deg); }
+.idx-title[aria-expanded="false"]::after, .idx-sub[aria-expanded="false"]::after { transform: rotate(-45deg); }
+[dir="rtl"] .idx-title[aria-expanded="false"]::after, [dir="rtl"] .idx-sub[aria-expanded="false"]::after { transform: rotate(135deg); }
+.idx-links[hidden] { display: none; }
 .idx-group a { display: flex; align-items: center; gap: 8px; padding: 5px 10px; font-size: 13px; }
 .idx-group a .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .idx-group a .st { flex: none; font-size: 11px; color: var(--muted); max-width: 92px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -5261,6 +5271,20 @@ const AREAS = [
 const LAYOUT_ROWS = ['pages', 'shortcuts', 'rules'];
 // Kept reachable from the index: these are not areas, and their links are what old bookmarks and the tests use.
 const LEGACY_ROWS = ['webhooks', 'general', 'advanced'];
+const INDEX_COLLAPSED_KEY = 'pb-settings-index-collapsed';
+const collapsedIndexGroups = new Set();
+// The closed area that holds the open setting, shown open for this visit only: opening a setting never rewrites what
+// the reader chose to close.
+let revealedIndexGroup = '';
+try {
+  const stored = JSON.parse(localStorage.getItem(INDEX_COLLAPSED_KEY) || '[]');
+  if (Array.isArray(stored)) for (const id of stored) if (typeof id === 'string') collapsedIndexGroups.add(id);
+} catch (_) {}
+
+function setIndexCollapsed(id, collapsed) {
+  if (collapsed) collapsedIndexGroups.add(id); else collapsedIndexGroups.delete(id);
+  try { localStorage.setItem(INDEX_COLLAPSED_KEY, JSON.stringify([...collapsedIndexGroups])); } catch (_) {}
+}
 
 function generalCards() { return [...document.querySelectorAll('#general .card')]; }
 
@@ -5322,37 +5346,55 @@ function indexRow(href, slug, title) {
   return a;
 }
 
-// keepView: a save or a language change draws the list again, and a reader in the list keeps their link and its scroll
+function indexGroup(id, title, more = false) {
+  const items = h('div', { class: 'idx-links', id: 'idx-links-' + id });
+  const toggle = h('button', { type: 'button', class: more ? 'idx-sub' : 'idx-title',
+    id: 'idx-toggle-' + id, 'aria-controls': items.id }, title);
+  toggle.addEventListener('click', () => {
+    const query = $('idxFilter')?.value || '';
+    const open = toggle.getAttribute('aria-expanded') !== 'false';
+    if (revealedIndexGroup === id) revealedIndexGroup = '';
+    setIndexCollapsed(id, open);
+    filterIndex(query);
+  });
+  const group = h('div', { class: more ? 'idx-rest' : 'idx-group' }, toggle, items);
+  group.dataset.area = id;
+  return { group, items };
+}
+
+// keepView: a save or a language change draws the list again, and a reader in the list keeps their focus and scroll
 function buildIndex({ keepView = false } = {}) {
   const host = $('idxList');
   if (!host) return;
   const query = $('idxFilter')?.value || '';
   const nav = $('nav');
-  const focusedHref = host.contains(document.activeElement) ? document.activeElement.getAttribute('href') : null;
+  const focusedIndex = host.contains(document.activeElement) ? document.activeElement : null;
+  const focusedHref = focusedIndex?.getAttribute('href');
+  const focusedId = focusedIndex?.id;
   const navTop = nav ? nav.scrollTop : 0;
   for (const card of generalCards()) card.dataset.slug = slugOf(card);
   host.textContent = '';
   for (const area of AREAS) {
-    const group = h('div', { class: 'idx-group' }, h('span', { class: 'idx-title' }, t(area.key)));
-    group.dataset.area = area.id;
+    const { group, items } = indexGroup(area.id, t(area.key));
     if (area.id === 'layout') {
-      for (const id of LAYOUT_ROWS) group.append(indexRow('#' + id, '', t('s.nav.' + id)));
+      for (const id of LAYOUT_ROWS) items.append(indexRow('#' + id, '', t('s.nav.' + id)));
     } else {
       for (const card of generalCards().filter((c) => c.dataset.area === area.id)) {
-        group.append(indexRow('#s/' + area.id + '/' + card.dataset.slug, card.dataset.slug, cardTitle(card)));
+        items.append(indexRow('#s/' + area.id + '/' + card.dataset.slug, card.dataset.slug, cardTitle(card)));
       }
     }
     host.append(group);
   }
-  const rest = h('div', { class: 'idx-rest' }, h('span', { class: 'idx-sub' }, t('s.idx.more')));
-  for (const id of LEGACY_ROWS) rest.append(indexRow('#' + id, '', t('s.nav.' + id)));
+  const { group: rest, items } = indexGroup('more', t('s.idx.more'), true);
+  for (const id of LEGACY_ROWS) items.append(indexRow('#' + id, '', t('s.nav.' + id)));
   host.append(rest);
   refreshIndexStatus();
   filterIndex(query);
   markIndex({ reveal: !keepView });
   if (keepView) {
     if (nav) nav.scrollTop = navTop;
-    if (focusedHref) [...host.querySelectorAll('a')].find((a) => a.getAttribute('href') === focusedHref)?.focus({ preventScroll: true });
+    const focus = focusedId ? $(focusedId) : [...host.querySelectorAll('a')].find((a) => a.getAttribute('href') === focusedHref);
+    focus?.focus({ preventScroll: true });
   }
 }
 
@@ -5380,7 +5422,14 @@ function markIndex({ reveal = true } = {}) {
     a.classList.toggle('on', current);
     if (current) { a.setAttribute('aria-current', 'page'); row = a; } else a.removeAttribute('aria-current');
   });
-  if (row && reveal) revealIndexRow(row);
+  if (row && reveal) {
+    const group = row.closest('[data-area]');
+    const query = $('idxFilter')?.value || '';
+    // also while filtering: the filter keeps its matches visible, and the right area is open once it clears
+    const area = group && collapsedIndexGroups.has(group.dataset.area) ? group.dataset.area : '';
+    if (area !== revealedIndexGroup) { revealedIndexGroup = area; filterIndex(query); }
+    if (!row.hidden && !row.closest('[hidden]')) revealIndexRow(row);
+  }
 }
 // The list is taller than the window and scrolls in its own column: the row that just opened is brought back into it,
 // so opening a setting near the bottom does not leave the reader looking at the top of a list that no longer says where
@@ -5401,13 +5450,21 @@ function filterIndex(query) {
   let shown = 0;
   document.querySelectorAll('#idxList .idx-group, #idxList .idx-rest').forEach((group) => {
     let visible = 0;
+    const toggle = group.firstElementChild;
+    // an area's name matches only from the start of one of its words, so "on" doesn't list every Connections row
+    const matchesGroup = !needle || (toggle.textContent || '').toLowerCase().split(/\s+/).some((w) => w.startsWith(needle));
     group.querySelectorAll('a').forEach((a) => {
       // a row the page keeps off this system matches nothing, whatever it says
-      const hit = !a.classList.contains('idx-off') && (!needle || (a.textContent || '').toLowerCase().includes(needle));
+      const hit = !a.classList.contains('idx-off') && (matchesGroup || (a.textContent || '').toLowerCase().includes(needle));
       a.hidden = !hit;
       if (hit) visible++;
     });
     group.hidden = visible === 0;
+    const expanded = !!needle || group.dataset.area === revealedIndexGroup || !collapsedIndexGroups.has(group.dataset.area);
+    // Keep matches open during search and preserve the manual state for when the filter clears.
+    toggle.setAttribute('aria-expanded', String(expanded));
+    toggle.disabled = !!needle;
+    group.querySelector('.idx-links').hidden = !expanded;
     shown += visible;
   });
   const empty = $('idxEmpty');
