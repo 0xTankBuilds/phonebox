@@ -40,6 +40,9 @@ internal sealed class MqttTrust
     /// <summary>Set when a certificate was refused, so the failure is reported as "tls" whatever the exception says.</summary>
     public volatile bool Rejected;
 
+    /// <summary>The SHA-256 fingerprint (lower-case hex) of the certificate the server presented, accepted or not.</summary>
+    public string? Seen { get; private set; }
+
     public MqttTrust(MqttConfig cfg)
     {
         if (!cfg.Tls) return;
@@ -68,7 +71,9 @@ internal sealed class MqttTrust
     internal bool Check(X509Certificate? certificate, X509Chain? presented, SslPolicyErrors errors)
     {
         if (certificate is null) return false;
-        if (_pin is not null) return CryptographicOperations.FixedTimeEquals(SHA256.HashData(certificate.GetRawCertData()), _pin);
+        var hash = SHA256.HashData(certificate.GetRawCertData());
+        Seen = Convert.ToHexString(hash).ToLowerInvariant();
+        if (_pin is not null) return CryptographicOperations.FixedTimeEquals(hash, _pin);
         if (_roots is null) return errors == SslPolicyErrors.None;
         // the chain may fail only because the system does not know this CA; a wrong name or a missing certificate may not
         if ((errors & ~SslPolicyErrors.RemoteCertificateChainErrors) != SslPolicyErrors.None) return false;
@@ -347,11 +352,11 @@ public sealed class MqttConnection(ConfigStore config, ILogger<MqttConnection> l
     }
 
     /// <summary>A connected client. Throws <see cref="MqttFailure"/> (a kind only) when the connection cannot be made.</summary>
-    internal static async Task<IMqttClient> OpenAsync(MqttConfig cfg, string idSuffix, CancellationToken ct, Action<IMqttClient>? attach = null)
+    internal static async Task<IMqttClient> OpenAsync(MqttConfig cfg, string idSuffix, CancellationToken ct, Action<IMqttClient>? attach = null, MqttTrust? trust = null)
     {
         // the saved text may be anything (a pasted mqtt:// address): only a plain host name or IP address is connected to
         if (MqttConfig.CleanHost(cfg.Host) is null) throw new MqttFailure("config");
-        var trust = new MqttTrust(cfg);
+        trust ??= new MqttTrust(cfg);
         var client = new MqttClientFactory().CreateMqttClient();
         try
         {

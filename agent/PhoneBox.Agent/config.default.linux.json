@@ -77,6 +77,10 @@
   // "actions": [ { "id": "door", "name": "Door", "kind": "button" | "toggle" | "slider", "topic": "home/door/set", "payload": "OPEN" } ]:
   // what an MQTT widget with "control" on may publish, by id; a toggle also has "payloadOff" and "stateKey", a slider "range" and
   // {value} in its payload. "askFirst" is on and "retain" off unless set; the phone never gets the topics or the payloads
+  // Bambu Lab printers on the local network (off by default; Settings › General › Bambu Lab printers, see docs/BAMBU.md).
+  // Each printer: "name", "host" (its IP address), "serial", "accessCode" (the LAN access code, write-only in Settings) and
+  // "fingerprint" (its certificate's SHA-256, filled in by Test). The agent only reads the printers' reports.
+  "bambu": { "enabled": false, "printers": [] },
   "mqtt": { "enabled": false, "host": null, "port": 1883, "transport": "tcp", "webSocketPath": "/mqtt", "tls": false, "caFile": null, "pinnedFingerprint": null, "clientId": null, "username": null, "keepAliveSec": 60, "cleanSession": true, "willTopic": null, "willPayload": null, "willQos": 0, "willRetain": false, "subscriptions": [], "actions": [] },
 
   // Night mode: between these times the screen dims and only the clock stays. Tap to wake it for 30 s.

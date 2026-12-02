@@ -153,6 +153,7 @@ AddMonitor<DiscordMonitor>(builder.Services);
 AddMonitor<SteamMonitor>(builder.Services);
 AddMonitor<SlackMonitor>(builder.Services);
 AddMonitor<MqttConnection>(builder.Services);
+AddMonitor<BambuMonitor>(builder.Services);
 builder.Services.AddSingleton<SteamLibrary>();
 // covers from the Steam store for the games found outside Steam: asked only while a widget's option is on (checked per request)
 builder.Services.AddSingleton(sp => new GameCovers(sp.GetRequiredService<ILogger<GameCovers>>(),
@@ -454,6 +455,7 @@ app.MapGet("/api/settings", (HttpRequest req, ConfigStore cfg, HttpResponse res)
     // the MQTT password is write-only for everyone, the desktop settings page included: it gets "passwordSet" instead
     MqttConfig.Redact(settings);
     SlackConfig.Redact(settings); // the Slack token too: "tokenSet" instead
+    BambuConfig.Redact(settings); // and each Bambu printer's access code: "accessCodeSet" instead
     res.Headers["X-Config-Version"] = cfg.Version.ToString();
     return Results.Text(settings.ToJsonString(ConfigStore.WriteOpts), "application/json; charset=utf-8");
 });
@@ -480,6 +482,9 @@ app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck
         body = JsonSerializer.Serialize(proposed, ConfigStore.WriteOpts);
     // the same for the Slack token
     if (SlackConfig.KeepToken(proposed, cfg.Get().Slack))
+        body = JsonSerializer.Serialize(proposed, ConfigStore.WriteOpts);
+    // and for the Bambu printers' access codes, each kept only for the printer at the address it was saved for
+    if (BambuConfig.KeepAccessCodes(proposed, cfg.Get().Bambu))
         body = JsonSerializer.Serialize(proposed, ConfigStore.WriteOpts);
     if (proposed?.Steam is { } steam)
     {
@@ -768,6 +773,12 @@ app.MapPost("/api/mqtt/action/{id}", async (string id, string? widget, string? v
     await MqttActions.RunAsync(cfg.Get(), req.Headers["X-PhoneBox-Device"].ToString(), widget, id, value, push, mqtt.PublishAsync, ValueRateGate.Shared, ct) is { } refused
         ? Results.Json(new { error = refused.Error, code = refused.Code }, statusCode: refused.Status)
         : Results.Json(new { ok = true }));
+// Bambu Lab printers: each printer's name, the connection's state and its last report, for the Bambu printer widget (never
+// the address, the serial number or the access code). The test, which reads the printer's certificate to pin it, stays local.
+app.MapGet("/api/bambu", (BambuMonitor bambu, ConfigStore cfg) =>
+    Results.Json(new { enabled = cfg.Get().Bambu.Enabled, printers = bambu.Snapshot() }));
+app.MapPost("/api/bambu/test", async (BambuPrinter body, ConfigStore cfg, CancellationToken ct) =>
+    Results.Json(await BambuMonitor.TestAsync(BambuConfig.ForTest(body, cfg.Get().Bambu), ct)));
 app.MapPost("/api/mqtt/test", async (MqttConfig body, ConfigStore cfg, CancellationToken ct) =>
     Results.Json(await MqttConnection.TestAsync(MqttConfig.ForTest(body, cfg.Get().Mqtt), ct)));
 

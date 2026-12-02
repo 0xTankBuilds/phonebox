@@ -159,6 +159,8 @@ public static class Lan
         // the agent runs an action only for a widget that lists it with its control option on). The values come through the
         // push store; /api/mqtt/test stays local
         || path == "/api/mqtt/status" || path.StartsWithSegments("/api/mqtt/action")
+        // the Bambu printer widget: the printers' names, connection states and reports (read-only; /api/bambu/test stays local)
+        || path == "/api/bambu"
         || path.StartsWithSegments("/api/work") || path.StartsWithSegments("/api/procs") || path.StartsWithSegments("/api/run")
         || path.StartsWithSegments("/api/apps") || path.StartsWithSegments("/api/shortcuts/icon") || path.StartsWithSegments("/api/console") || path == "/api/dictate"
         // the Steam library widget: the list of installed games, an installed game's cover (the tiles' <img>), and starting a

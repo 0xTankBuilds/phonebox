@@ -828,6 +828,14 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <p id="slackScopes" hidden role="status" style="margin:8px 0 0;font-size:13px;color:var(--warn)"></p>
       </div>
 
+      <div class="card" data-status="bambu.enabled" data-area="connections" id="bambuCard">
+        <h3 data-i18n="s.bambu.title">Bambu Lab printers</h3>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="bambu.enabled" aria-labelledby="bambuEnabledLabel"><span></span></label> <span id="bambuEnabledLabel" data-i18n="s.bambu.enable">Connect to Bambu Lab printers (for the Bambu Lab printer widget)</span></div>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.bambu.hint">The agent reads each printer's reports over your local network. It never starts, stops or changes a print, and nothing goes to Bambu's cloud. Enter the IP address, the serial number and the LAN access code from the printer's screen, then press Test to pin the printer's certificate. The access code never reaches the phone. See docs/BAMBU.md.</p>
+        <div id="bambuPrinters"></div>
+        <button class="btn sm" id="bambuAdd" data-i18n="s.bambu.add">＋ Add a printer</button>
+      </div>
+
       <div class="card" data-status="obs.enabled" data-area="connections">
         <h3 data-i18n="s.obs.title">OBS Studio</h3>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="obs.enabled"><span></span></label> <span data-i18n-html="s.obs.enable">Connect to OBS (for the <b>OBS</b> widget, the On air widget and rules)</span></div>
@@ -1229,6 +1237,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 <script src="../panel/locale-workbuddy.js"></script>
 <script src="../panel/locale-zz-night.js"></script>
 <script src="../panel/locale-zz-prayer.js"></script>
+<script src="../panel/locale-zz-bambu.js"></script>
 <script src="../panel/locale-zz-torch.js"></script>
 <script src="../panel/i18n.js"></script>
 <script src="../panel/appearance.js"></script>
@@ -3334,6 +3343,82 @@ async function renderSlackScopes() {
   $('slackScopes').hidden = !extra.length;
 }
 setInterval(renderSlackScopes, 10000);
+// Bambu Lab printers: one row per printer. The access code is write-only like the MQTT password ("accessCodeSet" instead);
+// Test with no pin only reads the printer's certificate and fills in its fingerprint, which the agent needs to connect;
+// the access code goes on the next Test, to that certificate only
+const BAMBU_MAX = 4;
+const bambuError = (kind) => t('w.bambu.err.' + (['dns', 'refused', 'timeout'].includes(kind) ? 'network' : ['tls', 'pinChanged', 'auth', 'config', 'notLocal'].includes(kind) ? kind : 'other'));
+const bambuTested = new WeakMap(); // row → when its test answered, so the live state does not overwrite the answer at once
+function renderBambu() {
+  const rows = cfg.bambu.printers ??= [];
+  $('bambuPrinters').replaceChildren(...rows.map((p, i) => {
+    const text = (key, label, flex, max, extra = {}) => h('input', { type: 'text', value: p[key] ?? '', placeholder: label, 'aria-label': label, maxlength: max, spellcheck: 'false', autocomplete: 'off', style: { flex, minWidth: '0' }, oninput: (e) => { p[key] = e.target.value; changed(); }, ...extra });
+    const saved = !!p.accessCodeSet && p.accessCode !== '';
+    const code = h('input', { type: 'password', autocomplete: 'new-password', spellcheck: 'false', maxlength: 64, value: typeof p.accessCode === 'string' ? p.accessCode : '',
+      placeholder: saved ? '••••••••' : t('s.bambu.code'), 'aria-label': t('s.bambu.code'), style: { flex: '1 1 120px', minWidth: '0' },
+      oninput: (e) => { if (e.target.value) p.accessCode = e.target.value; else delete p.accessCode; changed(); } });
+    const state = h('span', { class: 'hint bambu-state', role: 'status' });
+    // the first Test only reads the certificate and pins it (nothing else is sent); with a pin, another certificate is
+    // refused before anything is sent, and only the user's press on "Pin the new certificate" replaces the pin. That press
+    // does not test again: the agent would put the saved pin back for a stored code, so the user saves and tests
+    const repin = h('button', { class: 'btn sm', hidden: true }, t('s.bambu.repin'));
+    const runTest = async () => {
+      bambuTested.set(p, Date.now());
+      repin.hidden = true;
+      state.textContent = t('panel.connecting');
+      try {
+        const { accessCodeSet, ...sent } = p; // a typed code goes along; otherwise the agent uses the stored one for this printer
+        const target = () => JSON.stringify([p.host, p.serial, p.accessCode, p.fingerprint]);
+        const asked = target();
+        const r = await (await fetch('/api/bambu/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(sent) })).json();
+        // the row changed while the test ran (another address, serial or code): its answer is not this printer's
+        if (target() !== asked) { state.textContent = ''; return; }
+        if (r.errorKind === 'unpinned' && r.fingerprint) {
+          p.fingerprint = r.fingerprint; fp.textContent = r.fingerprint; changed();
+          state.textContent = t('s.bambu.pinRead');
+        } else if (r.ok && r.fingerprint) {
+          if (!p.fingerprint) { p.fingerprint = r.fingerprint; fp.textContent = r.fingerprint; changed(); }
+          state.textContent = t('s.bambu.testOk');
+        } else if (r.errorKind === 'pinChanged' && r.fingerprint) {
+          state.textContent = t('s.bambu.pinChanged');
+          repin.hidden = false;
+          repin.onclick = () => { p.fingerprint = r.fingerprint; fp.textContent = r.fingerprint; repin.hidden = true; state.textContent = t('s.bambu.repinned'); changed(); };
+        } else state.textContent = bambuError(r.errorKind);
+      } catch (_) { state.textContent = bambuError('other'); }
+    };
+    const test = h('button', { class: 'btn sm', onclick: runTest }, t('s.test'));
+    const fp = h('code', { class: 'hint', style: { overflowWrap: 'anywhere' } }, p.fingerprint || t('s.bambu.noPin'));
+    const row = h('div', { class: 'ha-row bambu-printer' },
+      h('div', { class: 'row', style: { gap: '6px', flexWrap: 'wrap' } }, text('name', t('s.bambu.name'), '1 1 120px', 40), text('host', t('s.bambu.host'), '1 1 130px', 253), text('serial', t('s.bambu.serial'), '1 1 150px', 32), code,
+        h('button', { class: 'btn sm', title: t('s.ha.remove'), 'aria-label': t('s.ha.remove'), onclick: () => { rows.splice(i, 1); renderBambu(); changed(); } }, '✕')),
+      h('div', { class: 'row', style: { gap: '8px', marginTop: '6px', flexWrap: 'wrap', alignItems: 'center' } }, test, repin, state),
+      h('div', { style: { marginTop: '4px', fontSize: '12px' } }, h('span', { class: 'hint' }, t('s.bambu.pin') + ' '), fp));
+    row.bambuPrinter = p;
+    return row;
+  }));
+  $('bambuAdd').disabled = rows.length >= BAMBU_MAX;
+}
+$('bambuAdd').onclick = () => {
+  const rows = cfg.bambu.printers ??= [];
+  if (rows.length >= BAMBU_MAX) return;
+  rows.push({ name: '', host: '', serial: '' });
+  renderBambu();
+  $('bambuPrinters').querySelector('.bambu-printer:last-child input')?.focus();
+  changed();
+};
+// each printer's live state, while the section is on; matched by name, which the agent keeps unique
+async function renderBambuState() {
+  if (document.hidden || !cfg?.bambu?.enabled) return;
+  try {
+    const r = await (await fetch('/api/bambu', { cache: 'no-store' })).json();
+    for (const row of $('bambuPrinters').children) {
+      const p = row.bambuPrinter, s = (r.printers || []).find((x) => x.name === String(p?.name || '').trim());
+      if (!p || !s || Date.now() - (bambuTested.get(p) || 0) < 15000) continue;
+      row.querySelector('.bambu-state').textContent = s.state === 'connected' ? t('s.cd.connected') : s.state === 'connecting' ? t('panel.connecting') : s.state === 'error' ? bambuError(s.errorKind) : '';
+    }
+  } catch (_) {}
+}
+setInterval(renderBambuState, 3000);
 const mqttError = (kind) => t('s.mqtt.err.' + (['dns', 'refused', 'timeout'].includes(kind) ? 'network' : ['tls', 'auth', 'config'].includes(kind) ? kind : 'other'));
 let mqttTestedAt = 0;
 $('mqttTest').onclick = async () => {
@@ -4877,6 +4962,7 @@ function bindForm() {
   });
   bindCodexBar();
   renderMqtt();
+  renderBambu();
   renderSlack();
   renderSlackScopes();
   renderClaudeDirs();
@@ -5041,6 +5127,7 @@ function fillDefaults() {
   cfg.charge ??= { enabled: false, min: 50, max: 80, method: 'ha' };
   cfg.steam ??= { enabled: false };
   cfg.slack ??= { enabled: false };
+  cfg.bambu ??= { enabled: false, printers: [] };
   cfg.stocks ??= [];
   cfg.workBuddy = { sessions: false, phoneApprovals: false, onlyWhenAway: false, timeoutSec: 90, showProgress: false, shareSessionTitles: false, ...cfg.workBuddy };
   // Pi and Gentle Shell ask through the same hook; the switches are what tells the two prompts apart

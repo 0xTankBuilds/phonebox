@@ -1525,6 +1525,26 @@ html.beat-4 .obs-pill.on .obs-led { box-shadow: 0 0 34px rgba(239, 68, 68, .9); 
 .st-event .st-portrait, .st-event .st-avatar, .st-event .st-avatar-fallback { width: 30px; height: 30px; }
 .st-time { color: var(--dim); font-size: 10px; white-space: nowrap; }
 .st-error { color: #f59e0b; font-size: 11px; line-height: 1.3; }
+/* Bambu Lab printers: one card per printer, sharing the height */
+.w-bambu { padding: 9px 12px; display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
+.bb-list { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
+.bb-card { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 5px; overflow: hidden; }
+.bb-head { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 14px; }
+.bb-head.connected .mq-dot { background: var(--ok); }
+.bb-head.connecting .mq-dot { background: var(--net); }
+.bb-head.error .mq-dot { background: var(--err); }
+.bb-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.bb-status { margin-inline-start: auto; color: var(--muted); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.bb-bar { height: 8px; border-radius: 4px; background: rgba(255, 255, 255, .12); overflow: hidden; flex: none; }
+.bb-bar > i { display: block; height: 100%; border-radius: 4px; background: var(--accent, var(--ok)); transition: width .6s ease; }
+.bb-bar.paused > i { background: #f59e0b; }
+.bb-bar.failed > i { background: var(--err); }
+.bb-bar.finished > i { background: var(--ok); }
+.bb-time { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; font-size: 13px; }
+.bb-time span { color: var(--muted); }
+.bb-info { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bb-temps { display: flex; flex-wrap: wrap; gap: 2px 12px; color: var(--muted); font-size: 12px; }
+.bb-temps b { color: var(--text); font-weight: 600; }
 .w-slack { padding: 9px 12px; display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
 .sl-row { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 8px; font-size: 13px; }
 .sl-kind { color: var(--cpu); font-weight: 700; text-align: center; }
