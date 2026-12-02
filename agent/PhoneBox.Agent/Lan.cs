@@ -161,6 +161,8 @@ public static class Lan
         || path == "/api/mqtt/status" || path.StartsWithSegments("/api/mqtt/action")
         // the Klipper printer widget: the printers' names, connection states and print states (read-only; /api/klipper/test stays local)
         || path == "/api/klipper"
+        // the GitHub stars widget: repository names, star counts and their changes (read-only)
+        || path == "/api/github-stars"
         // the Bambu printer widget: the printers' names, connection states and reports (read-only; /api/bambu/test stays local)
         || path == "/api/bambu"
         || path.StartsWithSegments("/api/work") || path.StartsWithSegments("/api/procs") || path.StartsWithSegments("/api/run")

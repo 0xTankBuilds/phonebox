@@ -681,7 +681,7 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps && u.Host.Equals("api.github.com", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The GitHub CLI's token (gh auth token), or null when gh is missing or not signed in.</summary>
-    private static async Task<string?> GhTokenAsync(CancellationToken ct)
+    internal static async Task<string?> GhTokenAsync(CancellationToken ct)
     {
         try
         {

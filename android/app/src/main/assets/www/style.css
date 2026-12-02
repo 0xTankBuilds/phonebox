@@ -1837,6 +1837,26 @@ html.beat-4 .w-onair.on .oa-sign { box-shadow: 0 0 34px rgba(239, 68, 68, .9); }
 .aq-chips { display: flex; gap: 5px; flex-wrap: wrap; overflow: hidden; max-height: 24px; }
 @container (max-height: 100px) { .w-air .aq-chips { display: none; } }
 
+/* ---------- GitHub stars (widgets/github-stars.js): a row per repository; rows that don't fit are left out whole ---------- */
+.w-github-stars { padding: 9px 12px; display: flex; flex-direction: column; gap: 4px; }
+.gs-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.gs-list { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
+.gs-row { flex: none; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.gs-head { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.gs-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.gs-owner { color: var(--muted); }
+.gs-count { flex: none; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.gs-star { color: #f5b301; margin-inline-end: 3px; }
+.gs-changes { display: flex; gap: 10px; flex-wrap: wrap; font-size: 11px; }
+.gs-chg { white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--muted); }
+.gs-chg.up { color: var(--ok); }
+.gs-chg.down { color: var(--err); }
+.gs-err { font-size: 11px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gs-row[hidden] { display: none; }
+/* a short tile: just the names and counts */
+@container (max-height: 90px) { .w-github-stars .gs-changes { display: none; } .w-github-stars .gs-list { gap: 2px; } }
+body[data-theme="white"] .gs-star { color: #8a5a00; }
+
 /* ---------- hacker news, exchange rates, crypto ---------- */
 .w-hackernews { padding: 9px 12px; display: flex; flex-direction: column; gap: 4px; }
 .hn-list { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 3px; overflow: hidden; }

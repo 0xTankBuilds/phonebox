@@ -908,6 +908,30 @@
         ],
       } });
     }
+    // GitHub stars: the counts the agent would read for the repositories the GitHub stars widgets list, made up from
+    // each name (never a request). A name with "missing" is not found, one with "new" has no earlier count yet.
+    if (path === '/api/github-stars') {
+      const seen = new Set(), repos = [];
+      // like GitHubStars.Wanted: widgets on enabled pages and in Smart Stacks, an array of names only, '.' and '..' refused
+      for (const w of shownWidgets(await config())) {
+        if (w.type !== 'github-stars' || !Array.isArray(w.options?.repos)) continue;
+        for (const raw of w.options.repos) {
+          const name = String(raw).trim().replace(/^(https?:\/\/)?github\.com\//i, '').replace(/\/+$/, '').replace(/\.git$/i, '');
+          if (!/^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}\/[A-Za-z0-9._-]{1,100}$/.test(name)) continue;
+          if (/\/\.\.?$/.test(name) || seen.has(name.toLowerCase())) continue;
+          seen.add(name.toLowerCase());
+          repos.push(name);
+        }
+      }
+      const hash = (text) => [...text].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+      return json({ at: now(), repos: repos.map((repo, i) => {
+        if (i >= 8) return { repo, stars: null, today: null, week: null, weekDays: null, error: 'tooMany', updated: null };
+        if (/missing/i.test(repo)) return { repo, stars: null, today: null, week: null, weekDays: null, error: 'notFound', updated: now() - 60000 };
+        const h = hash(repo.toLowerCase()), fresh = /new/i.test(repo);
+        const stars = repo.toLowerCase() === 'ersinkoc/phonebox' ? 10234 : 50 + h % 40000;
+        return { repo, stars, today: fresh ? null : 3 + h % 60, week: fresh ? null : 20 + h % 400, weekDays: fresh ? null : 7, error: null, updated: now() - 120000 };
+      }) });
+    }
     // Settings › Klipper printers › Test: Moonraker's answer as a printer that is ready would give it (the demo asks nothing)
     if (path === '/api/klipper/test' && method === 'POST') return json({ ok: true, errorKind: null, klippyState: 'ready', version: 'v0.9.3' });
     // Klipper printers: the agent's last read of each printer in Settings › General › Klipper printers, made up (never an

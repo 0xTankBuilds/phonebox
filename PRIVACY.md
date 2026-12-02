@@ -335,10 +335,10 @@ holds API keys in plain text, and no part of PhoneBox reads it — not even the 
 ## Connections made by default
 
 Each of these servers sees your IP address, like any web request. PhoneBox sends none of them an identifier for you
-or your devices, with these exceptions: the update check can retry with your GitHub CLI token (see below), which
-identifies your GitHub account to GitHub, and the Claude quota check sends the Claude Code sign-in token, which
-identifies your account, to Anthropic only. The Grok quota check (below) does the same for Grok, but only while a page
-shows it.
+or your devices, with these exceptions: the update check and the GitHub stars widget can retry with your GitHub CLI
+token (see below), which identifies your GitHub account to GitHub, and the Claude quota check sends the Claude Code
+sign-in token, which identifies your account, to Anthropic only. The Grok quota check (below) does the same for Grok,
+but only while a page shows it.
 
 | What | Where | What is sent | How to turn it off |
 |---|---|---|---|
@@ -366,6 +366,7 @@ shows it.
 | Stocks widget (phone) | `qt.gtimg.cn` (Tencent), and `proxy.finance.qq.com` for intraday charts. The agent requests data over HTTPS for the saved watchlist when a Stocks widget on an enabled page asks for it. Remove the widget to stop the requests | The watchlist codes you chose (e.g. `sh000001`); nothing about you |
 | Stock forum widget (phone) | `guba.eastmoney.com` and `gbapi.eastmoney.com` (East Money), only while an enabled page shows a Stock forum widget; the agent requests the configured code over HTTPS, caching successful answers for ten minutes and failures for five minutes. Remove the widget to stop the requests | The stock code of the forum (a 6-digit code you chose); nothing about you |
 | GitHub widget | `api.github.com`, through your own GitHub CLI (`gh`) | Whatever `gh` sends with its own sign-in |
+| GitHub stars widget | `api.github.com`, each listed repository every 20 minutes, only while a GitHub stars widget on an enabled page lists it (up to 8 repositories). Remove the widget, or the repository from its list, to stop it | The repository names you list; with `gh` signed in and only when GitHub turns away an anonymous request with a server error, your GitHub CLI token, to `api.github.com` only (never for a repository that is not found, and a private one read that way is treated as not found). One star count per repository and day is kept in `github-stars.json` next to `config.json`, for 15 days |
 | Hacker News widget (phone) | `hacker-news.firebaseio.com` | Nothing but the request |
 | Exchange rates widget (phone) | `api.frankfurter.dev` | The currencies you chose |
 | Crypto widget (phone) | `api.coingecko.com` | The coins and currency you chose |
