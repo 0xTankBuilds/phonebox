@@ -77,6 +77,10 @@
   // "actions": [ { "id": "door", "name": "Door", "kind": "button" | "toggle" | "slider", "topic": "home/door/set", "payload": "OPEN" } ]:
   // what an MQTT widget with "control" on may publish, by id; a toggle also has "payloadOff" and "stateKey", a slider "range" and
   // {value} in its payload. "askFirst" is on and "retain" off unless set; the phone never gets the topics or the payloads
+  // Klipper printers on the local network, read through Moonraker (off by default; Settings › General › Klipper printers,
+  // see docs/KLIPPER.md). Each printer: "name", "host" (its IP address), "port" (7125) and "apiKey" (only when Moonraker
+  // asks for one; write-only in Settings). The agent only reads the printers' state and never sends G-code.
+  "klipper": { "enabled": false, "printers": [] },
   // Bambu Lab printers on the local network (off by default; Settings › General › Bambu Lab printers, see docs/BAMBU.md).
   // Each printer: "name", "host" (its IP address), "serial", "accessCode" (the LAN access code, write-only in Settings) and
   // "fingerprint" (its certificate's SHA-256, filled in by Test). The agent only reads the printers' reports.

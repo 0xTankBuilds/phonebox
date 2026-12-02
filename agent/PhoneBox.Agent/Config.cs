@@ -83,6 +83,8 @@ public sealed class AgentConfig
     public SlackConfig Slack { get; set; } = new();
     /// <summary>An MQTT broker the agent connects to (off by default). Like the Home Assistant token, none of it goes to the phone.</summary>
     public MqttConfig Mqtt { get; set; } = new();
+    /// <summary>Klipper printers on the local network, read through Moonraker (off by default). The phone gets their names and state, never their addresses or API keys.</summary>
+    public KlipperConfig Klipper { get; set; } = new();
     /// <summary>Bambu Lab printers on the local network (off by default). The phone gets their names and reports, never their access codes.</summary>
     public BambuConfig Bambu { get; set; } = new();
     /// <summary>The phone's microphone, played into a virtual audio cable (Windows; off by default).</summary>
@@ -942,6 +944,20 @@ public sealed partial class ConfigStore(string path)
         return true;
     }
 
+    /// <summary>
+    /// Puts back each write-only secret the settings page leaves out of a save: the MQTT password, the Slack token, the
+    /// Klipper printers' API keys and the Bambu Lab printers' access codes. Every check runs on its own; true when any
+    /// put one back, so the body is written again from <paramref name="proposed"/>.
+    /// </summary>
+    internal static bool KeepWriteOnly(AgentConfig? proposed, AgentConfig current)
+    {
+        var kept = MqttConfig.KeepPassword(proposed, current.Mqtt);
+        kept |= SlackConfig.KeepToken(proposed, current.Slack);
+        kept |= KlipperConfig.KeepApiKeys(proposed, current.Klipper);
+        kept |= BambuConfig.KeepAccessCodes(proposed, current.Bambu);
+        return kept;
+    }
+
     private readonly Lock _lock = new();
     private AgentConfig _config = Normalize(new AgentConfig());
     private DateTime _stamp = DateTime.MinValue;
@@ -1254,6 +1270,7 @@ public sealed partial class ConfigStore(string path)
         c.Ping.Adapters = (c.Ping.Adapters ?? []).Where(a => !string.IsNullOrWhiteSpace(a)).Select(a => a.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Take(16).ToList();
         c.Obs ??= new();
         c.Mqtt = MqttConfig.Normalized(c.Mqtt);
+        c.Klipper = KlipperConfig.Normalized(c.Klipper);
         c.Bambu = BambuConfig.Normalized(c.Bambu);
         c.PhoneMic ??= new();
         var mic = c.PhoneMic;

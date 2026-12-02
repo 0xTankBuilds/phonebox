@@ -69,6 +69,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .check input { accent-color: var(--accent); width: 16px; height: 16px; }
 .ha-row { padding: 8px 0; border-bottom: 1px solid var(--line, rgba(255,255,255,.08)); }
 .ha-row input[type=text] { min-width: 0; }
+.klipper-printer input[type=password] { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; outline: none; }
 #mqttSubs input[aria-invalid="true"] { border-color: var(--danger); }
 
 /* switch */
@@ -834,6 +835,14 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <p id="slackScopes" hidden role="status" style="margin:8px 0 0;font-size:13px;color:var(--warn)"></p>
       </div>
 
+      <div class="card" data-status="klipper.enabled" data-area="connections" id="klipperCard">
+        <h3 data-i18n="s.klipper.title">Klipper printers</h3>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="klipper.enabled" aria-labelledby="klipperEnabledLabel"><span></span></label> <span id="klipperEnabledLabel" data-i18n="s.klipper.enable">Read Klipper printers (for the Klipper printer widget)</span></div>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.klipper.hint">For printers that run Klipper with Moonraker, such as the Snapmaker U1. The agent only reads each printer's state over your local network, only while a widget shows it; it never sends G-code, so it cannot start, stop or change a print. Enter the IP address (port 7125 unless you changed it) and press Test. An API key is needed only when Moonraker asks for one; it never reaches the phone. See docs/KLIPPER.md.</p>
+        <div id="klipperPrinters"></div>
+        <button class="btn sm" id="klipperAdd" data-i18n="s.klipper.add">＋ Add a printer</button>
+      </div>
+
       <div class="card" data-status="bambu.enabled" data-area="connections" id="bambuCard">
         <h3 data-i18n="s.bambu.title">Bambu Lab printers</h3>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="bambu.enabled" aria-labelledby="bambuEnabledLabel"><span></span></label> <span id="bambuEnabledLabel" data-i18n="s.bambu.enable">Connect to Bambu Lab printers (for the Bambu Lab printer widget)</span></div>
@@ -1246,6 +1255,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 <script src="../panel/locale-zz-prayer.js"></script>
 <script src="../panel/locale-zz-bambu.js"></script>
 <script src="../panel/locale-zz-torch.js"></script>
+<script src="../panel/locale-zz-klipper.js"></script>
 <script src="../panel/locale-zz-changelog.js"></script>
 <script src="../panel/i18n.js"></script>
 <script src="../panel/appearance.js"></script>
@@ -3351,6 +3361,71 @@ async function renderSlackScopes() {
   $('slackScopes').hidden = !extra.length;
 }
 setInterval(renderSlackScopes, 10000);
+// Klipper printers: one row per printer. The API key is write-only like the MQTT password ("apiKeySet" instead); Test asks
+// Moonraker's /server/info once, at the address typed in the row
+const KLIPPER_MAX = 4;
+const klipperError = (kind) => t('w.klipper.err.' + (['dns', 'refused', 'timeout'].includes(kind) ? 'network' : ['auth', 'notLocal', 'notMoonraker'].includes(kind) ? kind : 'other'));
+const klipperTested = new WeakMap(); // row → when its test answered, so the live state does not overwrite the answer at once
+function renderKlipper() {
+  const rows = cfg.klipper.printers ??= [];
+  $('klipperPrinters').replaceChildren(...rows.map((p, i) => {
+    // host, port or key typed in: until the next save the agent still reads the saved printer, so its live state and the
+    // answer of a test still running are not this row's (a save or Revert draws the rows again)
+    const edited = () => { row.klipperEdited = true; testRun++; state.textContent = ''; };
+    let testRun = 0;
+    const text = (key, label, flex, max) => h('input', { type: 'text', value: p[key] ?? '', placeholder: label, 'aria-label': label, maxlength: max, spellcheck: 'false', autocomplete: 'off', style: { flex, minWidth: '0' }, oninput: (e) => { p[key] = e.target.value; edited(); changed(); } }); // a renamed row is no longer the printer a running test asked for
+    const port = h('input', { type: 'number', min: 1, max: 65535, value: p.port ?? 7125, placeholder: '7125', 'aria-label': t('s.klipper.port'), title: t('s.klipper.port'), style: { flex: '0 0 84px', minWidth: '0' },
+      oninput: (e) => { p.port = Number(e.target.value) || 7125; edited(); changed(); } });
+    // the saved key is never sent back: left out, the agent keeps it; "" (Remove the saved key) removes it
+    const saved = !!p.apiKeySet && p.apiKey !== '';
+    const removed = !!p.apiKeySet && p.apiKey === '';
+    const key = h('input', { type: 'password', autocomplete: 'new-password', spellcheck: 'false', maxlength: 128, value: typeof p.apiKey === 'string' ? p.apiKey : '',
+      placeholder: saved ? '••••••••' : t('s.klipper.key'), 'aria-label': t('s.klipper.key'), style: { flex: '1 1 140px', minWidth: '0' },
+      oninput: (e) => { if (e.target.value) p.apiKey = e.target.value; else if (removed) p.apiKey = ''; else delete p.apiKey; edited(); changed(); } });
+    const removeKey = saved ? h('button', { class: 'btn sm klipper-remove-key', onclick: () => { p.apiKey = ''; renderKlipper(); changed(); } }, t('s.klipper.removeKey')) : null;
+    const state = h('span', { class: 'hint klipper-state', role: 'status' });
+    const runTest = async () => {
+      klipperTested.set(p, Date.now());
+      const run = ++testRun; // only the latest test of this row, for the address it was started with, writes its answer
+      state.textContent = t('panel.connecting');
+      let text;
+      try {
+        const { apiKeySet, ...sent } = p; // a typed key goes along; otherwise the agent uses the stored one for this printer
+        const r = await (await fetch('/api/klipper/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(sent) })).json();
+        text = r.ok ? t('s.klipper.testOk', { state: r.klippyState || '?', version: r.version || '?' }) : klipperError(r.errorKind);
+      } catch (_) { text = klipperError('other'); }
+      if (run === testRun) state.textContent = text;
+    };
+    const row = h('div', { class: 'ha-row klipper-printer' },
+      h('div', { class: 'row', style: { gap: '6px', flexWrap: 'wrap' } }, text('name', t('s.klipper.name'), '1 1 120px', 40), text('host', t('s.klipper.host'), '1 1 140px', 253), port, key,
+        h('button', { class: 'btn sm', title: t('s.ha.remove'), 'aria-label': t('s.ha.remove'), onclick: () => { rows.splice(i, 1); renderKlipper(); changed(); } }, '✕')),
+      h('div', { class: 'row', style: { gap: '8px', marginTop: '6px', flexWrap: 'wrap', alignItems: 'center' } }, h('button', { class: 'btn sm', onclick: runTest }, t('s.test')), removeKey, state));
+    row.klipperPrinter = p;
+    return row;
+  }));
+  $('klipperAdd').disabled = rows.length >= KLIPPER_MAX;
+}
+$('klipperAdd').onclick = () => {
+  const rows = cfg.klipper.printers ??= [];
+  if (rows.length >= KLIPPER_MAX) return;
+  rows.push({ name: '', host: '', port: 7125 });
+  renderKlipper();
+  $('klipperPrinters').querySelector('.klipper-printer:last-child input')?.focus();
+  changed();
+};
+// each printer's live state, while the section is on; matched by name, which the agent keeps unique
+async function renderKlipperState() {
+  if (document.hidden || !cfg?.klipper?.enabled) return;
+  try {
+    const r = await (await fetch('/api/klipper', { cache: 'no-store' })).json();
+    for (const row of $('klipperPrinters').children) {
+      const p = row.klipperPrinter, s = (r.printers || []).find((x) => x.name === String(p?.name || '').trim());
+      if (!p || !s || row.klipperEdited || Date.now() - (klipperTested.get(p) || 0) < 15000) continue;
+      row.querySelector('.klipper-state').textContent = s.state === 'connected' ? t('s.cd.connected') : s.state === 'connecting' ? t('panel.connecting') : s.state === 'error' ? klipperError(s.errorKind) : '';
+    }
+  } catch (_) {}
+}
+setInterval(renderKlipperState, 3000);
 // Bambu Lab printers: one row per printer. The access code is write-only like the MQTT password ("accessCodeSet" instead);
 // Test with no pin only reads the printer's certificate and fills in its fingerprint, which the agent needs to connect;
 // the access code goes on the next Test, to that certificate only
@@ -4970,6 +5045,7 @@ function bindForm() {
   });
   bindCodexBar();
   renderMqtt();
+  renderKlipper();
   renderBambu();
   renderSlack();
   renderSlackScopes();
@@ -5135,6 +5211,7 @@ function fillDefaults() {
   cfg.charge ??= { enabled: false, min: 50, max: 80, method: 'ha' };
   cfg.steam ??= { enabled: false };
   cfg.slack ??= { enabled: false };
+  cfg.klipper ??= { enabled: false, printers: [] };
   cfg.bambu ??= { enabled: false, printers: [] };
   cfg.stocks ??= [];
   cfg.workBuddy = { sessions: false, phoneApprovals: false, onlyWhenAway: false, timeoutSec: 90, showProgress: false, shareSessionTitles: false, ...cfg.workBuddy };

@@ -159,6 +159,8 @@ public static class Lan
         // the agent runs an action only for a widget that lists it with its control option on). The values come through the
         // push store; /api/mqtt/test stays local
         || path == "/api/mqtt/status" || path.StartsWithSegments("/api/mqtt/action")
+        // the Klipper printer widget: the printers' names, connection states and print states (read-only; /api/klipper/test stays local)
+        || path == "/api/klipper"
         // the Bambu printer widget: the printers' names, connection states and reports (read-only; /api/bambu/test stays local)
         || path == "/api/bambu"
         || path.StartsWithSegments("/api/work") || path.StartsWithSegments("/api/procs") || path.StartsWithSegments("/api/run")

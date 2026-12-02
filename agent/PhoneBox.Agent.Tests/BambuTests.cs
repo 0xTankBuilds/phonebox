@@ -90,6 +90,32 @@ public sealed class BambuTests : IDisposable
     }
 
     [Fact]
+    public void EachWriteOnlySecretIsKeptOnItsOwn()
+    {
+        // the checks used to be chained, so a Bambu code was kept only when a Klipper key was too, and the other way round
+        var current = new AgentConfig
+        {
+            Bambu = new BambuConfig { Printers = [Printer(fingerprint: new string('c', 64), code: "SECRET-CODE")] },
+            Klipper = new KlipperConfig { Printers = [new() { Name = "U1", Host = "192.168.1.35", ApiKey = "KLIPPER-KEY" }] },
+        };
+        var onlyBambu = new AgentConfig { Bambu = new BambuConfig { Printers = [new() { Name = "X1", Host = Host, Serial = Serial }] } };
+        Assert.True(ConfigStore.KeepWriteOnly(onlyBambu, current));
+        Assert.Equal("SECRET-CODE", onlyBambu.Bambu.Printers[0].AccessCode);
+        var onlyKlipper = new AgentConfig { Klipper = new KlipperConfig { Printers = [new() { Name = "U1", Host = "192.168.1.35" }] } };
+        Assert.True(ConfigStore.KeepWriteOnly(onlyKlipper, current));
+        Assert.Equal("KLIPPER-KEY", onlyKlipper.Klipper.Printers[0].ApiKey);
+        var both = new AgentConfig
+        {
+            Bambu = new BambuConfig { Printers = [new() { Name = "X1", Host = Host, Serial = Serial }] },
+            Klipper = new KlipperConfig { Printers = [new() { Name = "U1", Host = "192.168.1.35" }] },
+        };
+        Assert.True(ConfigStore.KeepWriteOnly(both, current));
+        Assert.Equal("SECRET-CODE", both.Bambu.Printers[0].AccessCode);
+        Assert.Equal("KLIPPER-KEY", both.Klipper.Printers[0].ApiKey);
+        Assert.False(ConfigStore.KeepWriteOnly(new AgentConfig(), current));
+    }
+
+    [Fact]
     public void ASaveWithoutTheCodeKeepsItOnlyForTheSamePrinterAndAddress()
     {
         var stored = new BambuConfig { Printers = [Printer(fingerprint: new string('c', 64), code: "SECRET-CODE")] };

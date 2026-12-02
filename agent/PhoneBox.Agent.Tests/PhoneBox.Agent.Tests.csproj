@@ -26,6 +26,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- answers saved from real devices (Moonraker on a Snapmaker U1), read by the tests from the output folder -->
+    <None Include="Fixtures\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- the cross-platform build of the agent -->
     <ProjectReference Include="..\PhoneBox.Agent\PhoneBox.Agent.csproj" SetTargetFramework="TargetFramework=net10.0" />
   </ItemGroup>

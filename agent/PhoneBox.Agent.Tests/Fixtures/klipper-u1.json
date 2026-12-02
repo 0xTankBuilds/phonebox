@@ -1,0 +1,199 @@
+{
+    "result": {
+        "eventtime": 3603.212921343,
+        "status": {
+            "print_stats": {
+                "filename": "Christmas Tree Keychain - Birlesik_PLA_5h40m.gcode",
+                "total_duration": 3050.3849299549997,
+                "print_duration": 2909.444614346,
+                "filament_used": 4154.82737000033,
+                "state": "printing",
+                "exception": {},
+                "message": "",
+                "info": {
+                    "total_layer": 208,
+                    "current_layer": 18
+                }
+            },
+            "display_status": {
+                "progress": 0.11,
+                "message": null
+            },
+            "virtual_sdcard": {
+                "file_path": "/home/lava/printer_data/gcodes/Christmas Tree Keychain - Birlesik_PLA_5h40m.gcode",
+                "progress": 0.06669514193991558,
+                "is_active": true,
+                "file_position": 2847662,
+                "file_size": 42696693,
+                "pl_env_valid": false
+            },
+            "heater_bed": {
+                "temperature": 36.0,
+                "target": 35.0,
+                "power": 0.0
+            },
+            "toolhead": {
+                "extruder": "extruder1"
+            },
+            "extruder": {
+                "temperature": 33.0,
+                "target": 0.0,
+                "power": 0.0,
+                "can_extrude": false,
+                "extruder_index": 0,
+                "nozzle_diameter": 0.4,
+                "nozzle_volume_type": "standard",
+                "printing_e_pos": 0.0,
+                "activating_move": false,
+                "state": "PARKED",
+                "park_pin": true,
+                "active_pin": false,
+                "grab_valid_pin": false,
+                "real_extruder_stats": [
+                    "extruder1",
+                    0
+                ],
+                "extruder_offset": [
+                    0.049961649311415,
+                    0.11873084366484932,
+                    0.0
+                ],
+                "switch_count": 10991,
+                "retry_count": 4,
+                "error_count": 2,
+                "last_maintenance_count": 0,
+                "pressure_advance": 0.02,
+                "smooth_time": 0.04,
+                "motion_queue": null
+            },
+            "extruder1": {
+                "temperature": 220.0,
+                "target": 220.0,
+                "power": 0.32887752158289274,
+                "can_extrude": true,
+                "extruder_index": 1,
+                "nozzle_diameter": 0.4,
+                "nozzle_volume_type": "standard",
+                "printing_e_pos": -1.50001,
+                "activating_move": false,
+                "state": "ACTIVATE",
+                "park_pin": false,
+                "active_pin": true,
+                "grab_valid_pin": true,
+                "real_extruder_stats": [
+                    "extruder1",
+                    0
+                ],
+                "extruder_offset": [
+                    -0.12101355436629646,
+                    0.022322735069195687,
+                    -0.328166666664613
+                ],
+                "switch_count": 11902,
+                "retry_count": 68,
+                "error_count": 0,
+                "last_maintenance_count": 0,
+                "pressure_advance": 0.02,
+                "smooth_time": 0.04,
+                "motion_queue": null
+            },
+            "extruder2": {
+                "temperature": 33.0,
+                "target": 0.0,
+                "power": 0.0,
+                "can_extrude": false,
+                "extruder_index": 2,
+                "nozzle_diameter": 0.4,
+                "nozzle_volume_type": "standard",
+                "printing_e_pos": 0.0,
+                "activating_move": false,
+                "state": "PARKED",
+                "park_pin": true,
+                "active_pin": false,
+                "grab_valid_pin": false,
+                "real_extruder_stats": [
+                    "extruder1",
+                    0
+                ],
+                "extruder_offset": [
+                    0.08159696720928622,
+                    -0.00037379245944180184,
+                    -0.251333333328432
+                ],
+                "switch_count": 12965,
+                "retry_count": 6,
+                "error_count": 3,
+                "last_maintenance_count": 0,
+                "pressure_advance": 0.026303,
+                "smooth_time": 0.04,
+                "motion_queue": null
+            },
+            "extruder3": {
+                "temperature": 33.0,
+                "target": 0.0,
+                "power": 0.0,
+                "can_extrude": false,
+                "extruder_index": 3,
+                "nozzle_diameter": 0.4,
+                "nozzle_volume_type": "standard",
+                "printing_e_pos": 0.0,
+                "activating_move": false,
+                "state": "PARKED",
+                "park_pin": true,
+                "active_pin": false,
+                "grab_valid_pin": false,
+                "real_extruder_stats": [
+                    "extruder1",
+                    0
+                ],
+                "extruder_offset": [
+                    0.12101355436629824,
+                    -0.11873084366484932,
+                    -0.28666666665924434
+                ],
+                "switch_count": 13237,
+                "retry_count": 151,
+                "error_count": 1,
+                "last_maintenance_count": 0,
+                "pressure_advance": 0.018574,
+                "smooth_time": 0.04,
+                "motion_queue": null
+            },
+            "temperature_sensor cavity": {
+                "temperature": 34.0,
+                "measured_min_temp": 22.0,
+                "measured_max_temp": 38.0
+            },
+            "print_task_config": {
+                "filament_type": [
+                    "PLA",
+                    "PLA",
+                    "PLA",
+                    "PLA"
+                ],
+                "filament_color_rgba": [
+                    "39FF14FF",
+                    "6F4C2FFF",
+                    "E72F1DFF",
+                    "FFFFFFFF"
+                ],
+                "extruders_used": [
+                    true,
+                    true,
+                    false,
+                    false
+                ],
+                "filament_exist": [
+                    true,
+                    true,
+                    true,
+                    true
+                ]
+            },
+            "webhooks": {
+                "state": "ready",
+                "state_message": "Printer is ready"
+            }
+        }
+    }
+}
