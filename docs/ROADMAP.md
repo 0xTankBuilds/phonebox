@@ -202,9 +202,6 @@ Agreed in principle, not being built in-house. Say so on the issue before starti
   past the sign-in's own end (`loginExpiresAt`), the card says to sign in to Claude Code again instead of waiting
   for Claude Code to run, and a tap on the card reads the usage again without waiting for the next poll. PhoneBox
   still never renews the token, nor asks Claude Code to.
-- **A sound for notifications** ([#1126](https://github.com/ersinkoc/phonebox/issues/1126)): an option, off by
-  default, next to the finish and approval sounds, with the same chime and volume and silent on the night screen;
-  then a `sound` field in `POST /api/notify` and a sound box on `notify` rules, so only some notifications chime.
 - **Page dots on the left or right** ([#1116](https://github.com/ersinkoc/phonebox/issues/1116)): next to the
   existing top option (`display.controlsTop`), a left or right edge for the page dots and the Allow / Deny buttons,
   stacked vertically, for a phone on a stand whose bottom edge is hard to reach.

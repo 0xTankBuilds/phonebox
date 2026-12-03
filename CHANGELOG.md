@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Notifications can chime: a **Sound when a notification arrives** option (off by default) next to the finish and
+  approval sounds, with the same chime and volume, plus `sound` in `POST /api/notify` and a **Sound** box on `notify`
+  rules for single notifications. Quiet on the night screen and while the panel is paused; notifications that arrive
+  together chime once (#1126, #1145, [Varucard](https://github.com/Varucard)).
 - AI sessions: a WorkBuddy chat's own step checklist on its row (Settings › General › WorkBuddy › step list: Off, the
   default, Compact with a bar of each step's state, or Full with every step listed). Step names go to the phone only
   with **Show step and file names** on; at most 50 steps are sent (#1140, #1144, [elong365](https://github.com/elong365)).
