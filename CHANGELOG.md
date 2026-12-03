@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Live Codex quota works again with Codex CLI 0.150 and later, which refuse parameters on `account/rateLimits/read`:
+  the agent asks once more without them when the CLI answers "invalid request" or "invalid params" (#1154, #1155,
+  [vaibhavsant18](https://github.com/vaibhavsant18), report by [juanma-h](https://github.com/juanma-h)).
 - The tray icon and the macOS menu bar no longer say "waiting for phone" while the phone is connected over Wi-Fi only:
   they count a phone streaming over Wi-Fi or Tailscale as connected, like the settings page, and the tray menu says
   "Phone connected (Wi-Fi)" (#1161, report by [RickdoMasco](https://github.com/RickdoMasco)).
