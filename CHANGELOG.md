@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Clipboard history** widget (Computer, Windows): the last 10 texts copied on the computer, kept in memory only;
+  tap one to copy it again, and optionally paste it into the window in front. Nothing is recorded until the widget's
+  **Remember what is copied** option is turned on, copies Windows marks as private are skipped, and only a phone whose
+  own pages show the widget gets the list; see PRIVACY.md (#1171, #1179,
+  [ibrahimiskandar](https://github.com/ibrahimiskandar)).
 - OBS mixer widget: a **Fader layout** option, Horizontal (as before) or Vertical, with the audio mixers' upright
   faders side by side (#1174, request by [Arianshabaani](https://github.com/Arianshabaani)).
 - Page dots and the Allow / Deny buttons can go down the left or right edge of the screen (Settings › General ›

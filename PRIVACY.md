@@ -214,6 +214,17 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   clipboard event in memory (not the text) and sends it when it reconnects. **On Android 9 and older, every app on the
   phone can read the clipboard at any time**, not only the app in front: there, text you copy on the Mac is readable
   by all apps installed on the phone. Android 10 and later let only the app in front (and the keyboard) read it.
+- **Clipboard history widget** (Windows only, off by default; the widget's **Remember what is copied** option): while a
+  Clipboard history widget on an enabled page has it on, the agent looks at the clipboard's change counter about every
+  500 ms and keeps the last 10 texts copied after that (up to 20,000 characters each) in memory only. It is never
+  written to disk, `data.json` or the log. A phone whose own pages show such a widget gets the start of each text (up
+  to 300 characters), over the same USB / paired Wi-Fi link as other panel data, and the text shows on a panel other
+  people in the room may see. The agent skips copies that Windows marks as private (the clipboard history and
+  monitoring exclusion formats that password managers which support them set); a program that sets none of them,
+  including a password manager that doesn't, is **not** recognised, so its passwords show too. A tap puts a text back
+  on the computer's clipboard, and also pastes it into the window in front (Ctrl+V) only when that widget's own
+  **paste** option is on, also off by default. Turning the option off, or removing or disabling the widget or its page,
+  stops recording and clears the list; **Clear** on the widget clears it at once.
 - **The phone's own music in Now playing** (Android, off by default; **Phone bridge › Show the phone's music in Now
   playing**): while it is on, the app reads the title, artist, album, position and cover picture of the song another app
   is playing on the phone (Android's media sessions, which needs Notification access to PhoneBox) and shows it in the
