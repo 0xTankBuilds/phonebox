@@ -246,6 +246,18 @@ public sealed class MacMediaTests
         Assert.Null(monitor.Art);
     }
 
+    // Chromium-based browsers on Linux hand MPRIS a temp file whose six random characters look like an extension (#1216)
+    [Theory]
+    [InlineData(".org.chromium.Chromium.Wa6XAo", true)]
+    [InlineData(".com.google.Chrome.x9Q2bZ", true)]
+    [InlineData("..com.vivaldi.Vivaldi.FC2g9A", true)]
+    [InlineData(".com.vivaldi.Vivaldi.FC2g9A", false)]
+    [InlineData("..com.vivaldi.Vivaldi.FC2g9", false)]
+    [InlineData("..com.vivaldi.Vivaldi.FC2-9A", false)]
+    [InlineData("..com.vivaldi.Vivaldi.private", false)]
+    [InlineData("com.vivaldi.Vivaldi.FC2g9A", false)]
+    public void ChromiumTempArtNames(string name, bool allowed) => Assert.Equal(allowed, MediaMonitor.IsChromiumTempName(name));
+
     [Fact]
     public async Task LoadArtRejectsNonImagesAndLoopbackAndSystemMediaHonorsSmallSeeks()
     {

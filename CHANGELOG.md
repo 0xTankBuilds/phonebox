@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Linux: cover art from YouTube Music and other sites in Vivaldi shows on the phone. Vivaldi names its temporary art
+  file `..com.vivaldi.Vivaldi.XXXXXX`, which the agent didn't accept as an image file the way it accepts Chromium's and
+  Chrome's (#1216, report and cause by [MeFurkanC](https://github.com/MeFurkanC)).
 - **Apps (this device)** widget (Personal) and an **Apps** template: the launcher apps of the phone or tablet that runs
   the panel, with search that ignores case and accents; tap one to open it (optionally a second tap to confirm). The
   phone reads the list and draws the icons on a thread of its own, keeps one small icon per app in its cache and

@@ -564,18 +564,21 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
 
     // The extension is what keeps a player from making the agent read any file it names. Chromium-based browsers
     // write the art to a base::CreateTemporaryFile file, ".org.chromium.Chromium.XXXXXX" (".com.google.Chrome.XXXXXX"
-    // in Google Chrome), whose six random letters and digits only look like an extension; exactly that name is let
-    // through. The bytes must still be an image (SniffImageMime).
+    // in Google Chrome, "..com.vivaldi.Vivaldi.XXXXXX" in Vivaldi, #1216), whose six random letters and digits only look
+    // like an extension; exactly those names are let through. The bytes must still be an image (SniffImageMime).
     private static bool HasAllowedArtExtension(string path) =>
         IsChromiumTempName(Path.GetFileName(path))
         || Path.GetExtension(path).ToLowerInvariant() is ".png" or ".jpg" or ".jpeg" or ".webp" or ".gif";
 
-    private static bool IsChromiumTempName(string name)
+    internal static bool IsChromiumTempName(string name)
     {
-        var prefix = name.StartsWith(".org.chromium.Chromium.", StringComparison.Ordinal) ? ".org.chromium.Chromium.".Length
-            : name.StartsWith(".com.google.Chrome.", StringComparison.Ordinal) ? ".com.google.Chrome.".Length : -1;
-        return prefix > 0 && name.Length == prefix + 6 && name.AsSpan(prefix).IndexOfAnyExcept(TempNameChars) < 0;
+        foreach (var brand in ChromiumTempPrefixes)
+            if (name.StartsWith(brand, StringComparison.Ordinal))
+                return name.Length == brand.Length + 6 && name.AsSpan(brand.Length).IndexOfAnyExcept(TempNameChars) < 0;
+        return false;
     }
+
+    private static readonly string[] ChromiumTempPrefixes = [".org.chromium.Chromium.", ".com.google.Chrome.", "..com.vivaldi.Vivaldi."];
 
     private static readonly System.Buffers.SearchValues<char> TempNameChars =
         System.Buffers.SearchValues.Create("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789");
