@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Stopwatch: the fraction counts smoothly and shows hundredths (0:00.00) instead of tenths that jumped by two or three
+  at a time; an e-ink panel keeps tenths (#1196, report by [Maher-W](https://github.com/Maher-W)).
+
 ## 0.10.10 — 2026-12-03
 
 - **Clipboard history** widget (Computer, Windows): the last 10 texts copied on the computer, kept in memory only;
