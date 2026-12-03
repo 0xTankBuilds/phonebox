@@ -307,6 +307,10 @@ switches guard them, and both start off:
   chat)*, because they are sentences somebody typed into a chat: the subject of the step a chat is on ("Generating the
   design") and the names of the files a turn touched. While that switch is off the counts still arrive — a row reads
   "3/7" and "3 files · +127 −40" — and no subject and no file name is sent.
+- **The step list** goes to the phone only when *Steps on the session row itself* is *Compact* or *Full* (it starts
+  *Off*). Then each chat's frame carries up to 50 steps, each with its state (pending, in progress, completed) and,
+  only while the names switch above is on, its subject. With it *Off* the phone gets what it gets without it: the
+  count and the running step.
 
 What each of the two folders is read for:
 
@@ -317,7 +321,7 @@ What each of the two folders is read for:
   The whole file is read into memory and parsed, so a description field is decoded along with the rest; nothing but
   each step's subject, status and update time is kept, and the parsed document is discarded, never stored or sent. The
   subject is kept, but it is only sent while the titles switch above is on. A running chat's row then shows "Generating
-  the design · 3/7" — or only "3/7" without it. Nothing is read for a chat whose process has exited, and a chat with no
+  the design · 3/7" — or only "3/7" without it. The other steps' subjects go out only as part of the step list above. Nothing is read for a chat whose process has exited, and a chat with no
   task list shows no progress line at all rather than a made-up 0/0. A step file over 256 KB is skipped unread and the
   first 200 files of a chat are the ones counted, so a folder that does not look like a task list (or is being written
   unusually large) cannot cost the card its two-second refresh. A chat's list is kept in memory between refreshes and

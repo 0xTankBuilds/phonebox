@@ -153,7 +153,9 @@ public sealed class AgentConfig
         // one the settings page needs back to draw its own checkbox from the saved file (the settings file, the
         // timeouts and the paths all stay on this computer). ShareSessionTitles rides along for the same reason:
         // the settings page has a checkbox of its own for it, and a checkbox drawn from a stale value would lie.
-        workBuddy = new { WorkBuddy.PhoneApprovals, WorkBuddy.Sessions, WorkBuddy.OnlyWhenAway, WorkBuddy.ShowProgress, WorkBuddy.ShareSessionTitles },
+        // ProgressDetail rides too: the row's own step rendering is the phone's choice to draw, but the phone can
+        // only draw what it is told (an older agent that sends no field reads as off on the phone).
+        workBuddy = new { WorkBuddy.PhoneApprovals, WorkBuddy.Sessions, WorkBuddy.OnlyWhenAway, WorkBuddy.ShowProgress, WorkBuddy.ShareSessionTitles, ProgressDetail = WorkBuddy.ProgressDetail.ToString().ToLowerInvariant() },
         // the bridge switches: the phone's Phone bridge screen follows them (nothing here is a secret). "supported" is what the
         // panel's Phone bridge button waits for: on Windows and Linux there is no bridge, and the screen could only say so.
         bridge = new { Bridge.Clipboard, Bridge.Notifications, Bridge.CopyCodes, supported = bridgeExists ?? BridgeConfig.PlatformHasBridge },
@@ -552,10 +554,29 @@ public sealed class WorkBuddyConfig
     // same reason as ShowProgress: a hand-edited 0 is off, not a document the whole config fails on
     [JsonConverter(typeof(OptInBoolJsonConverter))]
     public bool ShareSessionTitles { get; set; }
+    /// <summary>How much of a chat's step list the session row itself carries: "off" keeps the
+    /// steps to the details panel (the row shows only the count and the running step), "compact"
+    /// adds a per-step segment bar to the row, "full" expands every step's name and status under
+    /// the row. It rides on showProgress and shareSessionTitles: the row draws nothing the two
+    /// switches do not already share, so this only shapes where it lands. Off by default, like
+    /// everything here.</summary>
+    // a hand-edited "progressDetail": 3 or "" reads as off rather than fail the whole file,
+    // the same way a hand-edited 0 above does
+    [JsonConverter(typeof(OptInEnumJsonConverter<WorkBuddyProgressDetail>))]
+    public WorkBuddyProgressDetail ProgressDetail { get; set; } = WorkBuddyProgressDetail.Off;
     /// <summary>How long the phone may answer before WorkBuddy asks in its own UI.</summary>
     public int TimeoutSec { get; set; } = 90;
     /// <summary>Only use the phone when the PC has been idle for a minute.</summary>
     public bool OnlyWhenAway { get; set; }
+}
+
+/// <summary>How far a session row itself draws a chat's step list: not at all (the details panel
+/// keeps it), a segment bar with the running step, or every step expanded under the row.</summary>
+public enum WorkBuddyProgressDetail
+{
+    Off = 0,
+    Compact = 1,
+    Full = 2,
 }
 
 public sealed class OpenCodeConfig
@@ -1807,6 +1828,34 @@ internal sealed class OptInBoolJsonConverter : JsonConverter<bool>
 
     public override void Write(Utf8JsonWriter writer, bool value, JsonSerializerOptions options) =>
         writer.WriteBooleanValue(value);
+}
+
+/// <summary>Reads an enum from a string ("compact") or a number, and falls back to the default
+/// (Off) for anything else — a hand-edited value must not fail the whole file, the same way a
+/// hand-edited 0 cannot turn OptInBool on. Writes the lower-case string name.</summary>
+internal sealed class OptInEnumJsonConverter<T> : JsonConverter<T> where T : struct, Enum
+{
+    private readonly T _default = default;
+
+    public override T Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.String)
+        {
+            var name = reader.GetString();
+            // TryParse also answers "3" with the raw value 3 (Parse accepts undefined numeric
+            // strings), so a successful parse is only final when the value is defined at all
+            if (name is not null && Enum.TryParse<T>(name, ignoreCase: true, out var parsed) && Enum.IsDefined(parsed)) return parsed;
+            reader.Skip();
+            return _default;
+        }
+        if (reader.TokenType == JsonTokenType.Number && reader.TryGetInt32(out var n) && Enum.IsDefined(typeof(T), n))
+            return (T)Enum.ToObject(typeof(T), n);
+        reader.Skip();
+        return _default;
+    }
+
+    public override void Write(Utf8JsonWriter writer, T value, JsonSerializerOptions options) =>
+        writer.WriteStringValue(value.ToString().ToLowerInvariant());
 }
 
 /// <summary>Keep optional layout flags out of legacy layouts unless they are explicitly enabled.</summary>

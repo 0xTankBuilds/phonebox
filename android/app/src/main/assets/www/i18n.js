@@ -15007,6 +15007,120 @@
     if (strings['s.workbuddy.sessions'] && !strings['s.workbuddy.showProgress'])
       strings['s.workbuddy.showProgress'] = WORKBUDDY_PROGRESS_LABEL[lang] || WORKBUDDY_PROGRESS_LABEL.en;
   }
+  // The row-detail picker and its three words: where a chat's own step list shows up. Written out
+  // per language beside the two switches above, since the picker names the same three states.
+  const WORKBUDDY_ROW_DETAIL = {
+    en: 'Steps on the session row itself',
+    tr: 'Adımlar doğrudan oturum satırında',
+    de: 'Schritte direkt in der Sitzungszeile',
+    fr: 'Étapes directement sur la ligne de session',
+    es: 'Pasos en la propia fila de sesión',
+    it: 'Passaggi direttamente nella riga di sessione',
+    pt: 'Passos na própria linha de sessão',
+    'pt-BR': 'Passos na própria linha de sessão',
+    ro: 'Pașii chiar pe rândul de sesiune',
+    nl: 'Stappen direct in de sessierij',
+    pl: 'Kroki bezpośrednio w wierszu sesji',
+    ru: 'Шаги прямо в строке сеанса',
+    el: 'Βήματα απευθείας στη γραμμή συνεδρίας',
+    vi: 'Các bước ngay trên dòng phiên',
+    zh: '步骤直接显示在会话行上',
+    ja: 'セッション行にステップを直接表示',
+    ko: '세션 행에 단계를 바로 표시',
+    id: 'Langkah langsung di baris sesi',
+    th: 'ขั้นตอนแสดงบนแถวเซสชันโดยตรง',
+    uk: 'Кроки прямо в рядку сеансу',
+    hi: 'चरण सीधे सत्र पंक्ति पर',
+    cs: 'Kroky přímo na řádku relace',
+    ar: 'الخطوات مباشرة على صف الجلسة',
+    'zh-Hant': '步驟直接顯示在工作階段列上',
+  };
+  const WORKBUDDY_ROW_DETAIL_OFF = {
+    en: 'Off — only the count and the running step',
+    tr: 'Kapalı — yalnızca sayı ve çalışan adım',
+    de: 'Aus — nur die Anzahl und der laufende Schritt',
+    fr: 'Désactivé — seulement le nombre et l’étape en cours',
+    es: 'Apagado — solo el recuento y el paso en curso',
+    it: 'Disattivo — solo il conteggio e il passaggio in corso',
+    pt: 'Desligado — só a contagem e o passo em curso',
+    'pt-BR': 'Desligado — só a contagem e o passo em andamento',
+    ro: 'Oprit — doar numărul și pasul în curs',
+    nl: 'Uit — alleen het aantal en de lopende stap',
+    pl: 'Wyłączone — tylko liczba i bieżący krok',
+    ru: 'Выключено — только счёт и текущий шаг',
+    el: 'Ανενεργό — μόνο ο αριθμός και το τρέχον βήμα',
+    vi: 'Tắt — chỉ số bước và bước đang chạy',
+    zh: '关 — 仅显示数量和当前步骤',
+    ja: 'オフ — 件数と実行中のステップのみ',
+    ko: '끄기 — 개수와 진행 중인 단계만',
+    id: 'Mati — hanya jumlah dan langkah yang berjalan',
+    th: 'ปิด — เฉพาะจำนวนและขั้นตอนที่กำลังทำ',
+    uk: 'Вимкнено — лише кількість і поточний крок',
+    hi: 'बंद — केवल गिनती और चल रहा चरण',
+    cs: 'Vypnuto — jen počet a probíhající krok',
+    ar: 'إيقاف — العدد والخطوة الجارية فقط',
+    'zh-Hant': '關 — 僅顯示數量和目前步驟',
+  };
+  const WORKBUDDY_ROW_DETAIL_COMPACT = {
+    en: 'Compact — a segment bar on the row',
+    tr: 'Kompakt — satırda bölüm çubuğu',
+    de: 'Kompakt — ein Segmentbalken in der Zeile',
+    fr: 'Compact — une barre de segments sur la ligne',
+    es: 'Compacto — una barra de segmentos en la fila',
+    it: 'Compatto — una barra a segmenti sulla riga',
+    pt: 'Compacto — uma barra de segmentos na linha',
+    'pt-BR': 'Compacto — uma barra de segmentos na linha',
+    ro: 'Compact — o bară de segmente pe rând',
+    nl: 'Compact — een segmentbalk op de rij',
+    pl: 'Kompaktowo — pasek segmentów w wierszu',
+    ru: 'Компактно — полоса сегментов в строке',
+    el: 'Συμπαγές — μια μπάρα τμημάτων στη γραμμή',
+    vi: 'Gọn — một thanh phân đoạn trên dòng',
+    zh: '紧凑 — 行上显示分段进度条',
+    ja: 'コンパクト — 行にセグメントバーを表示',
+    ko: '간결 — 행에 세그먼트 막대 표시',
+    id: 'Ringkas — bilah segmen di baris',
+    th: 'กะทัดรัด — แถบส่วนบนแถว',
+    uk: 'Компактно — смуга сегментів у рядку',
+    hi: 'संक्षिप्त — पंक्ति पर खंड पट्टी',
+    cs: 'Kompaktně — pruh segmentů na řádku',
+    ar: 'مضغوط — شريط مقاطع على الصف',
+    'zh-Hant': '緊湊 — 列上顯示分段進度條',
+  };
+  const WORKBUDDY_ROW_DETAIL_FULL = {
+    en: 'Full — every step expanded under the row',
+    tr: 'Tam — her adım satırın altında',
+    de: 'Voll — jeder Schritt unter der Zeile',
+    fr: 'Complet — chaque étape sous la ligne',
+    es: 'Completo — cada paso bajo la fila',
+    it: 'Completo — ogni passaggio sotto la riga',
+    pt: 'Completo — cada passo sob a linha',
+    'pt-BR': 'Completo — cada passo sob a linha',
+    ro: 'Complet — fiecare pas sub rând',
+    nl: 'Volledig — elke stap onder de rij',
+    pl: 'Pełne — każdy krok pod wierszem',
+    ru: 'Полностью — каждый шаг под строкой',
+    el: 'Πλήρες — κάθε βήμα κάτω από τη γραμμή',
+    vi: 'Đầy đủ — từng bước dưới dòng',
+    zh: '完整 — 每个步骤展开在行下方',
+    ja: '全表示 — 各ステップを行の下に展開',
+    ko: '전체 — 각 단계를 행 아래에 펼침',
+    id: 'Penuh — setiap langkah di bawah baris',
+    th: 'เต็ม — ทุกขั้นตอนขยายใต้แถว',
+    uk: 'Повністю — кожен крок під рядком',
+    hi: 'पूर्ण — प्रत्येक चरण पंक्ति के नीचे',
+    cs: 'Úplné — každý krok pod řádkem',
+    ar: 'كامل — كل خطوة مدرجة تحت الصف',
+    'zh-Hant': '完整 — 每個步驟展開在列下方',
+  };
+  for (const [lang, strings] of Object.entries(STRINGS)) {
+    if (strings['s.workbuddy.showProgress'] && !strings['s.workbuddy.progressDetail']) {
+      strings['s.workbuddy.progressDetail'] = WORKBUDDY_ROW_DETAIL[lang] || WORKBUDDY_ROW_DETAIL.en;
+      strings['s.workbuddy.progressDetail.off'] = WORKBUDDY_ROW_DETAIL_OFF[lang] || WORKBUDDY_ROW_DETAIL_OFF.en;
+      strings['s.workbuddy.progressDetail.compact'] = WORKBUDDY_ROW_DETAIL_COMPACT[lang] || WORKBUDDY_ROW_DETAIL_COMPACT.en;
+      strings['s.workbuddy.progressDetail.full'] = WORKBUDDY_ROW_DETAIL_FULL[lang] || WORKBUDDY_ROW_DETAIL_FULL.en;
+    }
+  }
   // The second WorkBuddy switch, and only its words: the subject of the step a chat is on and the names of the files
   // a turn touched. Both are sentences from the chat, so they have a switch of their own inside the one above. Written
   // out per language like the label beside it, since no existing label splits "the counts" from "the words".

@@ -682,7 +682,7 @@ body.offline .w-media.phone-song .offline-msg { display: none; }
 .wb-light[data-light="amber"] { background: #f59e0b; }
 .wb-light[data-light="red"] { background: var(--err); }
 .w-sum { font-size: 11.5px; color: var(--muted); flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.s-list { flex: 1; display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); grid-auto-rows: 44px; gap: 6px 8px; overflow-y: auto; align-content: start; }
+.s-list { flex: 1; display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); grid-auto-rows: minmax(44px, auto); gap: 6px 8px; overflow-y: auto; align-content: start; }
 .sess { display: flex; align-items: center; gap: 8px; padding: 0 10px; border-radius: 10px; background: rgba(255, 255, 255, .035); border: 1px solid transparent; min-width: 0; color: var(--text); font: inherit; text-align: start; cursor: pointer; }
 .sess:focus-visible { outline: 2px solid var(--accent); }
 .sess .st { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 8px; background: var(--dim); }
@@ -706,6 +706,22 @@ html.beat-3 .sess.busy .st, html.beat-4 .sess.shell .st, html.beat-2 .sess.waiti
 .sess-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .sess .nm { min-width: 0; font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sess-meta { font-size: 10px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The row's own step rendering (workBuddy.progressDetail): compact is one segment bar, full is the
+   checklist itself. Both live inside sess-main so they wrap with it, and the grid row grows only
+   when a switch actually puts steps there — a row with no list stays 44px. Colours reuse the dot's
+   own palette: the finished step is the completed dot's green, the running one the busy amber, the
+   pending one the unknown grey, so the bar reads as the same language the row's dot already speaks. */
+.sess-steps { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.sess-steps-bar { flex-direction: row; gap: 2px; height: 3px; margin: 2px 0 1px; }
+.sess-steps-bar .step-seg { flex: 1; border-radius: 1.5px; background: #9ca3af; opacity: .45; }
+.sess-steps-bar .step-seg.completed { background: #22c55e; opacity: 1; }
+.sess-steps-bar .step-seg.in_progress { background: #f59e0b; opacity: 1; }
+.sess-steps-list { margin-top: 2px; }
+.sess-step { display: flex; align-items: baseline; gap: 5px; min-width: 0; font-size: 10px; line-height: 1.5; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sess-step-mark { flex: 0 0 auto; font-size: 10px; }
+.sess-step.completed { color: #86efac; }
+.sess-step.in_progress { color: #fcd34d; font-weight: 600; }
+.sess-step.in_progress .sess-step-mark { animation: none; }
 .sess .ds { font-size: 11px; color: var(--muted); white-space: nowrap; text-align: right; }
 .sess.waiting .ds { color: #fca5a5; }
 .sess.busy .ds { color: #fcd34d; }
@@ -1190,6 +1206,19 @@ html.beat-4 .obs-pill.on .obs-led { box-shadow: 0 0 34px rgba(239, 68, 68, .9); 
 .obs-pill.busy, .obs-sc.busy { opacity: .55; }
 .obs-scene { display: flex; align-items: baseline; gap: 8px; font-size: 13px; color: var(--muted); }
 .obs-scene b { color: var(--text); font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* WorkBuddy step list in session details panel */
+.session-section { margin: 12px 0 4px; color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.session-steps { display: flex; flex-direction: column; gap: 2px; border: 1px solid var(--line); border-radius: 10px; padding: 4px 0; }
+.step-row { display: flex; align-items: center; gap: 8px; padding: 5px 10px; font-size: 12px; }
+.step-row .step-mark { width: 16px; text-align: center; font-size: 13px; flex-shrink: 0; }
+.step-row .step-subject { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.step-completed { color: var(--text); }
+.step-completed .step-mark { color: #4ade80; }
+.step-in_progress { color: var(--text); font-weight: 600; }
+.step-in_progress .step-mark { color: #facc15; }
+.step-pending { color: var(--dim); }
+.step-pending .step-mark { color: var(--dim); }
 .obs-mic { margin-inline-start: auto; font-size: 18px; }
 .obs-mic.muted { opacity: .6; }
 .obs-scenes { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); grid-auto-rows: minmax(38px, 1fr); gap: 6px; overflow: hidden; }

@@ -8,14 +8,18 @@ got (`3/7`) and what its last turn changed (`3 files · +127 −40`). The agent 
 It is off by default. Two switches live under **Settings › General › WorkBuddy**: **Show WorkBuddy sessions**
 turns the rows on, and **Show task progress and what the last turn changed** adds the progress and
 change summary. A separate **Show step and file names (they are read from your chat)** switch shares the running
-step's subject and the names of the files a turn changed; without it, only the counts go out. The PRIVACY row for
-WorkBuddy in [PRIVACY.md](../PRIVACY.md) lists what the agent reads and what it does not.
+step's subject and the names of the files a turn changed; without it, only the counts go out. **Steps on the session
+row itself** chooses how much of a chat's step list the row draws: *Off* (the default: the count and the running step),
+*Compact* (a bar with one segment per step in its state) or *Full* (every step with its state and, with the names
+switch on, its name, under the row); with either of the last two the details panel lists the steps too. The PRIVACY row for WorkBuddy in
+[PRIVACY.md](../PRIVACY.md) lists what the agent reads and what it does not.
 
 ## What it sends, and when
 
-Three things only: the task counts (`done`, `total`), the running step's subject when the second switch is on, and
-the change counts for the last finished turn — with the changed file names added only when that same second switch is
-on. The description on a step is parsed but not kept or sent, the diff text and
+The task counts (`done`, `total`), the running step's subject when the second switch is on, and the change counts
+for the last finished turn — with the changed file names added only when that same second switch is on. With **Steps
+on the session row itself** set to *Compact* or *Full*, each chat also carries its step list: up to 50 steps, each with
+its state, and its subject only when the second switch is on. The description on a step is parsed but not kept or sent, the diff text and
 the tool's own summary sentence are parsed but not kept or sent, and the recorded file's full path stays on the computer — only its
 own name leaves. The status row on the card turns from idle to busy while WorkBuddy is doing something the agent
 can see, and back when it stops.

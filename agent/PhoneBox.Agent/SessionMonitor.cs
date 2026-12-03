@@ -928,8 +928,11 @@ public static class WorkFeed
         {
             sessions = rows,
             github = gh.Snapshot(),
-            workbuddy = workbuddy is null ? null : new { installed = hookInstalled, approvals = workbuddy.PhoneApprovals, sessions = workbuddy.Sessions },
-            progress = Progress(rows, workbuddy?.ShowProgress == true, workbuddy?.ShareSessionTitles == true, homeDir),
+            workbuddy = workbuddy is null ? null : new { installed = hookInstalled, approvals = workbuddy.PhoneApprovals, sessions = workbuddy.Sessions,
+                // how far the session row itself draws a chat's steps; the panel reads it from this frame
+                progressDetail = workbuddy.ProgressDetail.ToString().ToLowerInvariant() },
+            progress = Progress(rows, workbuddy?.ShowProgress == true, workbuddy?.ShareSessionTitles == true, homeDir,
+                steps: workbuddy is { ProgressDetail: not WorkBuddyProgressDetail.Off }),
             changes = Changes(rows, workbuddy?.ShowProgress == true, workbuddy?.ShareSessionTitles == true, homeDir),
         };
     }
@@ -967,7 +970,7 @@ public static class WorkFeed
     /// second switch: with it off the files are still read — "3/7" needs them — and only the step's subject is
     /// dropped, because that is the part that was written in the chat.
     /// </summary>
-    internal static Dictionary<string, WorkBuddyProgress> Progress(IReadOnlyList<AgentSession> rows, bool show, bool titles, string? homeDir)
+    internal static Dictionary<string, WorkBuddyProgress> Progress(IReadOnlyList<AgentSession> rows, bool show, bool titles, string? homeDir, bool steps = false)
     {
         var progress = new Dictionary<string, WorkBuddyProgress>(StringComparer.Ordinal);
         if (!show) return progress;
@@ -979,8 +982,8 @@ public static class WorkFeed
             // one bad row must not fail the frame: see Changes above
             try
             {
-                if (WorkBuddyTasks.For(row.Id[WorkBuddySessionPrefix.Length..], homeDir, titles) is { } steps)
-                    progress[row.Id] = steps;
+                if (WorkBuddyTasks.For(row.Id[WorkBuddySessionPrefix.Length..], homeDir, titles, steps) is { } p)
+                    progress[row.Id] = p;
             }
             catch (Exception) { /* skip this row; every other chat still gets its progress */ }
         }
