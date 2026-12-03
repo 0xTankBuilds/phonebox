@@ -26,7 +26,8 @@
 
 - **GitHub stars** widget (AI & code): the star counts of up to 8 public repositories you list in its options, with
   the change today and over the last 7 days. The agent asks `api.github.com` only while the widget is on an enabled
-  page, each repository at most every 20 minutes, and waits for GitHub's reset when the hourly limit runs out; a
+  page, each repository every 20 minutes; after a network or server error it tries again after one minute, then
+  backs off (2, 4, 8, 16 minutes) to 20 minutes. It waits for GitHub's reset when the hourly limit runs out; a
   private, mistyped or missing repository shows as not found. One count per day is kept on the computer for the
   changes (#1133).
 - Simplified Chinese: standard hardware terms in the GPU cards and charts (功耗, 显存, 共享内存), the moon phases, and
