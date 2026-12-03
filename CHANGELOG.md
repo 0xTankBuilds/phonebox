@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Photo frame widget: a **Show the file name** option (off by default) shows the photo's file name, without its folder
+  or extension, in one line over a dark strip at the bottom of the photo; for an Immich album it is the original file
+  name. The name reaches the phone only for a widget with the option on, one photo at a time (#1193, request by
+  [mheyerda135](https://github.com/mheyerda135)).
 - macOS: an account under **Other Claude Code accounts** gets its quota card again. Claude Code keeps that folder's
   sign-in in a Keychain item of its own (`Claude Code-credentials-` and a hash of the folder path), not in
   `.credentials.json`, so the card always said there was no sign-in (#1189, report and cause by

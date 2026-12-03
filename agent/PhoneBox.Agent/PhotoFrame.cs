@@ -36,7 +36,8 @@ public sealed class PhotoFrameConfig
 /// </summary>
 public sealed partial class PhotoFrame(ConfigStore config, ILogger<PhotoFrame> log)
 {
-    internal const string WidgetType = "photos";
+    internal const string WidgetType = "photos", NameOption = "filename";
+    private const int MaxNameLength = 120;
     internal const int MaxFiles = 5000, MaxEntries = 50_000, LongEdge = 1600;
     internal const long MaxSourceBytes = 60L * 1024 * 1024;
     /// <summary>What an old phone is sent as it is: at most this many pixels and 8192 px a side.</summary>
@@ -48,8 +49,11 @@ public sealed partial class PhotoFrame(ConfigStore config, ILogger<PhotoFrame> l
     // ids the phone sees are keyed per run, so a paired phone can't confirm guessed file names
     private static readonly byte[] IdKey = RandomNumberGenerator.GetBytes(32);
 
-    /// <summary>One photo of the source; <c>Path</c> is the file path for a folder, the source's own reference otherwise.</summary>
-    internal sealed record Photo(string Id, string Path, long Length, long Ticks);
+    /// <summary>
+    /// One photo of the source; <c>Path</c> is the file path for a folder, the source's own reference otherwise.
+    /// <c>Name</c> is the caption a widget with "Show the file name" gets: the file name without folder or extension.
+    /// </summary>
+    internal sealed record Photo(string Id, string Path, long Length, long Ticks, string? Name = null);
     /// <summary>
     /// The photos of one selection (<see cref="IPhotoSource.Key"/>) as of the last scan. <c>Transient</c> marks an
     /// <c>Error</c> that is the network's doing (the server can't be reached), not the settings': the last good list stays.
@@ -210,7 +214,7 @@ public sealed partial class PhotoFrame(ConfigStore config, ILogger<PhotoFrame> l
                 {
                     if (!Extensions.Contains(f.Extension.ToLowerInvariant()) || CloudOnly(f.Attributes) || IsLink(f.Attributes, () => f.LinkTarget)) continue;
                     if (f.Length is <= 0 or > MaxSourceBytes) continue;
-                    photos.Add(new Photo(IdOf(full, System.IO.Path.GetRelativePath(full, f.FullName)), f.FullName, f.Length, f.LastWriteTimeUtc.Ticks));
+                    photos.Add(new Photo(IdOf(full, System.IO.Path.GetRelativePath(full, f.FullName)), f.FullName, f.Length, f.LastWriteTimeUtc.Ticks, CaptionOf(f.Name)));
                     if (photos.Count >= MaxFiles) break;
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // gone or locked while syncing: the rest still counts
@@ -244,6 +248,22 @@ public sealed partial class PhotoFrame(ConfigStore config, ILogger<PhotoFrame> l
     /// <summary>The name of a photo's scaled copy: its full path, size and time, never sent anywhere.</summary>
     private static string CacheKey(Photo p) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(p.Path)))[..20] + $"-{p.Ticks:x}-{p.Length:x}";
+
+    /// <summary>
+    /// The caption for a file name: the last part after any / or \ (a server's name may carry one on any system), without
+    /// its extension, control characters or direction overrides, at most <see cref="MaxNameLength"/> characters. Null when
+    /// nothing is left (".jpg").
+    /// </summary>
+    internal static string? CaptionOf(string? fileName)
+    {
+        if (string.IsNullOrEmpty(fileName)) return null;
+        var name = fileName[(fileName.LastIndexOfAny(['/', '\\']) + 1)..];
+        var dot = name.LastIndexOf('.');
+        if (dot >= 0) name = name[..dot];
+        name = new string(name.Where(c => !char.IsControl(c) && c is not (>= '\u202A' and <= '\u202E') and not (>= '\u2066' and <= '\u2069')).ToArray()).Trim();
+        if (name.Length > MaxNameLength) name = name[..(char.IsHighSurrogate(name[MaxNameLength - 1]) ? MaxNameLength - 1 : MaxNameLength)];
+        return name.Length > 0 ? name : null;
+    }
 
     /// <summary>Folders too broad to show as a photo frame: a drive or file-system root, the home folder itself, system folders.</summary>
     internal static string? RefuseRoot(string root)
@@ -297,6 +317,19 @@ public sealed partial class PhotoFrame(ConfigStore config, ILogger<PhotoFrame> l
         var lib = Current(source, wait: false);
         if (lib?.Photos.FirstOrDefault(p => p.Id == id) is not { } photo) return (null, null, "Unknown photo");
         return await source.Fetch(photo, ct);
+    }
+
+    /// <summary>
+    /// The caption of one photo (its file name without folder or extension), only for the asking Photo frame widget
+    /// ("pageId/widgetId", see <see cref="PanelWidgets.Find"/>) on an enabled page this phone shows, with "Show the file
+    /// name" on. Null otherwise: another widget's option does not count, and the photo background never gets one.
+    /// </summary>
+    public string? NameOf(string? id, string? deviceId, string? widget)
+    {
+        var c = config.Get();
+        if (PanelWidgets.Find(c, deviceId, widget, WidgetType)?.Bool(NameOption) != true) return null;
+        if (string.IsNullOrEmpty(id) || Source(c.Photos) is not { } source) return null;
+        return Current(source, wait: false)?.Photos.FirstOrDefault(p => p.Id == id)?.Name;
     }
 
     /// <summary>Photos from one folder on this computer.</summary>

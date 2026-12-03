@@ -1176,6 +1176,9 @@ html.beat-3 .sess.busy .st, html.beat-4 .sess.shell .st, html.beat-2 .sess.waiti
 .w.pf { padding: 0; overflow: hidden; background: #000; }
 .pf-img { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 1s ease; }
 .pf-img.on { opacity: 1; }
+/* "Show the file name": one line in the bottom corner over a dark strip, below a Smart Stack's dots and never taking a tap */
+.pf-cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 16px 10px 6px; background: linear-gradient(to top, rgba(0, 0, 0, .6), rgba(0, 0, 0, 0)); color: #fff; font-size: 12px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.stack-item .pf-cap { padding-bottom: 22px; }
 /* Camera (widgets/camera.js) */
 .w.cam { padding: 0; overflow: hidden; background: #000; }
 .cam-img { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; visibility: hidden; }
@@ -2570,6 +2573,7 @@ body.e-ink *, body.e-ink *::before, body.e-ink *::after {
   text-shadow: none !important;
 }
 body.e-ink :is(.q-dial .fg, .g-dial .fg, .sa-sun, .mo-lit) { filter: none; }
+body.e-ink .pf-cap { padding-top: 3px; background: #000; } /* a gradient bands on e-ink: a solid strip */
 body.e-ink .key.k-cover .k-label {
   background: #222;
   border-radius: 4px;
