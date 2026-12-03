@@ -65,8 +65,18 @@ public sealed class Tray : IHostedService
     private static string Text(string key, CultureInfo culture) =>
         Strings.GetString(key, culture) ?? throw new MissingManifestResourceException(key);
 
+    // USB or Wi-Fi, like the settings badge (#1161)
+    private string? Via() => ApprovalStore.LinkVia(_adb.Connected);
+
     private string Tooltip(CultureInfo culture) =>
-        Text(_adb.Connected ? "tooltipConnected" : "tooltipWaiting", culture);
+        Text(Via() is null ? "tooltipWaiting" : "tooltipConnected", culture);
+
+    private string Status(CultureInfo culture) => Via() switch
+    {
+        null => Text("disconnected", culture),
+        "USB" => string.Format(culture, Text("connected", culture), _adb.Devices),
+        var via => string.Format(culture, Text("connected", culture), via),
+    };
 
     private void Run()
     {
@@ -107,9 +117,7 @@ public sealed class Tray : IHostedService
             openLog.Text = Text("openLog", culture);
             autostart.Text = Text("autostart", culture);
             quit.Text = Text("quit", culture);
-            status.Text = _adb.Connected
-                ? string.Format(culture, Text("connected", culture), _adb.Devices)
-                : Text("disconnected", culture);
+            status.Text = Status(culture);
             _icon!.Text = Tooltip(culture);
             autostart.Checked = File.Exists(AppPaths.StartupShortcut);
         };
@@ -126,6 +134,14 @@ public sealed class Tray : IHostedService
         {
             try { host.BeginInvoke(() => _icon.Text = Tooltip(UiCulture())); } catch { }
         };
+        // a Wi-Fi phone coming or going raises no adb event: look again every few seconds (#1161)
+        using var linkTimer = new System.Windows.Forms.Timer { Interval = 3000 };
+        linkTimer.Tick += (_, _) =>
+        {
+            var text = Tooltip(UiCulture());
+            if (_icon.Text != text) _icon.Text = text;
+        };
+        linkTimer.Start();
 
         Application.Run(_ctx);
         _icon.Visible = false;
