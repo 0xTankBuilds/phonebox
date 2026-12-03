@@ -175,7 +175,9 @@ public static class Lan
     /// <summary>The webhook API: other machines on the network (or Tailscale) may push data with the same token.</summary>
     public static bool IsWebhook(PathString path) =>
         path.StartsWithSegments("/api/push") || path.StartsWithSegments("/api/notify")
-        || path.StartsWithSegments("/api/goto") || path.StartsWithSegments("/api/refresh");
+        || path.StartsWithSegments("/api/goto") || path.StartsWithSegments("/api/refresh")
+        // Copilot CLI remote approval: the bridge registers, polls and cancels its request; only the phone decides
+        || path.StartsWithSegments(CopilotApprovals.Endpoint);
 
     internal enum LanAccess { Denied, Phone, Webhook, PairingClaim }
 

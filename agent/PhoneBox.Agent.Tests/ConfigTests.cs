@@ -682,6 +682,10 @@ public class LanTests
     [InlineData("/api/notify", true)]
     [InlineData("/api/goto/2", true)]
     [InlineData("/api/refresh", true)]
+    [InlineData("/api/hooks/copilot/permission", true)]
+    [InlineData("/api/hooks/copilot/permission/0a1b", true)]
+    [InlineData("/api/hooks/claude/permission", false)]
+    [InlineData("/api/approvals/abc", false)]
     [InlineData("/api/state", false)]
     [InlineData("/api/run/x", false)]
     public void TheWebhookKeyOpensOnlyWebhooks(string path, bool webhook) => Assert.Equal(webhook, Lan.IsWebhook(new PathString(path)));
