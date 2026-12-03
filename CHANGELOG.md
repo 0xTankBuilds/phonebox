@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- AI sessions: a WorkBuddy chat's own step checklist on its row (Settings › General › WorkBuddy › step list: Off, the
+  default, Compact with a bar of each step's state, or Full with every step listed). Step names go to the phone only
+  with **Show step and file names** on; at most 50 steps are sent (#1140, #1144, [elong365](https://github.com/elong365)).
+
 ## 0.10.9 — 2026-12-03
 
 - **GitHub stars** widget (AI & code): the star counts of up to 8 public repositories you list in its options, with
