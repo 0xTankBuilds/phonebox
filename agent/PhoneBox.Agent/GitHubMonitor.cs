@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text;
 using System.Text.Json;
 
 namespace PhoneBox.Agent;
@@ -137,8 +138,15 @@ public sealed class GitHubMonitor(ILogger<GitHubMonitor> log, ConfigStore? confi
         return RunGh(psi, ct);
     }
 
+    // gh writes UTF-8 whatever the console's code page. Left unset, the Windows agent decodes it with a legacy code page,
+    // so "relatório" in a pull request title showed as "relatÃ³rio" (#1203). Only gh is pinned here: other tools run
+    // through ToolProcess, such as netstat, can write the system code page.
+    private static readonly UTF8Encoding GhEncoding = new(encoderShouldEmitUTF8Identifier: false);
+
     internal static async Task<string> RunGh(ProcessStartInfo psi, CancellationToken ct)
     {
+        psi.StandardOutputEncoding ??= GhEncoding;
+        psi.StandardErrorEncoding ??= GhEncoding;
         var result = await ToolProcess.RunAsync(psi, TimeSpan.FromSeconds(20), ct);
         if (result.ExitCode != 0) throw new InvalidOperationException("gh: " + result.Error.Trim().Split('\n')[0]);
         return result.Output;
