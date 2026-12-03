@@ -178,6 +178,27 @@ test('OBS mixer mute is reflected by the integration state', async ({page})=>{
   await expect(page.getByRole('button',{name:'Mute Desktop Audio',exact:true})).toHaveText('Unmute');
 });
 
+test('OBS mixer stays horizontal by default and can stand its faders upright side by side (#1174)', async ({ page }) => {
+  await show(page, 'obs-mixer', { control: true });
+  const desktop = page.getByRole('slider', { name: 'Desktop Audio volume', exact: true });
+  await expect(desktop).toHaveValue('70');
+  await expect(page.locator('.w .deck-list')).not.toHaveClass(/deck-vertical/);
+  expect(await desktop.evaluate(e => getComputedStyle(e).writingMode)).toBe('horizontal-tb');
+
+  await show(page, 'obs-mixer', { control: true, layout: 'vertical' });
+  const upright = page.getByRole('slider', { name: 'Desktop Audio volume', exact: true });
+  const mic = page.getByRole('slider', { name: 'Mic/Aux volume', exact: true });
+  await expect(upright).toHaveValue('70');
+  await expect(page.locator('.w .deck-list')).toHaveClass(/deck-vertical/);
+  expect(await upright.evaluate(e => getComputedStyle(e).writingMode)).toBe('vertical-lr');
+  // side by side: the two channels share a row instead of stacking
+  const [a, b] = await page.locator('.w .deck-channel').evaluateAll(els => els.map(e => e.getBoundingClientRect()).map(r => ({ x: r.x, y: r.y })));
+  expect(Math.abs(a.y - b.y)).toBeLessThan(2);
+  expect(b.x).toBeGreaterThan(a.x);
+  await mic.focus(); await mic.press('ArrowUp');
+  await expect.poll(() => page.evaluate(async () => (await (await fetch('/agent/api/controls/obs')).json()).inputs[1].volume)).toBe(81);
+});
+
 test('Spotify queue starts the selected item through an ID-only request',async({page})=>{
   await show(page,'media-queue');
   await page.getByRole('button',{name:'Paper Lanterns · Neon Harbor',exact:true}).click();

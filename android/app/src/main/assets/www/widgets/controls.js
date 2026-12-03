@@ -840,7 +840,9 @@ function integrationWidget(type, title, endpoint, create) {
     }, destroy() { alive = false; } };
   } };
 }
-integrationWidget('obs-mixer', 'OBS mixer', 'obs', (root, data, send) => {
+integrationWidget('obs-mixer', 'OBS mixer', 'obs', (root, data, send, o) => {
+  // the audio mixers' upright faders, side by side (#1174); horizontal stays the default
+  root.classList.toggle('deck-vertical', o.layout === 'vertical');
   if (!data.inputs?.length) { empty(root, 'No OBS inputs found'); return; }
   for (const input of data.inputs) {
     const s = slider(tpv('{name} volume', { name: input.name }), value => send('volume', {id:input.id,value}));
