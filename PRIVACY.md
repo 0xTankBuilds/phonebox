@@ -230,6 +230,11 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   is playing on the phone (Android's media sessions, which needs Notification access to PhoneBox) and shows it in the
   panel's Now playing widget when the computer plays nothing; its buttons then control that app on the phone. The song
   stays on the phone: it is not sent to the computer, stored, or logged, and nothing is read from notifications for it.
+- **The phone's own apps** (the **Apps (this device)** widget): when the widget asks (on start, every ten minutes and
+  after an app is installed or removed), the app reads the names and icons of the phone's launcher apps and keeps the
+  icons in its cache, deleting those of removed apps. Once no widget has asked for 12 minutes (it was removed, or its
+  page is gone), installs and removals no longer start a read. The list stays on the phone: it is not sent to the
+  computer, logged or kept anywhere else.
 - **Phone notifications on the computer, the phone bridge** (macOS only, off by default; **Settings › Phone bridge ›
   Show phone notifications on this Mac**): while it is on, the agent shows the call, message and app notifications your
   phone sends it, as ordinary macOS notifications: the app's name, the title (who is calling or who wrote) and the text. Only the apps you allow on the phone are sent, and only to this computer over the same USB / paired Wi-Fi

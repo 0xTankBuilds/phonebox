@@ -1786,6 +1786,12 @@ html.beat-4 .obs-pill.on .obs-led { box-shadow: 0 0 34px rgba(239, 68, 68, .9); 
 .ap-ico { width: 44px; height: 44px; object-fit: contain; flex-shrink: 0; }
 .ap-letter { display: grid; place-items: center; border-radius: 11px; background: rgba(167, 139, 250, .2); font-size: 20px; font-weight: 700; }
 .ap-name { max-width: 100%; font-size: 11px; line-height: 1.2; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* the phone's own apps: the empty or loading line sits under the search box instead of the grid */
+.w-phoneapps > .empty { flex: 1; min-height: 0; height: auto; }
+/* a short tile keeps a row of apps in view: first without the search box (kept while it holds a query, so the
+   query can be cleared), then without the title */
+@container (max-height: 160px) { .w-phoneapps:not(.has-query) .ap-search { display: none; } }
+@container (max-height: 120px) { .w-phoneapps .w-title { display: none; } .w-phoneapps .ap-grid { grid-auto-rows: 76px; } }
 .w-docker { padding: 9px 12px; display: flex; flex-direction: column; gap: 4px; }
 .w-docker .w-title { color: #38bdf8; }
 .dk-count { color: var(--muted); font-weight: 600; }

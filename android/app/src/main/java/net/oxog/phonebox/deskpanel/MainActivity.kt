@@ -81,7 +81,7 @@ class MainActivity : Activity(), SensorEventListener {
         })
     }
     // Set first in onDestroy: dictation and stream callbacks already queued on the UI thread then skip the destroyed WebView.
-    private var destroyed = false
+    @Volatile private var destroyed = false
     private val dictation by lazy { Dictation(this) { script -> if (!destroyed) web.evaluateJavascript(script, null) } }
     private lateinit var link: AgentLink
     private lateinit var stream: AgentStream
@@ -102,8 +102,27 @@ class MainActivity : Activity(), SensorEventListener {
             // calls are still guarded by the key only the panel receives.
             .setHttpAllowed(true)
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
+            // Keep phone app icons on the panel's existing local HTTP origin.
+            .addPathHandler("/phoneicons/", PhoneApps.IconHandler(PhoneApps.iconDir(this)))
             .build()
     }
+
+    /**
+     * The apps of the phone for a bridge call, or null once the activity is destroyed. A call that made the instance
+     * while onDestroy ran (and so found it not yet made) closes it here, so its package receiver never outlives the panel.
+     */
+    private fun livePhoneApps(): PhoneApps? {
+        if (destroyed) return null
+        val apps = phoneApps
+        if (destroyed) { apps.close(); return null }
+        return apps
+    }
+
+    /** The phone's own apps, icons and restricted launcher entry point; made when a widget first asks for the list. */
+    private val phoneAppsLazy = lazy {
+        PhoneApps(this) { runOnUiThread { if (!destroyed) web.evaluateJavascript("window.dispatchEvent(new Event('phoneapps'))", null) } }
+    }
+    private val phoneApps by phoneAppsLazy
 
 
     // --------------------------------------------------------------------------- power standby
@@ -487,6 +506,9 @@ class MainActivity : Activity(), SensorEventListener {
                 val url = request.url
                 if (url.host == ASSET_HOST && url.path?.startsWith("/agent/") == true)
                     return if (fromPanel(request)) proxy(request) else FORBIDDEN()
+                // Require the panel header so sandboxed frames cannot probe installed apps through image loads.
+                if (url.host == ASSET_HOST && url.path?.startsWith("/phoneicons/") == true &&
+                    (request.method != "GET" || !fromPanel(request))) return FORBIDDEN()
                 val r = assetLoader.shouldInterceptRequest(url)
                 // the panel is made of ES modules, which need a JavaScript MIME type
                 if (r != null && url.path?.endsWith(".js") == true) r.mimeType = "text/javascript"
@@ -865,6 +887,7 @@ class MainActivity : Activity(), SensorEventListener {
         standbyProbes.shutdownNow()
         fdChecks.shutdownNow()
         dictation.cancel(0)
+        if (phoneAppsLazy.isInitialized()) phoneApps.close()
         sensors?.unregisterListener(this)
         sensorHandler.removeCallbacks(lightFlush)
         stream.stop()
@@ -1321,6 +1344,17 @@ class MainActivity : Activity(), SensorEventListener {
 
         @JavascriptInterface
         fun cancelListening(key: String, id: Int) { if (ok(key) && id > 0) dictation.cancel(id) }
+
+        /**
+         * The phone's launcher apps as [{id, name, iconVersion}], or "null" while the first list is being read (the page
+         * then gets a "phoneapps" event); icons are at /phoneicons/<id>.png. The list never leaves the phone.
+         */
+        @JavascriptInterface
+        fun phoneApps(key: String): String = if (ok(key)) livePhoneApps()?.list() ?: "[]" else "[]"
+
+        /** Start a launcher app by its package name only; [PhoneApps.launch] checks it against a fresh launcher query. */
+        @JavascriptInterface
+        fun launchApp(key: String, pkg: String): Boolean = ok(key) && livePhoneApps()?.launch(pkg) == true
     }
 
     companion object {

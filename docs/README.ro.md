@@ -51,7 +51,7 @@ Windows, Linux și macOS. Fără root, fără cont PhoneBox și fără serviciu 
 <sub>Exemple de layout-uri cu date demo.</sub></p>
 
 PhoneBox combină o **aplicație Android** pe tot ecranul cu un mic **agent desktop**. Îți construiești panoul într-un
-editor vizual din browser: **peste 140 de widgeturi**, **30 de șabloane**, mai multe pagini și previzualizare în timp real. Conectează mai multe
+editor vizual din browser: **peste 140 de widgeturi**, **31 de șabloane**, mai multe pagini și previzualizare în timp real. Conectează mai multe
 telefoane, fiecare cu propriul layout, sau comută un telefon între mai multe computere asociate.
 
 ## Ce poți face
