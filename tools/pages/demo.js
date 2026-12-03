@@ -764,8 +764,9 @@
       store.set('pb-demo-version', cfgVersion() + 1);
       return json({ version: cfgVersion() });
     }
-    if (path === '/api/volume' && method === 'POST') {
-      // the agent answers with the new volume state (AudioSnapshot)
+    if ((path === '/api/volume' || path === '/api/media/volume') && method === 'POST') {
+      // the agent answers with the new volume state (AudioSnapshot); the demo player has no mixer session of its own,
+      // so Now Playing's volume row falls back to the computer's volume, as on a PC whose player has none
       const op = q.get('op'), level = q.has('level') ? +q.get('level') : null;
       if (op === 'mute') audio.muted = !audio.muted;
       else if (op === 'up' || op === 'down') audio.volume = Math.max(0, Math.min(100, audio.volume + (op === 'up' ? 5 : -5)));

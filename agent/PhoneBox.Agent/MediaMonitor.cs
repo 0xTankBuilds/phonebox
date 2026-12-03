@@ -118,7 +118,7 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
             DurMs: durMs,
             ArtId: Art is null ? 0 : _art.Id,
             CanSeek: pb.Controls.IsPlaybackPositionEnabled,
-            PlaybackRate: rate) { SampledAt = sampledAt };
+            PlaybackRate: rate) { SampledAt = sampledAt, SourceId = s.SourceAppUserModelId };
     }
 
     public async Task<bool> Control(string action, long? ms)

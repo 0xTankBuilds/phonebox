@@ -263,7 +263,7 @@ W.media = {
       const toPhone = !!media?.phone, level = vol.value; // bound to what the slider showed when it moved
       volTimer = setTimeout(() => {
         if (!!media?.phone !== toPhone) return; // the source changed meanwhile: this level was not meant for the other device
-        if (toPhone) phoneVolume(Number(level)); else api('/volume?level=' + level, 'POST').catch(() => {});
+        if (toPhone) phoneVolume(Number(level)); else api('/media/volume?level=' + level, 'POST').catch(() => {}); // the playing app's volume, not the whole PC's
       }, 120);
     });
     const releaseVolumeDrag = () => {
@@ -297,8 +297,9 @@ W.media = {
     q('.mute').addEventListener('click', async () => {
       haptic();
       if (media?.phone) { phoneMute(); setTimeout(() => emit('state'), 150); return; } // the phone's own media volume
-      if ((!D.state?.audio || D.state.audio.canControl === false)) return;
-      try { const a = await api('/volume?op=mute', 'POST'); D.state.audio = a; emit('state'); } catch (_) {}
+      const cur = D.state?.mediaAudio || D.state?.audio;
+      if (!cur || cur.canControl === false) return;
+      try { const a = await api('/media/volume?op=mute', 'POST'); if (a.perApp) D.state.mediaAudio = a; else { D.state.mediaAudio = null; D.state.audio = a; } emit('state'); } catch (_) {}
     });
 
     return {
@@ -318,7 +319,7 @@ W.media = {
           }
           return;
         }
-        const m = media, a = m?.phone ? phoneAudio() : D.state?.audio; // the volume row follows the song shown
+        const m = media, a = m?.phone ? phoneAudio() : (D.state?.mediaAudio || D.state?.audio); // the volume row follows the song shown: the playing app's own volume when the mixer has it
         vol.disabled = (!a || a.canControl === false);
         box.classList.toggle('volume-unavailable', (!a || a.canControl === false));
         q('.mute').disabled = (!a || a.canControl === false);

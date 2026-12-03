@@ -693,6 +693,8 @@ object State(IServiceProvider sp, long? ev, bool includeAndroid = true)
         // the last reading only: a widget that shows the media asks for fresh ones through GET /api/media (#523)
         media = sp.GetRequiredService<ControlDeck>().EffectiveMedia(sp.GetRequiredService<MediaMonitor>().Peek()),
         audio = sp.GetRequiredService<AudioControl>().Snapshot(),
+        // the playing app's own volume for Now Playing (null: no mixer session of its own, the row shows `audio`)
+        mediaAudio = sp.GetRequiredService<ControlDeck>().MediaAppAudio(sp.GetRequiredService<MediaMonitor>().Peek()),
         ping = sp.GetRequiredService<PingMonitor>().Snapshot(),
         rules = sp.GetRequiredService<RuleEngine>().Active(),
         rulesPaused = sp.GetRequiredService<RuleEngine>().PausedUntil(),
@@ -1336,6 +1338,27 @@ app.MapPost("/api/media/{action}", async (string action, long? ms, MediaMonitor 
     }, ct);
     StateSignal.Poke();
     return outcome.Ok ? Results.Json(new { ok = true, media = outcome.Media }) : Results.BadRequest();
+});
+
+// Now Playing's volume row: the playing app's own volume in the mixer (Chrome for a YouTube video, Spotify for
+// Spotify), not the whole computer's. A player without its own mixer session falls back to the master volume.
+app.MapPost("/api/media/volume", (int? level, string? op, MediaMonitor media, ControlDeck deck, AudioControl audio) =>
+{
+    if (deck.SetMediaAppVolume(media.Peek(), level, op) is { } app)
+    {
+        StateSignal.Poke();
+        return Results.Json(new { volume = app.Volume, muted = app.Muted, canControl = true, perApp = true });
+    }
+    var ok = op switch
+    {
+        "mute" => audio.ToggleMute(),
+        "up" => audio.Step(+5),
+        "down" => audio.Step(-5),
+        _ when level is { } l => audio.SetVolume(l),
+        _ => false,
+    };
+    if (ok) StateSignal.Poke();
+    return ok && audio.Current() is { } a ? Results.Json(new { volume = a.Volume, muted = a.Muted, canControl = a.CanControl, perApp = false }) : Results.BadRequest();
 });
 
 app.MapPost("/api/volume", (int? level, string? op, AudioControl audio) =>
