@@ -682,6 +682,13 @@ public sealed class ClaudeQuotaScheduleTests : IDisposable
         Assert.Single(log.Lines);
     }
 
+    // #1189: on macOS each CLAUDE_CONFIG_DIR other than ~/.claude has its own Keychain item, named by the folder's hash
+    [Theory]
+    [InlineData("/Users/me/.claude-work")]
+    [InlineData("/Users/me/.claude-work/")]
+    public void AnotherClaudeFolderHasItsOwnKeychainItem(string dir) =>
+        Assert.Equal("Claude Code-credentials-1e91dd84", QuotaMonitor.KeychainServiceFor(dir));
+
     private sealed class ListLog : ILogger<QuotaMonitor>
     {
         public List<string> Lines { get; } = [];
