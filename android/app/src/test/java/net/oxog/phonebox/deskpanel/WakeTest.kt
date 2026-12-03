@@ -157,4 +157,24 @@ class WakeTest {
         val pc = AgentLink.Pc("fp", "Desk", listOf("192.168.1.5"), 8766, "t", listOf("AA:BB:CC:DD:EE:01", "AA:BB:CC:DD:EE:02"))
         assertEquals(listOf("AA:BB:CC:DD:EE:01", "AA:BB:CC:DD:EE:02"), AgentLink.Pc.from(pc.json()).macs)
     }
+
+    @Test
+    fun aRefusedNetworkBindingFallsBackToTheLinksOwnAddress() {
+        val failures = mutableListOf<Exception>()
+        var fallback = 0
+        WakePacket.sendWithFallback(bound = { throw java.net.SocketException("EPERM") }, fromAddress = { fallback++ }, failed = { failures += it })
+        assertEquals(1, fallback)
+        assertEquals(1, failures.size)
+        // a bound send that works never tries the fallback
+        WakePacket.sendWithFallback(bound = { }, fromAddress = { fallback++ })
+        assertEquals(1, fallback)
+    }
+
+    @Test
+    fun aFailedPacketIsReportedAndNotCounted() {
+        val failures = mutableListOf<Exception>()
+        val sent = WakePacket.burst(listOf(mac), listOf(link), send = { _, _, _ -> throw java.io.IOException("no route") }, pause = {}, failed = { failures += it })
+        assertEquals(0, sent)
+        assertEquals(6, failures.size) // subnet + limited broadcast x 3 rounds
+    }
 }

@@ -2,12 +2,12 @@
 // rows hold is what the page saves.
 const { test, expect } = require('@playwright/test');
 
-async function seed(page, dirs) {
+async function seed(page, dirs, watchWsl = false) {
   await page.goto('/panel/style.css');
   await page.evaluate((c) => localStorage.setItem('pb-demo-config', JSON.stringify(c)), {
     display: { language: 'en', theme: 'default' },
     pages: [],
-    claude: { extraCredentialDirs: dirs },
+    claude: { extraCredentialDirs: dirs, watchWsl },
   });
   await page.goto('/settings/#general');
 }
@@ -50,4 +50,27 @@ test('with other accounts, the settings list every settings.json the hook would 
 test('without other accounts, the hook shows no list of files', async ({ page }) => {
   await seed(page, []);
   await expect(page.locator('#claudeHookTargets')).toBeHidden();
+});
+
+test('with WSL watching on, the settings list the distro\'s settings.json without the note about accounts', async ({ page }) => {
+  await seed(page, [], true);
+  const box = page.locator('#claudeHookTargets');
+  await expect(box).toBeVisible();
+  await expect(box.locator('li')).toHaveText([/~\/\.claude\/settings\.json/,
+    /^WSL · \\\\wsl\.localhost\\Ubuntu\\home\\demo\\\.claude\\settings\.json — Not installed$/,
+    /^WSL · \\\\wsl\.localhost\\Debian\\.* — distro not running$/]); // a stopped distro shows no ✓
+  await expect(box).not.toContainText('Remove the hook before you delete an account');
+  await expect(box).toContainText('networkingMode=mirrored'); // why the hooks may not reach the agent from WSL
+});
+
+test('without WSL files, the settings give no WSL hint', async ({ page }) => {
+  await seed(page, [{ label: 'work', dir: '~/.claude-work' }]);
+  await expect(page.locator('#claudeHookTargets')).not.toContainText('networkingMode=mirrored');
+});
+
+test('with an account and WSL, the note about accounts is still there', async ({ page }) => {
+  await seed(page, [{ label: 'work', dir: '~/.claude-work' }], true);
+  const box = page.locator('#claudeHookTargets');
+  await expect(box.locator('li')).toHaveCount(4);
+  await expect(box).toContainText('Remove the hook before you delete an account');
 });

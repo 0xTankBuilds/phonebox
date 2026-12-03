@@ -3,7 +3,17 @@ using System.Text;
 
 namespace PhoneBox.Agent;
 
-public sealed record CalendarEvent(string Title, long Start, long End, bool AllDay, string? Location, string Calendar, string Color);
+public sealed record CalendarEvent(string Title, long Start, long End, bool AllDay, string? Location, string Calendar, string Color)
+{
+    /// <summary>
+    /// Which feed the event came from, for telling events apart when two feeds share a name (or have none): a hash of
+    /// the feed's address, so the address itself never shows. Internal, so it stays out of what the phone receives.
+    /// </summary>
+    internal string Source { get; init; } = "";
+
+    internal static string SourceOf(string url) =>
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(url.Trim())))[..16];
+}
 
 public sealed record CalendarSnapshot(IReadOnlyList<CalendarEvent> Events, long Updated, IReadOnlyList<string> Errors);
 
@@ -60,7 +70,8 @@ public sealed class CalendarMonitor(ConfigStore config, ILogger<CalendarMonitor>
                 var url = src.Url.Trim();
                 if (url.StartsWith("webcal://", StringComparison.OrdinalIgnoreCase)) url = "https://" + url[9..];
                 var text = await Http.GetStringAsync(url, ct);
-                var fresh = Ics.Parse(text, from, to).Select(e => e with { Calendar = name, Color = src.Color ?? "#60a5fa" }).ToList();
+                var source = CalendarEvent.SourceOf(src.Url);
+                var fresh = Ics.Parse(text, from, to).Select(e => e with { Calendar = name, Color = src.Color ?? "#60a5fa", Source = source }).ToList();
                 _lastGood[src.Url] = fresh;
                 events.AddRange(fresh);
             }
@@ -83,6 +94,33 @@ public sealed class CalendarMonitor(ConfigStore config, ILogger<CalendarMonitor>
         return _snap.Events.FirstOrDefault(e => !e.AllDay && e.Start <= now && e.End > now
             && (names.Length == 0 || names.Any(n => e.Title.Contains(n, StringComparison.OrdinalIgnoreCase))));
     }
+
+    /// <summary>
+    /// The next events (not all-day) that start within <paramref name="minutes"/>, optionally by title: the soonest one,
+    /// and any other starting at the same time. Empty when none.
+    /// </summary>
+    public IReadOnlyList<CalendarEvent> StartingSoon(string[] names, int minutes) =>
+        StartingNext(_snap.Events, names, minutes, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+
+    /// <summary>
+    /// From <paramref name="minutes"/> before an event's start until the start itself, so a rule acts when the window
+    /// opens and lets go when the meeting begins ("a calendar event is on" takes over from there). Overlapping windows
+    /// keep it on without a gap; the rule engine acts again when the soonest event changes, so each event gets its
+    /// action. All-day events don't count: they have no start worth a reminder.
+    /// </summary>
+    internal static IReadOnlyList<CalendarEvent> StartingNext(IEnumerable<CalendarEvent> events, string[] names, int minutes, long nowMs)
+    {
+        var soon = events.Where(e => !e.AllDay && e.Start > nowMs && e.Start - nowMs <= minutes * 60_000L
+                && (names.Length == 0 || names.Any(n => e.Title.Contains(n, StringComparison.OrdinalIgnoreCase))))
+            .ToList();
+        if (soon.Count == 0) return [];
+        var first = soon.Min(e => e.Start);
+        return soon.Where(e => e.Start == first).ToList(); // events starting together leave the window together
+    }
+
+    /// <summary>The soonest of <see cref="StartingNext"/>, if any.</summary>
+    internal static CalendarEvent? StartingSoon(IEnumerable<CalendarEvent> events, string[] names, int minutes, long nowMs) =>
+        StartingNext(events, names, minutes, nowMs).FirstOrDefault();
 }
 
 /// <summary>A small iCalendar reader: VEVENTs with time zones and the common recurrence rules.</summary>
@@ -370,13 +408,9 @@ public static class Ics
         lock (Zones)
         {
             if (Zones.TryGetValue(id, out var z)) return z;
-            try { z = TimeZoneInfo.FindSystemTimeZoneById(id); }
-            catch
-            {
-                // "/mozilla.org/20050126_1/Europe/Tallinn" and similar prefixes
-                var tail = string.Join('/', id.Split('/').TakeLast(2));
-                try { z = TimeZoneInfo.FindSystemTimeZoneById(tail); } catch { z = null; }
-            }
+            // a Windows id on macOS/Linux and an IANA id on Windows go through WindowsZones (#1040);
+            // "/mozilla.org/20050126_1/Europe/Tallinn" and similar prefixes are tried by their last two parts
+            z = WindowsZones.Find(id) ?? WindowsZones.Find(string.Join('/', id.Split('/').TakeLast(2)));
             return Zones[id] = z;
         }
     }

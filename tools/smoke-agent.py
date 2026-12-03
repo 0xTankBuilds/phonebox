@@ -7,7 +7,7 @@ base=f'http://127.0.0.1:{args.port}'
 with tempfile.TemporaryDirectory(prefix='phonebox-smoke-') as work:
  config=pathlib.Path(work)/'config.json'
  # one shortcut with no program icon of its own (builtin:), for the uploaded-picture checks below
- config.write_text(json.dumps({'deviceSerial':'__smoke_no_device__','updates':{'auto':False},'lan':{'enabled':False},'claude':{'phoneApprovals':False},'pages':[{'template':'home'}],'rules':[],'shortcuts':[{'id':'smoke-art','label':'Art','cmd':'builtin:lock'}],'steam':{'enabled':False,'apiKey':'smoke-steam-key'},'mqtt':{'enabled':False,'host':'broker.invalid','username':'smoke-mqtt-user','password':'smoke-mqtt-password','subscriptions':[{'topic':'smoke/secret-topic/+','key':'smoke-key'}],'actions':[{'id':'smoke-door','kind':'button','topic':'smoke/secret-action','payload':'smoke-secret-payload'}]}}))
+ config.write_text(json.dumps({'deviceSerial':'__smoke_no_device__','updates':{'auto':False},'claude':{'phoneApprovals':False},'pages':[{'template':'home'}],'rules':[],'shortcuts':[{'id':'smoke-art','label':'Art','cmd':'builtin:lock'}],'steam':{'enabled':False,'apiKey':'smoke-steam-key'},'lan':{'enabled':False,'token':'smoke-lan-key','webhookToken':'smoke-webhook-key'},'homeAssistant':{'token':'smoke-ha-token'},'discord':{'enabled':False,'clientSecret':'smoke-discord-secret'},'mqtt':{'enabled':False,'host':'broker.invalid','username':'smoke-mqtt-user','password':'smoke-mqtt-password','subscriptions':[{'topic':'smoke/secret-topic/+','key':'smoke-key'}],'actions':[{'id':'smoke-door','kind':'button','topic':'smoke/secret-action','payload':'smoke-secret-payload'}]}}))
  # A Windows helper may briefly inherit the agent's log handle. Keep capture outside the config directory
  # and let the temporary file's delete-on-close semantics handle it without masking configuration cleanup errors.
  with tempfile.TemporaryFile(mode='w+b') as log:
@@ -53,7 +53,13 @@ with tempfile.TemporaryDirectory(prefix='phonebox-smoke-') as work:
    settings=urllib.request.urlopen(base+'/api/settings',timeout=3).read()
    assert b'smoke-mqtt-password' not in settings and json.loads(settings)['mqtt']['passwordSet'] is True,'MQTT password in the settings'
    assert [(x['topic'],x['key']) for x in json.loads(settings)['mqtt']['subscriptions']]==[('smoke/secret-topic/+','smoke-key')],'MQTT subscriptions in the settings'
-   assert b'smoke-steam-key' not in settings,'Steam key in a plain local settings request'
+   secrets=(b'smoke-steam-key',b'smoke-lan-key',b'smoke-webhook-key',b'smoke-ha-token',b'smoke-discord-secret')
+   assert not any(x in settings for x in secrets),'A key in a plain local settings request'
+   # the settings page itself gets them, and saving the copy without them keeps them
+   def page_settings():return urllib.request.urlopen(urllib.request.Request(base+'/api/settings',headers={'Sec-Fetch-Site':'same-origin','Sec-Fetch-Mode':'cors','Sec-Fetch-Dest':'empty'}),timeout=3).read()
+   assert all(x in page_settings() for x in secrets),'The settings page did not get its keys'
+   with urllib.request.urlopen(urllib.request.Request(base+'/api/settings',data=settings,method='PUT',headers={'Content-Type':'application/json'}),timeout=5) as r:assert r.status==200
+   assert all(x in page_settings() for x in secrets),'A save without the keys lost one'
    phone_config=json.dumps(get('/api/config')).encode()
    assert not any(x in phone_config for x in (b'smoke-mqtt-password',b'smoke-mqtt-user',b'broker.invalid',b'smoke/secret-topic',b'smoke/secret-action',b'smoke-secret-payload',b'smoke-door',b'"mqtt":')),'MQTT in the phone config'
    # no MQTT widget with control on, so no action at all: the key is there, empty

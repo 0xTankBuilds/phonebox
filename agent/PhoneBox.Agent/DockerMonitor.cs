@@ -24,6 +24,9 @@ public sealed class DockerMonitor(ConfigStore config, ILogger<DockerMonitor> log
     private static readonly Lazy<IReadOnlyList<string>> Clis = new(FindClis);
     private volatile string? _activeCli;
     internal string? CliOverride { init => _activeCli = value; }
+    /// <summary>For tests: the docker / podman commands found, in place of the ones on PATH.</summary>
+    internal IReadOnlyList<string>? ClisOverride { get; init; }
+    private IReadOnlyList<string> AllClis => ClisOverride ?? Clis.Value;
     internal Func<string, CancellationToken, string[], Task<(int Code, string Out, string Err)>>? RunnerOverride { get; init; }
 
     public DockerSnapshot Snapshot()
@@ -80,7 +83,7 @@ public sealed class DockerMonitor(ConfigStore config, ILogger<DockerMonitor> log
 
     private async Task RefreshCore(CancellationToken ct, bool withStats = true)
     {
-        var clis = Clis.Value;
+        var clis = AllClis;
         var cli = _activeCli ?? clis.FirstOrDefault();
         if (cli is null)
         {
@@ -114,6 +117,27 @@ public sealed class DockerMonitor(ConfigStore config, ILogger<DockerMonitor> log
         }
 
         var list = ParseContainers(output, _stats);
+        // docker answering with no containers doesn't mean there are none: with both installed, a rootless Podman's
+        // are not docker's (#1074). The other command is asked too, and used when it has some.
+        if (list.Count == 0 && clis.Count > 1)
+        {
+            foreach (var alt in clis.Where(c => c != cli))
+            {
+                var altFmt = FormatArg(alt);
+                (int Code, string Out, string Err) res;
+                // one that hangs or fails is a command with no containers: docker's answer still stands
+                try { res = await Exec(alt, ct, "ps", "-a", "--format", altFmt); }
+                catch (Exception) when (!ct.IsCancellationRequested) { continue; }
+                if (res.Code != 0) continue;
+                var altList = ParseContainers(res.Out, _stats);
+                if (altList.Count == 0) continue;
+                cli = _activeCli = alt;
+                fmt = altFmt;
+                output = res.Out; // the stats below parse the list again from it
+                list = altList;
+                break;
+            }
+        }
         _snap = new(true, null, list, Now());
 
         if (withStats && DateTime.UtcNow - _statsAt > TimeSpan.FromSeconds(15))
@@ -207,7 +231,7 @@ public sealed class DockerMonitor(ConfigStore config, ILogger<DockerMonitor> log
         // cannot hold the action back.
         if (_snap.Updated == 0) await RefreshColdCacheAsync(withStats: false);
         if (!_snap.Containers.Any(c => c.Id == id)) return "unknown container";
-        var cli = _activeCli ?? Clis.Value.FirstOrDefault();
+        var cli = _activeCli ?? AllClis.FirstOrDefault();
         if (cli is null) return "no docker or podman command found";
         // the cold refresh awaited docker: the widget may have been hidden or its control turned off meanwhile
         if (!ControlAllowed()) return "starting and stopping containers is turned off in the widget's settings";

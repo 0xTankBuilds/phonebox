@@ -1,4 +1,4 @@
-import { $, API, D, curPage, pages, PANEL_HEADERS, PREVIEW, LOCALE, Q_STYLE, api, bridge, cfg, cfgVersion, configMark, configReadSince, localWriteStored, loadConfig, color, cssVar, rulesPaused, toggleRulesPause, fillIcon, fmtDur, fmtHM, fmtMem, fmtReset, gotoPageRef, gpuMem, gpusOf, h, en, haptic, icon, openSheet, paceInfo, pad, pairedPcs, quotaProviders, r1, shortDur, shortGpu, store, switchPc, t, tick, toast, transport, emo, labelled, rich, tp, tpv, quotaText } from '../main.js';
+import { $, API, D, curPage, pages, PANEL_HEADERS, PREVIEW, LOCALE, Q_STYLE, agentClock, ago, api, bridge, cfg, cfgVersion, configMark, configReadSince, localWriteStored, loadConfig, noteFrameTouch, color, cssVar, rulesPaused, toggleRulesPause, fillIcon, fmtDur, fmtHM, fmtMem, fmtReset, gotoPageRef, gpuMem, gpusOf, h, en, haptic, icon, openSheet, paceInfo, pad, pairedPcs, quotaProviders, r1, shortDur, shortGpu, store, switchPc, t, tick, toast, transport, emo, labelled, rich, tp, tpv, quotaText } from '../main.js';
 import { W } from '../registry.js';
 import { canKillAnywhere, dialEl, every } from './helpers.js';
 
@@ -6,7 +6,8 @@ import { canKillAnywhere, dialEl, every } from './helpers.js';
 // Your own HTML / CSS / JavaScript in a sandboxed iframe (no access to the panel, the agent or the phone). It gets
 // the panel's data through window.phonebox: phonebox.on('state' | 'push' | 'weather' | 'work' | 'quotas', fn),
 // phonebox.data, and may ask for phonebox.run(shortcutId), phonebox.run(shortcutId, number) (for a key whose settings
-// give a value range, #677) or phonebox.goto(page).
+// give a value range, #677) or phonebox.goto(page). A touch inside the frame tells the panel, at most once a second, so
+// the idle return counts it (#1015); the panel's own touch listeners never see it.
 // A dragged slider calls run(id, value) for every move. The prelude sends one value per key at most every VALUE_GAP ms,
 // always the newest, and the last one when the moves stop, so the key ends where the slider did. The agent itself
 // refuses more than 4 values a second for one key (429). The pace runs on performance.now(), so a change of the wall
@@ -23,6 +24,8 @@ var now=performance.now(),q=vals[id]||(vals[id]={at:-1e9});q.v=v;q.asked=last=Ma
 if(wait<=0){q.at=now;return post({phonebox:'run',id:id,value:v,asked:q.asked})}
 q.timer=setTimeout(function(){q.timer=0;q.at=performance.now();post({phonebox:'run',id:id,value:q.v,asked:q.asked})},wait)},
 goto:function(p){parent.postMessage({phonebox:'goto',page:p},'*')}};
+var touched=-1e9,touch=function(){var now=performance.now();if(now-touched<1000)return;touched=now;post({phonebox:'touch'})};
+addEventListener('pointerdown',touch,{capture:true,passive:true});addEventListener('touchstart',touch,{capture:true,passive:true});
 addEventListener('pagehide',function(){for(var id in vals){var q=vals[id];if(q.timer){clearTimeout(q.timer);q.timer=0;post({phonebox:'run',id:id,value:q.v,asked:q.asked})}}});
 addEventListener('message',function(e){var m=e.data;if(!m||m.phonebox!=='data')return;data[m.kind]=m.value;(subs[m.kind]||[]).forEach(function(f){try{f(m.value)}catch(err){console.error(err)}})});})();<\/script>`;
 export const HTML_KINDS = ['state', 'push', 'weather', 'work', 'quotas'];
@@ -91,7 +94,7 @@ function pumpValue(id, st) {
 
 W.html = {
   needs: HTML_KINDS,
-  create(box, { o }) {
+  create(box, { o, page }) {
     if (o.transparent) box.classList.add('bare-html');
     const url = httpUrl(o.url);
     if (url) {
@@ -118,6 +121,8 @@ W.html = {
         else if (typeof m.value === 'number' && Number.isFinite(m.value)) runValue(m.id, m.value, m.asked);
       }
       if (m.phonebox === 'goto') gotoPageRef(m.page);
+      // a touch inside the frame (#1015), at most one a second: only while this widget's page is the one on screen
+      if (m.phonebox === 'touch' && pages[curPage] === page) noteFrameTouch();
     };
     window.addEventListener('message', onMsg);
     return {
@@ -138,15 +143,24 @@ W.html = {
 // "kiosk" adds ?kiosk, which kiosk-mode (a Home Assistant add-on) reads to hide the header and the sidebar in this
 // frame only; without kiosk-mode it does nothing.
 const HA_DASH_PATH = /^[\w.~-]+(\/[\w.~-]+)*$/;
+// A dashboard that is open when the panel builds its pages again (the phone turned upright or back, a page or the
+// language changed) moves to the new widget instead of loading and signing in again: destroy() parks its frame, and
+// the widget built for the same place takes it. moveBefore() moves a frame without reloading it (Chromium 133 and
+// later); a WebView without it loads the dashboard again, as before.
+const haParked = new Map(); // "page id / widget id" -> { frame, shown, due, down }
+let haParking = null;
+const framesMove = typeof Element !== 'undefined' && typeof Element.prototype.moveBefore === 'function';
+
 W.hadash = {
   needs: [],
-  create(box, { o, page }) {
+  create(box, { o, page, w }) {
     if (o.transparent !== false) box.classList.add('bare-html');
     const own = httpUrl(o.address);
-    const bases = [...new Set((own ? [own] : [cfg.homeAssistant?.url, ...(cfg.homeAssistant?.alternatives || [])])
+    // read on each check: the other addresses of a .local name may change without the page being built again
+    const addresses = () => [...new Set((own ? [own] : [cfg.homeAssistant?.url, ...(cfg.homeAssistant?.alternatives || [])])
       .map(httpUrl).filter(Boolean).map((b) => b.replace(/\/+$/, '')))];
     const message = (text) => box.replaceChildren(h('div', 'empty', text));
-    if (!bases.length) { message(t('w.hadash.setup')); return { update() {}, destroy() {} }; }
+    if (!addresses().length) { message(t('w.hadash.setup')); return { update() {}, destroy() {} }; }
     if (!webPagesAllowed) { message(tp('A web page needs Android 7 or later')); return { update() {}, destroy() {} }; }
     const path = String(o.dashboard || '').trim().replace(/^\/+|\/+$/g, '');
     const dashboard = '/' + (HA_DASH_PATH.test(path) ? path : 'lovelace');
@@ -166,9 +180,10 @@ W.hadash = {
     const check = async () => {
       if (gone) return;
       if (!visible() || Date.now() < due) { timer = setTimeout(check, 1000); return; }
-      // the address in use first, then the others in order
+      // the address in use first while it is still one to try, then the others in order
       let up = '';
-      for (const base of shown ? [shown, ...bases.filter((b) => b !== shown)] : bases) {
+      const bases = addresses();
+      for (const base of bases.includes(shown) ? [shown, ...bases.filter((b) => b !== shown)] : bases) {
         if (await answers(base)) { up = base; break; }
         if (gone) return;
       }
@@ -179,8 +194,39 @@ W.hadash = {
       due = Date.now() + (up ? 60000 : 15000);
       timer = setTimeout(check, 1000);
     };
+    const parkKey = framesMove && page?.id != null && w?.id != null ? page.id + ' / ' + w.id : '';
+    const parked = parkKey ? haParked.get(parkKey) : null;
+    if (parked) {
+      // after the build: the new box is in the page by then. The frame stays parked until a widget takes it, so a
+      // widget built and destroyed again in the same build leaves it for the one that follows.
+      queueMicrotask(() => {
+        if (haParked.get(parkKey) !== parked || gone || frame || !box.isConnected) return;
+        haParked.delete(parkKey);
+        const same = parked.frame.getAttribute('src') === parked.shown + dashboard + query && addresses().includes(parked.shown);
+        try {
+          if (!same) throw new Error('not taken');
+          box.replaceChildren();
+          box.classList.add('url-html');
+          box.moveBefore(parked.frame, null);
+          // down too: a dashboard parked during an outage still loads again when its server answers
+          frame = parked.frame; shown = parked.shown; due = parked.due; down = parked.down;
+        } catch (_) { parked.frame.remove(); }
+      });
+    }
     check();
-    return { update() {}, destroy() { gone = true; clearTimeout(timer); } };
+    return {
+      update() {},
+      destroy() {
+        gone = true; clearTimeout(timer);
+        if (!parkKey || !frame?.isConnected) return;
+        if (!haParking?.isConnected) { haParking = h('div', 'ha-parking'); haParking.hidden = true; document.body.append(haParking); }
+        try { haParking.moveBefore(frame, null); } catch (_) { return; }
+        const entry = { frame, shown, due, down };
+        haParked.set(parkKey, entry);
+        // not taken by the build that follows (the widget or its page is gone): let it go
+        setTimeout(() => { if (haParked.get(parkKey) === entry) { haParked.delete(parkKey); frame.remove(); } }, 0);
+      },
+    };
   },
 };
 
@@ -740,7 +786,7 @@ W['discord-bar'] = {
       hide(false);
       const live = !!share?.active;
       const quiet = { ...s, members: s.members.map(({ speaking, ...m }) => m), notifications: null };
-      const key = JSON.stringify([quiet, data.control, data.share, data.shareState, data.chat, data.chatUnread, busy, live, share?.name, shareBusy]);
+      const key = JSON.stringify([quiet, data.control, data.share, data.shareState, data.chatTab, data.chatUnread, busy, live, share?.name, shareBusy]);
       if (!force && key === lastKey) { for (const m of s.members) rings.get(m.id)?.classList.toggle('speaking', !!m.speaking); return; }
       lastKey = key;
       rings.clear();
@@ -767,7 +813,7 @@ W['discord-bar'] = {
         screen.addEventListener('click', () => { haptic(); dcOpen('share'); });
       }
       let chatB = null;
-      if (data.chat) {
+      if (data.chatTab) {
         chatB = labelled(h('button', 'dcb-btn chat', icon('message-square'), h('span', 'dcb-l', t('w.discord.chat')), data.chatUnread ? h('span', 'dcb-dot') : null), t('w.discord.chat'));
         chatB.addEventListener('click', () => { haptic(); dcOpen('chat'); });
       }
@@ -799,6 +845,355 @@ W['discord-bar'] = {
     };
     // 'fast' also counts down the grace period before hiding
     return { update: (kind) => { if (destroyed) return; poll(); pollShare(); if (kind !== 'fast' || awaySince) render(); }, destroy: () => { destroyed = true; } };
+  },
+};
+
+const dcEsc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// Match @<name> as a whole word (not inside an email or as a prefix of a longer name like @al matching @alan).
+const dcMentions = (text, name) => {
+  if (!text || !name) return false;
+  return new RegExp(`(?:^|[\\s([{"'“‘])@${dcEsc(String(name).trim())}(?=$|[^\\p{L}\\p{N}_])`, 'iu').test(String(text));
+};
+const dcBroadcastMention = (text) => /(?:^|[\s([{"'“‘])@(?:everyone|here)(?=$|[^\p{L}\p{N}_])/iu.test(String(text || ''));
+
+// Parse a Discord desktop notification ({ title, body, ts }) into author, channel and mention/DM kind.
+const dcParseNote = (n, me) => {
+  const title = String(n.title || 'Discord').trim();
+  const body = String(n.body || '').trim();
+  const ts = Number(n.ts) || 0;
+  let author = title, channel = '', mention = false;
+  const m = /^(.+?)\s*\((.+)\)$/.exec(title);
+  if (m) {
+    author = m[1].trim();
+    const inside = m[2].trim();
+    const parts = inside.split(',').map((s) => s.trim()).filter(Boolean);
+    if (parts.length >= 2) { channel = parts[0]; mention = true; }
+    else if (inside.startsWith('#')) { channel = inside; mention = true; }
+    else { channel = inside; mention = dcMentions(body, me) || dcBroadcastMention(body); }
+  } else {
+    mention = dcMentions(body, me) || dcBroadcastMention(body);
+  }
+  return { id: `${ts}:${title}`, author, channel, text: body, ts, mention };
+};
+
+// Per-widget clear timestamps kept in localStorage, page-qualified so identical widget IDs on different pages never collide.
+const dcStoreKey = (prefix, page, w) => (!PREVIEW && w?.id
+  ? `${prefix}:${encodeURIComponent(page?.id || '')}:${encodeURIComponent(w.id)}`
+  : null);
+
+// Discord quick view (discord-chat): read-only glanceable feed following the chat chosen in the Discord widget
+// (or the active voice channel), polling with peek=true every 5 s so it does not suppress the Discord widget's dot.
+W['discord-chat'] = {
+  needs: ['tick', 'fast'],
+  create(box, { page, w }) {
+    const storeKey = dcStoreKey('dc-chat-clear', page, w);
+    const savedMap = storeKey ? store.get(storeKey, null) : null;
+    const clearedByChan = savedMap && typeof savedMap === 'object' ? { ...savedMap } : {};
+    let data = null, chat = null, lastKey = '';
+    let chatAsked = 0, chatWaiting = 0, seenChanId = null, seenTs = 0, destroyed = false;
+    const clearedIds = new Set();
+    let timeEls = [];
+    const load = async () => { try { data = await api('/discord'); } catch (_) {} };
+    const loadChat = async () => {
+      const n = ++chatAsked;
+      chatWaiting++;
+      try {
+        const c = await api('/discord/chat?peek=true', undefined, 8000);
+        if (n === chatAsked) chat = c;
+      } catch (_) {} finally { chatWaiting--; }
+    };
+    const openInDiscord = async () => {
+      haptic();
+      try { await api('/discord/chat/open', 'POST', 5000); } catch (_) { toast(t('w.discord.failed'), 'err'); }
+    };
+    const visible = () => dcVisible(box, page);
+    const maxMsgs = () => {
+      const ht = box.clientHeight || 180;
+      if (ht >= 320) return 5;
+      if (ht >= 240) return 4;
+      if (ht >= 170) return 3;
+      if (ht >= 120) return 2;
+      return 1;
+    };
+    const saveCleared = (chanId, ts) => {
+      clearedByChan[chanId] = ts;
+      const entries = Object.entries(clearedByChan).sort((a, b) => (Number(b[1]) || 0) - (Number(a[1]) || 0)).slice(0, 25);
+      for (const k of Object.keys(clearedByChan)) delete clearedByChan[k];
+      for (const [k, v] of entries) clearedByChan[k] = v;
+      if (storeKey) store.set(storeKey, clearedByChan);
+    };
+    const render = (force = false) => {
+      if (destroyed) return;
+      const s = data?.snapshot;
+      const curChanId = chat?.channel?.id || null;
+      const clearedAt = (curChanId && Number(clearedByChan[curChanId])) || 0;
+      const key = JSON.stringify([data?.enabled, s?.connected, s?.error, s?.user, data?.chat, data?.chatControl, chat, clearedAt, clearedIds.size, seenChanId, seenTs, maxMsgs()]);
+      if (!force && key === lastKey) {
+        // Refresh relative ages as time advances without rebuilding the DOM.
+        for (const [el, ts] of timeEls) el.textContent = ts ? ago(ts) : '';
+        return;
+      }
+      lastKey = key;
+      timeEls = [];
+      box.classList.remove('dcq-unread', 'dcq-mention');
+      if (!data) { box.replaceChildren(h('div', 'empty', t('w.loading'))); return; }
+      if (!data.enabled) { box.replaceChildren(h('div', 'empty', t('w.discord.turnOn'))); return; }
+      if (!s?.connected) { box.replaceChildren(h('div', 'empty', s?.error || t('panel.connecting'))); return; }
+      if (!data.chat || (chat && !chat.enabled)) { box.replaceChildren(h('div', 'empty', t('w.discord.chatOff'))); return; }
+      if (!chat) { box.replaceChildren(h('div', 'empty', t('w.loading'))); return; }
+      if (!chat.ready) { box.replaceChildren(h('div', 'empty', chat.error || t('w.discord.chatApprove'))); return; }
+
+      const me = String(s.user || '').trim();
+      const rawMsgs = Array.isArray(chat.messages) ? chat.messages : [];
+      if (curChanId && curChanId !== seenChanId) {
+        seenChanId = curChanId;
+        clearedIds.clear();
+        seenTs = rawMsgs.reduce((mx, m) => Math.max(mx, Number(m.ts) || 0), 0);
+      }
+      const isSelf = (m) => m.self === true;
+      const isRead = (m) => {
+        const ts = Number(m.ts) || 0;
+        return ts > 0 ? (clearedAt > 0 && ts <= clearedAt) : clearedIds.has(m.id);
+      };
+      const isMention = (m) => m.mention === true || (!isSelf(m) && !!me && dcMentions(m.text, me));
+
+      const ordered = rawMsgs.slice().reverse();
+      const visibleMsgs = ordered.slice(0, maxMsgs());
+      const unreadCutoff = Math.max(clearedAt, seenTs);
+      const unreadMsgs = ordered.filter((m) => (Number(m.ts) || 0) > unreadCutoff && !isSelf(m));
+      const hasMention = unreadMsgs.some(isMention);
+      const hasUnread = unreadMsgs.length > 0;
+      const canMarkRead = ordered.some((m) => !isRead(m));
+      if (hasUnread) box.classList.add(hasMention ? 'dcq-mention' : 'dcq-unread');
+
+      const chLabel = chat.channel
+        ? (chat.channel.name || '') + (chat.channel.guild ? ' · ' + chat.channel.guild : '')
+        : t('w.discord.notInChannel');
+      const titleEl = h('div', 'dcq-title',
+        h('span', 'dcq-mark', icon(chat.channel?.voice ? 'volume-2' : 'message-square')),
+        h('span', 'dcq-chan', chLabel));
+
+      const actions = [];
+      if (canMarkRead && curChanId) {
+        const clr = labelled(h('button', 'dcq-act dcq-clear', icon('check')), t('w.discord.markRead'));
+        clr.addEventListener('click', () => {
+          haptic();
+          // Use Discord's own message timestamps rather than the phone clock so clock skew cannot hide newer messages.
+          const newestTs = rawMsgs.reduce((mx, m) => Math.max(mx, Number(m.ts) || 0), 0);
+          if (newestTs > 0) {
+            saveCleared(curChanId, Math.max(clearedAt, newestTs));
+            seenTs = Math.max(seenTs, newestTs);
+          }
+          for (const m of rawMsgs) if (!(Number(m.ts) > 0) && m.id) clearedIds.add(m.id);
+          render(true);
+        });
+        actions.push(clr);
+      }
+      if (data.chatControl && chat.channel) {
+        const open = labelled(h('button', 'dcq-act dcq-open', icon('external-link')), t('w.discord.openInDiscord'));
+        open.addEventListener('click', openInDiscord);
+        actions.push(open);
+      }
+      const head = h('div', 'dcq-head', titleEl,
+        hasUnread ? h('span', 'dcq-pill', t('w.discord.unread', { n: unreadMsgs.length })) : null,
+        actions.length ? h('div', 'dcq-acts', ...actions) : null);
+
+      if (!chat.channel) {
+        box.replaceChildren(h('div', 'dcq', head, h('div', 'empty', t('w.discord.notInChannel'))));
+        return;
+      }
+
+      const list = h('div', 'dcq-list');
+      if (!visibleMsgs.length) {
+        list.append(h('div', 'empty', t('w.discord.noMessages')));
+      } else {
+        visibleMsgs.forEach((m, i) => {
+          const read = isRead(m);
+          const mention = isMention(m);
+          const author = h('span', 'dcq-author', m.author + (m.bot ? ' 🤖' : ''));
+          if (m.color) author.style.color = m.color;
+          const extra = [m.attachments ? '📎 ' + m.attachments : '', !m.text && m.embed ? '🔗 ' + m.embed : ''].filter(Boolean).join(' · ');
+          const bodyText = m.text || extra;
+          const tm = h('span', 'dcq-time', m.ts ? ago(m.ts) : '');
+          timeEls.push([tm, m.ts]);
+          const row = h('div', 'dcq-msg' + (i === 0 ? ' latest' : '') + (mention ? ' mention' : '') + (read ? ' read' : ''),
+            dcIco(m.avatar && m.authorId && dcImg('user', m.authorId, m.avatar), m.author, 'dcq-av'),
+            h('div', 'dcq-body',
+              h('div', 'dcq-meta', author, tm),
+              bodyText ? h('div', 'dcq-text', bodyText) : null));
+          list.append(row);
+        });
+      }
+      box.replaceChildren(h('div', 'dcq', head, list));
+    };
+
+    let next = 0, chatNext = 0, asking = false, shown = false;
+    const poll = () => {
+      const now = visible();
+      if (now && !shown) { next = 0; chatNext = 0; }
+      shown = now;
+      if (!now) return;
+      if (!asking && Date.now() >= next) {
+        asking = true;
+        load().then(() => { asking = false; next = Date.now() + 5000; render(); });
+      }
+      if (data?.chat && !chatWaiting && Date.now() >= chatNext) {
+        chatNext = Date.now() + 5000;
+        loadChat().then(() => render());
+      }
+    };
+    return {
+      update: (kind) => { if (destroyed) return; poll(); if (kind !== 'fast') render(); },
+      destroy: () => { destroyed = true; },
+    };
+  },
+};
+
+// Discord ping ticker (discord-pings): a compact cycling strip for recent Discord DMs and @mentions from
+// snapshot.notifications, with next and clear controls, persisted clear cutoff, optional message text (off by default),
+// and optional autoHide reflow with a grace period.
+const PING_MAX_AGE = 4 * 3600_000;
+W['discord-pings'] = {
+  needs: ['tick', 'fast'],
+  create(box, { o, page, reflow, w }) {
+    const storeKey = dcStoreKey('dc-pings-clear', page, w);
+    const saved = storeKey ? store.get(storeKey, null) : null;
+    let data = null, lastKey = '', idx = 0, clearedAt = Number(saved?.ts) || 0, lastCycle = Date.now(), destroyed = false;
+    const clearedIds = new Set(Array.isArray(saved?.ids) ? saved.ids : []);
+    const showText = o.text === true;
+    const load = async () => { try { data = await api('/discord'); } catch (_) {} };
+    const hide = (v) => { if (!destroyed && box.hidden !== v) { box.hidden = v; reflow?.(); } };
+    const canHide = o.autoHide === true && !!reflow && !PREVIEW;
+    const GRACE = 3000;
+    let shownAny = false, awaySince = 0;
+    if (canHide) { box.hidden = true; queueMicrotask(() => { if (!destroyed) reflow(); }); }
+
+    const activeItems = () => {
+      const raw = data?.snapshot?.notifications;
+      if (!Array.isArray(raw)) return [];
+      const now = agentClock();
+      const me = data?.snapshot?.user || '';
+      return raw.map((n) => dcParseNote(n, me)).filter((n) => {
+        if (n.ts > 0) return n.ts > clearedAt && (now - n.ts <= PING_MAX_AGE);
+        return !clearedIds.has(n.id);
+      });
+    };
+
+    const renderQuiet = (force) => {
+      const key = 'quiet';
+      if (!force && key === lastKey) return;
+      lastKey = key;
+      hide(false);
+      box.classList.remove('dcp-dm', 'dcp-mention');
+      box.replaceChildren(h('div', 'dcp',
+        h('span', 'dcp-badge', h('span', 'dcp-dot'), h('span', null, en('Discord'))),
+        h('div', 'dcp-track', h('span', 'dcp-quiet', t('w.discord.allClear')))));
+    };
+
+    const render = (force = false) => {
+      if (destroyed) return;
+      const s = data?.snapshot;
+      if (!data || !data.enabled || !s?.connected) {
+        if (canHide) {
+          if (!data) return; // still hidden until the agent answers
+          if (!shownAny) { lastKey = ''; hide(true); return; }
+          awaySince = awaySince || Date.now(); // not ||= : Chromium 80 compatibility
+          if (Date.now() - awaySince < GRACE) return; // keep what is drawn during a short reconnect blip
+          shownAny = false; awaySince = 0; lastKey = ''; hide(true); return;
+        }
+        const msg = !data ? t('w.loading') : !data.enabled ? t('w.discord.turnOn') : (s?.error || t('panel.connecting'));
+        const key = 'empty:' + msg;
+        if (!force && key === lastKey) return;
+        lastKey = key;
+        hide(false);
+        box.classList.remove('dcp-dm', 'dcp-mention');
+        box.replaceChildren(h('div', 'empty', msg));
+        return;
+      }
+
+      const items = activeItems();
+      if (!items.length) {
+        if (canHide) {
+          if (!shownAny) { lastKey = ''; hide(true); return; }
+          awaySince = awaySince || Date.now();
+          if (Date.now() - awaySince < GRACE) { renderQuiet(force); return; }
+          shownAny = false; awaySince = 0; lastKey = ''; hide(true); return;
+        }
+        renderQuiet(force);
+        return;
+      }
+
+      shownAny = true; awaySince = 0;
+      hide(false);
+      idx = ((idx % items.length) + items.length) % items.length;
+      const cur = items[idx];
+      const msgText = showText ? cur.text : '';
+      const key = JSON.stringify([cur.id, idx, items.length, msgText]);
+      if (!force && key === lastKey) return;
+      lastKey = key;
+
+      box.classList.toggle('dcp-mention', cur.mention);
+      box.classList.toggle('dcp-dm', !cur.mention);
+
+      const badgeLabel = cur.mention ? '@' + items.length : t('w.discord.dmCount', { n: items.length });
+      const track = h('div', 'dcp-track' + (msgText ? ' dcp-has-text' : ''),
+        h('span', 'dcp-who', cur.author),
+        cur.channel ? h('span', 'dcp-where', cur.channel) : null,
+        msgText ? h('span', 'dcp-msg', msgText) : null);
+
+      const ctrls = [];
+      if (items.length > 1) {
+        ctrls.push(h('span', 'dcp-idx', `${idx + 1}/${items.length}`));
+        const nextBtn = labelled(h('button', 'dcp-btn', icon('chevron-right')), t('w.discord.nextPing'));
+        nextBtn.addEventListener('click', () => { haptic(); idx = (idx + 1) % items.length; lastCycle = Date.now(); render(true); });
+        ctrls.push(nextBtn);
+      }
+      const clearBtn = labelled(h('button', 'dcp-btn dcp-clear', icon('check')), t('w.discord.clear'));
+      clearBtn.addEventListener('click', () => {
+        haptic();
+        // Use the agent's notification receipt timestamps rather than the phone clock so clock skew cannot hide newer pings.
+        const newestTs = items.reduce((mx, x) => Math.max(mx, x.ts), 0);
+        if (newestTs > 0) clearedAt = Math.max(clearedAt, newestTs);
+        for (const x of items) if (!(x.ts > 0)) clearedIds.add(x.id);
+        if (storeKey) store.set(storeKey, { ts: clearedAt, ids: [...clearedIds].slice(-20) });
+        idx = 0;
+        render(true);
+      });
+      ctrls.push(clearBtn);
+
+      box.replaceChildren(h('div', 'dcp',
+        h('span', 'dcp-badge', h('span', 'dcp-dot'), h('span', null, badgeLabel)),
+        track,
+        h('div', 'dcp-ctrls', ...ctrls)));
+    };
+
+    const visible = () => dcVisible(box, page);
+    let next = 0, asking = false, shown = false;
+    const poll = () => {
+      const now = visible();
+      if (now && !shown) next = 0;
+      shown = now;
+      if (asking || !now || Date.now() < next) return;
+      asking = true;
+      load().then(() => { asking = false; next = Date.now() + 2000; render(); });
+    };
+    return {
+      update: (kind) => {
+        if (destroyed) return;
+        poll();
+        if (kind !== 'fast') {
+          const items = activeItems();
+          if (items.length > 1 && Date.now() - lastCycle >= 5000) {
+            idx = (idx + 1) % items.length;
+            lastCycle = Date.now();
+          }
+          render();
+        } else if (awaySince) {
+          render();
+        }
+      },
+      destroy: () => { destroyed = true; },
+    };
   },
 };
 
@@ -1920,7 +2315,7 @@ W.quotaring = {
   create(box, { o }) {
     const prov = o.provider || 'claude', idx = Number(o.limit) || 0;
     const st = Q_STYLE[String(prov).split('@')[0]] || { color: '#94a3b8', logo: '●' };
-    box.style.setProperty('--q', st.color);
+    box.style.setProperty('--q', document.body.dataset.theme === 'white' ? st.light || 'var(--muted)' : st.color);
     const dial = dialEl(), label = h('div', 'g-label'), sub = h('div', 'g-sub');
     box.append(dial, label, sub);
     let last = 0;
@@ -1929,7 +2324,7 @@ W.quotaring = {
       const l = p?.limits?.[idx];
       if (!l) { dial.set(0, '—'); label.textContent = `${st.logo} ${p?.name || prov}`; sub.textContent = D.quotas ? tp('No data') : tp('Waiting…'); return; }
       const pace = paceInfo(l);
-      dial.style.setProperty('--qc', l.percent >= 95 ? '#ef4444' : l.percent >= 80 ? '#f59e0b' : 'var(--q)');
+      dial.style.setProperty('--qc', l.percent >= 95 ? 'var(--err)' : l.percent >= 80 ? 'var(--warn)' : 'var(--q)');
       dial.set(l.percent, Math.round(l.percent), '%', pace?.elapsed);
       label.textContent = `${st.logo} ${p.name} · ${quotaText(l.label)}`;
       sub.textContent = fmtReset(l.resetsAt); // clock time in the phone's zone and language, then the time left
@@ -1986,7 +2381,7 @@ W.volume = {
 
 // The agent's automation rules: which hold right now, and a button to pause them all for an hour.
 const RULE_WHEN = { 'session-waiting': '✳️', 'session-busy': '⚙️', 'media-playing': '🎵', 'process-running': '🪟', 'mic-in-use': '🎙️', 'camera-in-use': '📷',
-  'obs-live': '🔴', 'calendar-event': '📆', 'cpu-above': '🔥', 'cpu-temp-above': '🌡️', 'phone-battery-temp-above': '🌡️', idle: '🌙', time: '🕙', push: '📡', 'quota-above': '🎯', 'review-requested': '👀',
+  'obs-live': '🔴', 'calendar-event': '📆', 'calendar-soon': '⏰', 'cpu-above': '🔥', 'cpu-temp-above': '🌡️', 'phone-battery-temp-above': '🌡️', idle: '🌙', time: '🕙', push: '📡', 'quota-above': '🎯', 'review-requested': '👀',
   'ci-failed': '❌', 'battery-low': '🔋', 'ping-high': '📶', always: '📅' };
 W.rules = {
   needs: ['state'],
@@ -2079,7 +2474,8 @@ W.nextup = {
         const sameDay = new Date(ev.start).toDateString() === new Date().toDateString();
         when.textContent = cur ? t('w.nowLeft', { dur }) : sameDay || left < 12 * 60 ? t('time.inDur', { dur }) : new Date(ev.start).toLocaleDateString(LOCALE, { weekday: 'long' });
         title.textContent = ev.title;
-        meta.textContent = [`${hm(ev.start)}–${hm(ev.end)}`, ev.location, cur && next ? `then ${next.title} at ${hm(next.start)}` : ''].filter(Boolean).join(' · ');
+        meta.textContent = [`${hm(ev.start)}–${hm(ev.end)}`, ev.location,
+          cur && next ? tpv('then {title} at {time}', { title: next.title, time: hm(next.start) }) : ''].filter(Boolean).join(' · ');
         if (cur) bar.style.width = Math.min(100, ((now - ev.start) / (ev.end - ev.start)) * 100) + '%';
         box.style.setProperty('--nu', ev.color || 'rgb(var(--ambient))');
       },
@@ -2128,7 +2524,7 @@ W.gpu = {
 
         const list = [];
         const mem = gpuMem(g);
-        if (mem) list.push(meter(mem.label === 'VRAM' ? 'VRAM' : tp('GPU memory'), `${r1(mem.used)} / ${Math.round(mem.total)} ${tp('GB')}`, (mem.used / mem.total) * 100));
+        if (mem) list.push(meter(tp(mem.label === 'VRAM' ? 'VRAM' : 'GPU memory'), `${r1(mem.used)} / ${Math.round(mem.total)} ${tp('GB')}`, (mem.used / mem.total) * 100));
         if (!g.integrated && g.sharedTotal && g.sharedUsed != null) list.push(meter(tp('Shared memory'), `${r1(g.sharedUsed)} ${tp('GB')}`, (g.sharedUsed / g.sharedTotal) * 100, '#64748b'));
         if (g.power != null) {
           list.push(meter(tp('Power'), g.powerLimit ? `${Math.round(g.power)} / ${Math.round(g.powerLimit)} ${tp("W")}` : `${Math.round(g.power)} ${tp("W")}`,
@@ -2146,7 +2542,7 @@ W.gpu = {
           g.memClock != null ? tpv('Memory {n} MHz', { n: Math.round(g.memClock) }) : null,
           g.fan != null ? tpv('Fan {n}%', { n: Math.round(g.fan) }) + (g.fanRpm != null ? ' · ' + tpv('{n} rpm', { n: Math.round(g.fanRpm) }) : '')
             : g.fanRpm != null ? tpv('Fan {n} rpm', { n: Math.round(g.fanRpm) }) : null,
-          g.driver ? `Driver ${g.driver}` : null,
+          g.driver ? tpv('Driver {version}', { version: g.driver }) : null,
           g.source ? g.source.split('+').map((x) => GPU_SOURCE[x] || x).join(' + ') : null,
         ].filter(Boolean).map((t) => h('span', 'chip', t)));
       },

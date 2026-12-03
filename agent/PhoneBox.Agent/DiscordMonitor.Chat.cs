@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 namespace PhoneBox.Agent;
 
 public sealed record DiscordChatMessage(string Id, string Author, string? AuthorId, string? Avatar, string? Color, bool Bot,
-    string Text, long Ts, int Attachments, string? Embed);
+    string Text, long Ts, int Attachments, string? Embed, bool Self = false, bool Mention = false);
 public sealed record DiscordChatChannel(string Id, string Name, bool Unread);
 public sealed record DiscordChatServer(string Id, string Name, string? Icon, bool Unread);
 
@@ -34,9 +34,13 @@ public sealed partial class DiscordMonitor
     private volatile string? _meId; // your Discord user id: your own messages don't make a new-message dot
     private readonly SemaphoreSlim _chatSub = new(1, 1); // one (un)subscription at a time, so the list matches what Discord was told
 
-    /// <summary>The chat answers only while its setting is on and a Discord widget is on an enabled page.</summary>
+    /// <summary>The chat answers only while its setting is on and a Discord or Discord Quick View widget is on an enabled page.</summary>
     internal static bool ChatWanted(AgentConfig cfg) =>
-        cfg.Discord is { Enabled: true, Chat: true } && cfg.Widgets(enabledPagesOnly: true).Any(w => w.Type == "discord");
+        cfg.Discord is { Enabled: true, Chat: true } && cfg.Widgets(enabledPagesOnly: true).Any(w => w.Type is "discord" or "discord-chat");
+
+    /// <summary>The bar's chat button opens the Discord widget's chat tab, so it only appears when a Discord widget is on an enabled page.</summary>
+    internal static bool ChatTabWanted(AgentConfig cfg) =>
+        ChatWanted(cfg) && cfg.Widgets(enabledPagesOnly: true).Any(w => w.Type == "discord");
 
     private bool ChatOn => _granted.Contains(ChatScope) && ChatWanted(config.Get());
 
@@ -88,7 +92,7 @@ public sealed partial class DiscordMonitor
     internal void OnChatMessage(JsonNode? data)
     {
         if (!ChatOn || data is not JsonObject d || JsonStr(d["channel_id"]) is not { } channel || d["message"] is not JsonObject m) return;
-        var msg = ParseMessage(m, null);
+        var msg = ParseMessage(m, null, _meId);
         if (msg is null) return;
         lock (_chatLock)
         {
@@ -121,9 +125,11 @@ public sealed partial class DiscordMonitor
     /// <summary>
     /// The chat the phone shows: the chosen channel's last messages and the servers (with a dot when one of their followed
     /// channels has news). With <paramref name="picker"/> the phone shows its channel picker instead: no message is read
-    /// or counted as seen, and <paramref name="guild"/> adds that server's text channels.
+    /// or counted as seen, and <paramref name="guild"/> adds that server's text channels. With <paramref name="peek"/>
+    /// (used by Discord quick view) messages are read without marking the channel seen, so the Discord widget and bar keep
+    /// their new-message dot until the chat tab is opened.
     /// </summary>
-    public async Task<object> ChatAsync(string? guild, bool picker, CancellationToken ct)
+    public async Task<object> ChatAsync(string? guild, bool picker, CancellationToken ct, bool peek = false)
     {
         if (!ChatWanted(config.Get())) return new { enabled = false };
         var snap = _snap;
@@ -147,7 +153,7 @@ public sealed partial class DiscordMonitor
         if (!ChatOn) return new { enabled = false }; // turned off while Discord was answering
         lock (_chatLock)
         {
-            if (messages.Count > 0) _chatSeen[channelId!] = messages[^1].Id; // shown now: seen
+            if (!peek && messages.Count > 0) _chatSeen[channelId!] = messages[^1].Id; // shown in chat tab: seen
             List<DiscordChatServer> servers = [.. _guildText.Where(g => g.Value.Count > 0)
                 .Select(g => new DiscordChatServer(g.Key, g.Value[0].Guild ?? "?", g.Value[0].GuildIcon, g.Value.Any(c => UnreadLocked(c.Id))))];
             // by name: GET_CHANNELS has no order, and the order would need a GET_CHANNEL each, which also returns messages
@@ -179,10 +185,10 @@ public sealed partial class DiscordMonitor
         }
     }
 
-    /// <summary>"Open in Discord": shows the chosen chat in the Discord app on the computer. It needs a Discord widget's Control option: <see cref="DiscordConfig.AllowControl"/> is for the voice actions only.</summary>
+    /// <summary>"Open in Discord": shows the chosen chat in the Discord app on the computer. It needs a Discord or Discord Quick View widget's Control option: <see cref="DiscordConfig.AllowControl"/> is for the voice actions only.</summary>
     public async Task<string?> ChatOpenAsync()
     {
-        if (!WidgetControl(config.Get())) return "controlling Discord is turned off in the widget's settings";
+        if (!ChatOpenControl(config.Get())) return "controlling Discord is turned off in the widget's settings";
         if (!ChatOn) return "the chat is turned off";
         string? id;
         lock (_chatLock) id = _chatChannel;
@@ -192,7 +198,7 @@ public sealed partial class DiscordMonitor
         try
         {
             await Request("SELECT_TEXT_CHANNEL", new JsonObject { ["channel_id"] = id }, null, CancellationToken.None,
-                stillValid: () => WidgetControl(config.Get()) && ChatOn);
+                stillValid: () => ChatOpenControl(config.Get()) && ChatOn);
             return null;
         }
         catch (Exception ex) { return ex.Message; }
@@ -236,7 +242,7 @@ public sealed partial class DiscordMonitor
             var data = await Request("GET_CHANNEL", new JsonObject { ["channel_id"] = channel }, null, ct, stillValid: () => ChatOn);
             var names = new Dictionary<string, string>();
             lock (_chatLock) foreach (var c in _guildText.Values.SelectMany(l => l)) names.TryAdd(c.Id, c.Name);
-            var list = (data?["messages"] as JsonArray ?? []).OfType<JsonObject>().Select(m => ParseMessage(m, names)).OfType<DiscordChatMessage>()
+            var list = (data?["messages"] as JsonArray ?? []).OfType<JsonObject>().Select(m => ParseMessage(m, names, _meId)).OfType<DiscordChatMessage>()
                 .OrderBy(m => ulong.TryParse(m.Id, out var n) ? n : 0).TakeLast(ChatMessages).ToList();
             lock (_chatLock)
             {
@@ -268,11 +274,12 @@ public sealed partial class DiscordMonitor
     [GeneratedRegex(@"<t:(\d+)(?::\w)?>")] private static partial Regex TimeRx();
 
     /// <summary>One message as the phone shows it: plain text with mentions, channels, emoji and timestamps written out.</summary>
-    internal static DiscordChatMessage? ParseMessage(JsonObject m, IReadOnlyDictionary<string, string>? channelNames)
+    internal static DiscordChatMessage? ParseMessage(JsonObject m, IReadOnlyDictionary<string, string>? channelNames, string? meId = null)
     {
         var id = JsonStr(m["id"]);
         if (id is null) return null;
         var author = m["author"] as JsonObject;
+        var authorId = JsonStr(author?["id"]);
         var mentions = (m["mentions"] as JsonArray ?? []).OfType<JsonObject>()
             .Select(u => (Id: JsonStr(u["id"]), Name: JsonStr(u["global_name"]) ?? JsonStr(u["username"])))
             .Where(u => u.Id is not null).GroupBy(u => u.Id!).ToDictionary(g => g.Key, g => g.First().Name ?? "user");
@@ -288,8 +295,10 @@ public sealed partial class DiscordMonitor
         var embed = (m["embeds"] as JsonArray)?.OfType<JsonObject>().Select(e => JsonStr(e["title"]) ?? JsonStr(e["url"])).FirstOrDefault(s => s is not null);
         return new DiscordChatMessage(id,
             JsonStr(m["nick"]) ?? JsonStr(author?["global_name"]) ?? JsonStr(author?["username"]) ?? "?",
-            JsonStr(author?["id"]), JsonStr(author?["avatar"]), JsonStr(m["author_color"]),
+            authorId, JsonStr(author?["avatar"]), JsonStr(m["author_color"]),
             author?["bot"]?.GetValueKind() == System.Text.Json.JsonValueKind.True,
-            text.Length > 2000 ? text[..2000] : text, ts, (m["attachments"] as JsonArray)?.Count ?? 0, embed);
+            text.Length > 2000 ? text[..2000] : text, ts, (m["attachments"] as JsonArray)?.Count ?? 0, embed,
+            Self: meId is not null && authorId == meId,
+            Mention: meId is not null && mentions.ContainsKey(meId));
     }
 }

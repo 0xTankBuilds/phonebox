@@ -3,6 +3,10 @@ namespace PhoneBox.Agent;
 public sealed class ControlDeckConfig
 {
     public bool AllowListening { get; set; }
+    /// <summary>Windows: the output Listen to PC audio captures, by its device id; "" is the system default. It stays
+    /// on this computer.</summary>
+    [System.Text.Json.Serialization.JsonConverter(typeof(LenientStringJsonConverter))]
+    public string ListenDevice { get; set; } = "";
     public bool AllowPower { get; set; }
     public bool AllowOnlineRadioLogos { get; set; }
     /// <summary>
@@ -125,4 +129,25 @@ internal interface IDeckNative : IDisposable
     IReadOnlyList<DeckItem> MidiPorts();
     void Midi(int port, string message, int value);
     IAsyncEnumerable<DeckAudioPacket> Listen(CancellationToken ct);
+    /// <summary>Captures the named output, or the default one for "". A platform that cannot pick refuses a name.</summary>
+    IAsyncEnumerable<DeckAudioPacket> Listen(string? device, CancellationToken ct) =>
+        string.IsNullOrEmpty(device) ? Listen(ct) : throw new ListenDeviceUnavailableException();
 }
+
+internal static class ListenStartup
+{
+    /// <summary>One step of starting a capture. With an output chosen, a failure means that output is not available
+    /// (it can go away right after it was found); without one, and on a cancel, the error stays what it is.</summary>
+    public static T Step<T>(string? device, Func<T> step)
+    {
+        try { return step(); }
+        catch (Exception ex) when (!string.IsNullOrEmpty(device) && ex is not OperationCanceledException)
+        {
+            throw new ListenDeviceUnavailableException(ex);
+        }
+    }
+}
+
+/// <summary>The output chosen for Listen to PC audio is not there (unplugged, disabled, or not an output).</summary>
+public sealed class ListenDeviceUnavailableException(Exception? inner = null)
+    : Exception("The output chosen for Listen to PC audio is not available", inner);

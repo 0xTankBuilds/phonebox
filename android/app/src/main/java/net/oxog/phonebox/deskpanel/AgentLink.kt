@@ -733,15 +733,29 @@ class AgentLink(private val context: Context) {
         val networks = targets.toMap() // looked up once per burst, not for every packet
         return try {
             background.execute {
-                WakePacket.burst(macs, targets.map { it.first }, send = { link, target, packet ->
+                val logged = HashSet<String>() // each kind of failure once per burst, not once per packet
+                val failed = { e: Exception ->
+                    if (logged.add(e.javaClass.name + e.message)) android.util.Log.w("PhoneBox", "wake: a send attempt failed: $e")
+                }
+                val sent = WakePacket.burst(macs, targets.map { it.first }, send = { link, target, packet ->
                     val network = networks.getValue(link)
-                    java.net.DatagramSocket().use {
-                        // inside use: a bind that fails (Wi-Fi gone since the lookup) must still close the socket
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP_MR1) network.bindSocket(it)
-                        it.broadcast = true
-                        it.send(java.net.DatagramPacket(packet, packet.size, target, WakePacket.PORT))
-                    }
-                })
+                    val datagram = java.net.DatagramPacket(packet, packet.size, target, WakePacket.PORT)
+                    WakePacket.sendWithFallback(bound = {
+                        java.net.DatagramSocket().use {
+                            // inside use: a bind that fails (Wi-Fi gone since the lookup) must still close the socket
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP_MR1) network.bindSocket(it)
+                            it.broadcast = true
+                            it.send(datagram)
+                        }
+                    }, fromAddress = {
+                        // bound to the phone's own address on that link: still that network, without Android's network binding
+                        java.net.DatagramSocket(java.net.InetSocketAddress(link.address, 0)).use {
+                            it.broadcast = true
+                            it.send(datagram)
+                        }
+                    }, failed = failed)
+                }, failed = failed)
+                android.util.Log.i("PhoneBox", "wake: $sent packet(s) sent")
             }
             true
         } catch (_: java.util.concurrent.RejectedExecutionException) { false }
@@ -906,8 +920,10 @@ class AgentLink(private val context: Context) {
         val pinned = pinnedFactory(link.fingerprint)
         var problem: PairFailure = PairFailure.Unreachable(link.pc, link.hosts)
         for (host in link.hosts) {
+            var conn: HttpsURLConnection? = null // closed on every way out, a refused code and a wrong certificate included
             try {
                 val c = URL("https://$host:${link.port}/api/pair/claim").openConnection() as HttpsURLConnection
+                conn = c
                 c.instanceFollowRedirects = false
                 c.sslSocketFactory = pinned
                 c.hostnameVerifier = PINNED_HOSTNAME_VERIFIER // identity is the pinned certificate
@@ -944,6 +960,8 @@ class AgentLink(private val context: Context) {
                 problem = PairFailure.WrongCertificate(link.pc)
             } catch (e: Exception) {
                 // try the next address
+            } finally {
+                conn?.disconnect()
             }
         }
         return problem

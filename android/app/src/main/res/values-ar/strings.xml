@@ -50,4 +50,5 @@
     <string name="bridge_last_off">آخر إشعار: مفتاح الإشعارات في Mac متوقف</string>
     <string name="bridge_last_failed">لم يصل آخر إشعار إلى Mac؛ يُحتفظ به لمدة دقيقتين</string>
     <string name="bridge_access_idle">الوصول إلى الإشعارات مسموح، لكن Android لم يبدأ المستمع بعد. افتح هذه الشاشة مرة أخرى أو تحقق من إعداد بطارية PhoneBox.</string>
+    <string name="no_clock_app">لم يُعثر على تطبيق ساعة</string>
 </resources>

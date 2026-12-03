@@ -92,3 +92,10 @@ export function uprightPlace(w) {
   const ww = n(u.w, 1, UPRIGHT_COLS), hh = n(u.h, 1, UPRIGHT_ROWS);
   return { x: n(u.x, 0, UPRIGHT_COLS - ww), y: n(u.y, 0, UPRIGHT_ROWS - hh), w: ww, h: hh };
 }
+
+/** Older configs without the flag include the widget in landscape. */
+export const landscapePlace = (widget) => widget?.landscapeHidden === true ? null : widget;
+
+/** Legacy pages with missing upright places still use automatic packing. */
+export const hasUprightLayout = (page, knownWidget) => page?.upright === true
+  && (page.widgets || []).some((w) => knownWidget(w) && uprightPlace(w));

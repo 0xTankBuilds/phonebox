@@ -32,6 +32,8 @@ private fun filterChecks() {
     check("an ongoing notification (media, download) is skipped", f.decide(info(ongoing = true)) == Decision.SKIP)
     check("a group summary is skipped", f.decide(info(groupSummary = true)) == Decision.SKIP)
     check("a notification with no title and no text is skipped", f.decide(info(title = " ", text = "")) == Decision.SKIP)
+    check("Contacts are for Samsung phones only", NotificationFilter.looksUpCallers("samsung") && NotificationFilter.looksUpCallers("Samsung")
+        && !NotificationFilter.looksUpCallers("Google") && !NotificationFilter.looksUpCallers(null))
     check("a title alone is enough", f.decide(info(title = "Anna", text = "")) == Decision.SEND)
     check("a text alone is enough", f.decide(info(title = "", text = "hello")) == Decision.SEND)
 

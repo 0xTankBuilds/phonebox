@@ -200,6 +200,30 @@ public class RuleTests
         }
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ANotifyRuleAsksForASoundOnlyWhenItsBoxIsTicked(bool sound)
+    {
+        var dir = Path.Combine(Path.GetTempPath(), $"phonebox-rule-sound-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(dir);
+        PushStore? push = null;
+        try
+        {
+            push = new PushStore(Microsoft.Extensions.Logging.Abstractions.NullLogger<PushStore>.Instance, Path.Combine(dir, "push.json"));
+            var engine = NewEngine(new ConfigStore(Path.Combine(dir, "config.json")), push);
+            var seq = push.Seq;
+            engine.Test(new RuleConfig { Id = "r", Name = "R", When = "always", Then = "notify", Sound = sound });
+            // null, not false: an unticked box leaves the choice to the display option
+            Assert.Equal(sound ? JsonValueKind.True : JsonValueKind.Null, push.Since(seq).Single(e => e.Kind == "notify").Data!.Value.GetProperty("sound").ValueKind);
+        }
+        finally
+        {
+            push?.Dispose();
+            Directory.Delete(dir, true);
+        }
+    }
+
     private static RuleEngine NewEngine(ConfigStore cfg, PushStore push) => new(cfg, push,
         new SessionMonitor(Microsoft.Extensions.Logging.Abstractions.NullLogger<SessionMonitor>.Instance),
         new MediaMonitor(Microsoft.Extensions.Logging.Abstractions.NullLogger<MediaMonitor>.Instance),

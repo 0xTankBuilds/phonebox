@@ -75,7 +75,7 @@ public sealed class QuestionPromptTests
             Assert.Null(await ClaudeHook.HandleAsync(Json("\"ping\""), cfg, approvals, sessions, CancellationToken.None));
 
             var editTask = ClaudeHook.HandleAsync(
-                Json("""{"tool_name":"Edit","tool_input":{"path":"src/App.cs","old_string":"oldVal","new_string":"newVal"}}"""),
+                Json("""{"tool_name":"Edit","tool_input":{"old_string":"oldVal","new_string":"newVal"}}"""),
                 cfg, approvals, sessions, CancellationToken.None);
             var approval = Assert.Single(approvals.Snapshot());
             Assert.Contains("oldVal", approval.Detail);

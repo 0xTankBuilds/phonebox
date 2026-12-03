@@ -50,4 +50,5 @@
     <string name="bridge_last_off">Letzte Benachrichtigung: Der Benachrichtigungs-Schalter des Macs ist aus</string>
     <string name="bridge_last_failed">Die letzte Benachrichtigung hat den Mac nicht erreicht; sie wird zwei Minuten aufbewahrt</string>
     <string name="bridge_access_idle">Der Zugriff auf Benachrichtigungen ist erlaubt, aber Android hat den Listener noch nicht gestartet. Öffne diesen Bildschirm erneut oder prüfe die Akku-Einstellung von PhoneBox.</string>
+    <string name="no_clock_app">Keine Uhr-App gefunden</string>
 </resources>

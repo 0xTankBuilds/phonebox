@@ -47,6 +47,45 @@ public static partial class UnixSystem
         return (tot - Kb("MemAvailable"), tot);
     }
 
+    private static (double Used, double Total) _swap;
+    private static long _swapAt;
+
+    /// <summary>(used, total) swap in bytes; (0, 0) when the machine has none.</summary>
+    public static (double Used, double Total) Swap()
+    {
+        if (OperatingSystem.IsMacOS())
+        {
+            if (Environment.TickCount64 - _swapAt < 5000) return _swap;
+            _swapAt = Environment.TickCount64;
+            return _swap = ParseMacSwap(Sh.Run("sysctl", "-n", "vm.swapusage"));
+        }
+        return ParseLinuxSwap(Sh.ReadFile("/proc/meminfo"));
+    }
+
+    /// <summary>Linux: SwapTotal and SwapFree from /proc/meminfo (kB).</summary>
+    internal static (double Used, double Total) ParseLinuxSwap(string? meminfo)
+    {
+        if (string.IsNullOrEmpty(meminfo)) return (0, 0);
+        double Kb(string key) => Regex.Match(meminfo, $@"^{key}:\s+(\d+)", RegexOptions.Multiline) is { Success: true } m ? double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture) * 1024 : 0;
+        var total = Kb("SwapTotal");
+        return total > 0 ? (Math.Max(0, total - Kb("SwapFree")), total) : (0, 0);
+    }
+
+    /// <summary>macOS: "total = 2048.00M  used = 1024.00M  free = 1024.00M  (encrypted)" from sysctl vm.swapusage.</summary>
+    internal static (double Used, double Total) ParseMacSwap(string? text)
+    {
+        if (string.IsNullOrEmpty(text)) return (0, 0);
+        double Bytes(string key)
+        {
+            var m = Regex.Match(text, $@"{key}\s*=\s*([\d.]+)([KMGT])", RegexOptions.CultureInvariant);
+            if (!m.Success) return 0;
+            var unit = m.Groups[2].Value[0] switch { 'K' => 1024d, 'M' => 1024d * 1024, 'G' => 1024d * 1024 * 1024, _ => 1024d * 1024 * 1024 * 1024 };
+            return double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture) * unit;
+        }
+        var total = Bytes("total");
+        return total > 0 ? (Math.Min(Bytes("used"), total), total) : (0, 0);
+    }
+
     public static string CpuName()
     {
         if (OperatingSystem.IsMacOS()) return Sh.Run("sysctl", "-n", "machdep.cpu.brand_string")?.Trim() is { Length: > 0 } n ? n : "CPU";

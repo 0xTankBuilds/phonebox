@@ -50,4 +50,5 @@
     <string name="bridge_last_off">Última notificación: el interruptor de notificaciones del Mac está desactivado</string>
     <string name="bridge_last_failed">La última notificación no llegó al Mac; se conserva dos minutos</string>
     <string name="bridge_access_idle">Se permite el acceso a las notificaciones, pero Android aún no ha iniciado el receptor. Abre esta pantalla de nuevo o revisa el ajuste de batería de PhoneBox.</string>
+    <string name="no_clock_app">No se encontró ninguna app de reloj</string>
 </resources>

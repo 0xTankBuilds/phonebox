@@ -62,6 +62,13 @@ body:not(.has-wallpaper) .page.has-glass::before {
     radial-gradient(45% 55% at 20% 90%, rgba(244, 114, 182, .35), transparent 70%),
     #070a14;
 }
+body[data-theme="white"]:not(.has-wallpaper) .page.has-glass::before {
+  background:
+    radial-gradient(50% 65% at 12% 18%, #dceef9, transparent 70%),
+    radial-gradient(50% 65% at 88% 22%, #eee4fc, transparent 70%),
+    radial-gradient(55% 65% at 70% 95%, #d7f0e9, transparent 70%),
+    var(--bg);
+}
 @media (prefers-reduced-motion: reduce) { .w[data-widget-surface="glass"] .key { transition: none; } }
 /* Keep control surfaces consistent without changing signal meters or round dials. */
 .w.has-widget-radius :is(.deck-channel,.deck-button,.deck-hold,.radio-card,.chip-btn,.sc) {

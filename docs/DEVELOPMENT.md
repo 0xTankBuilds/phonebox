@@ -122,6 +122,20 @@ from the agent) and the widgets in [`widgets/`](../android/app/src/main/assets/w
 (name, size, options) in [`widgets.json`](../agent/PhoneBox.Agent/widgets.json), which drives the settings editor.
 Templates live in [`templates.json`](../agent/PhoneBox.Agent/templates.json).
 
+### Orientation layout compatibility
+
+Pages keep one widget collection. Each widget's top-level `x/y/w/h` is its landscape position and `upright`
+optionally stores its portrait position. A page's `upright: true` enables its custom portrait layout when at least one
+widget has an upright position. `landscapeHidden: true` leaves a widget off landscape. Both layouts share widget
+options and shortcut IDs.
+
+There is no one-time rewrite. An existing page without the new visibility flag retains its previous landscape and automatic
+portrait arrangements, including when the device is locked to portrait or follows its display. Older custom
+portrait layouts keep their places. Both layouts travel through page and settings import/export and backups.
+Missing or invalid values leave the existing layout rules in effect. Older apps ignore `landscapeHidden` and can
+show an upright-only widget on both screens. The editor keeps a free landscape position at the widget's saved size
+when possible, falling back to the top-left corner when no spot fits.
+
 ### Isolated agent runs
 
 To check a development agent beside an installed one, run it with an isolated settings file and port, for example

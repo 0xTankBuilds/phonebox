@@ -69,6 +69,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .check input { accent-color: var(--accent); width: 16px; height: 16px; }
 .ha-row { padding: 8px 0; border-bottom: 1px solid var(--line, rgba(255,255,255,.08)); }
 .ha-row input[type=text] { min-width: 0; }
+.klipper-printer input[type=password] { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; outline: none; }
 #mqttSubs input[aria-invalid="true"] { border-color: var(--danger); }
 
 /* switch */
@@ -145,6 +146,12 @@ textarea { width: 100%; resize: vertical; }
 .pair-qr img { width: min(260px, 100%); aspect-ratio: 1; background: #fff; border-radius: 12px; padding: 6px; }
 .pair-qr.expired img { opacity: .15; }
 .modal-box { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; width: min(1000px, 100%); max-height: 90vh; overflow-y: auto; }
+.changelog { overflow-wrap: anywhere; }
+.changelog h4 { margin: 18px 0 6px; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.changelog h5 { margin: 12px 0 4px; font-size: 13px; }
+.changelog ul { margin: 6px 0; padding-inline-start: 20px; }
+.changelog li { margin: 4px 0; }
+.changelog hr { border: 0; border-top: 1px solid var(--line); margin: 10px 0; }
 .tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
 .tpl { display: flex; flex-direction: column; gap: 4px; text-align: start; padding: 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel-2); cursor: pointer; }
 .tpl:hover { border-color: var(--accent); }
@@ -157,6 +164,7 @@ textarea { width: 100%; resize: vertical; }
 .ex span { color: var(--muted); font-size: 13px; }
 .cmdline { display: block; cursor: copy; white-space: nowrap; overflow-x: auto; padding: 6px 10px; font: 12px/1.5 Consolas, "Cascadia Mono", monospace; }
 table.items { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tbl-scroll { max-width: 100%; overflow-x: auto; }
 table.items td { border-top: 1px solid var(--line); padding: 6px 8px; vertical-align: middle; }
 table.items td.val { font-family: Consolas, monospace; font-size: 12px; max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 1100px) { .pages-layout, .ed-cols { grid-template-columns: 1fr; } #pageTabs { position: static; } }
@@ -199,6 +207,8 @@ table.items td.val { font-family: Consolas, monospace; font-size: 12px; max-widt
   border: 2px solid color-mix(in srgb, var(--k) 45%, transparent); user-select: none;
 }
 .key .ki { font-size: 26px; line-height: 1; }
+/* the picture the user uploaded for the key, in place of the emoji, at the emoji's own size */
+.key .ki img { width: 1em; height: 1em; object-fit: contain; display: block; }
 .key .kl { font-size: 12.5px; font-weight: 500; max-width: 92%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .key.sel { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); }
 .key.add { background: transparent; color: var(--muted); border: 2px dashed var(--line); }
@@ -436,11 +446,54 @@ h2 { font-size: 24px; font-weight: 700; letter-spacing: -.01em; margin-bottom: 6
 nav { gap: 4px; }
 nav a { display: flex; align-items: center; gap: 10px; color: var(--muted); font-weight: 500; }
 nav a::before { content: ""; width: 18px; height: 18px; flex: none; background: currentColor; -webkit-mask: center / contain no-repeat; mask: center / contain no-repeat; }
+/* a setting row is a name and a value: the icon box above belongs to the links back to the old sections only */
+nav a[href^="#s/"]::before { content: none; }
 nav a:hover { color: var(--text); }
 nav a.on { background: color-mix(in srgb, var(--accent) 13%, var(--panel)); border-color: color-mix(in srgb, var(--accent) 38%, var(--line)); color: var(--text); font-weight: 650; box-shadow: none; }
 nav a.on::before { color: var(--accent); }
 .ptab.on { background: color-mix(in srgb, var(--accent) 12%, var(--panel)); border-color: color-mix(in srgb, var(--accent) 38%, var(--line)); box-shadow: none; }
 .ptab.on .pt-num { color: var(--accent); font-weight: 700; }
+/* settings index: the whole list stays on screen while one setting is open */
+.layout { grid-template-columns: 288px minmax(0, 1fr); }
+/* the index is taller than the window: it scrolls inside its column, so opening a setting keeps the list where it was */
+/* the column starts under the sticky header and ends at the window's bottom edge; --hdr-h is the header's measured
+   height, so a taller header on a touch screen pushes the list down instead of covering it */
+#nav { position: sticky; top: var(--hdr-h, 61px); align-self: start; max-height: calc(100vh - var(--hdr-h, 61px) - 24px); overflow-y: auto; overscroll-behavior: contain; }
+.idx-filter { position: relative; margin-bottom: 12px; }
+.idx-filter input { width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; padding-inline-start: 30px; font-size: 13px; }
+.idx-filter input:focus { border-color: var(--accent); }
+.idx-filter .ico { position: absolute; inset-inline-start: 9px; top: 8px; width: 14px; height: 14px; color: var(--muted); }
+.idx-group { margin-bottom: 12px; }
+.idx-title, .idx-sub { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px;
+  border: 0; border-radius: 8px; background: transparent; text-align: start; font: inherit; font-size: 11px; letter-spacing: .07em;
+  text-transform: uppercase; color: var(--muted); font-weight: 700; padding: 4px 10px; cursor: pointer; }
+.idx-title:hover:not(:disabled), .idx-sub:hover:not(:disabled) { background: var(--panel-2); color: var(--text); }
+.idx-title:disabled, .idx-sub:disabled { cursor: default; opacity: 1; }
+@media (pointer: coarse) { .idx-title, .idx-sub { min-height: 44px; } }
+.idx-title::after, .idx-sub::after { content: ''; width: 6px; height: 6px; margin-inline-end: 3px; flex: none;
+  border-right: 1.5px solid; border-bottom: 1.5px solid; transform: rotate(45deg); }
+.idx-title[aria-expanded="false"]::after, .idx-sub[aria-expanded="false"]::after { transform: rotate(-45deg); }
+[dir="rtl"] .idx-title[aria-expanded="false"]::after, [dir="rtl"] .idx-sub[aria-expanded="false"]::after { transform: rotate(135deg); }
+.idx-links[hidden] { display: none; }
+.idx-group a { display: flex; align-items: center; gap: 8px; padding: 5px 10px; font-size: 13px; }
+.idx-group a .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.idx-group a .st { flex: none; font-size: 11px; color: var(--muted); max-width: 92px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.idx-group a[hidden], .idx-group[hidden], .idx-rest[hidden], .idx-rest a[hidden] { display: none; }
+/* focus mode hides through a class, never the hidden attribute: loadInfo() already uses that attribute per system */
+.card.solo-off { display: none; }
+/* the breadcrumb names the area and the setting, so the section's own title and intro would only repeat it */
+body.solo #general > h2, body.solo #general > .lead { display: none; }
+.idx-rest { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.idx-rest a { display: flex; padding: 5px 10px; font-size: 13px; border-radius: 8px; color: var(--text); text-decoration: none; }
+.idx-rest a:hover { background: var(--panel-2); }
+.idx-rest a.on { background: color-mix(in srgb, var(--accent) 13%, var(--panel)); font-weight: 650; }
+#idxEmpty { color: var(--muted); font-size: 12.5px; padding: 2px 10px 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+#idxEmpty[hidden] { display: none; }
+/* a card this system does not have takes its row with it, so the list offers only what opens here */
+#nav a.idx-off { display: none; }
+#crumb { color: var(--muted); font-size: 12.5px; margin: 0 0 6px; }
+#crumb[hidden] { display: none; }
+#crumb b { color: var(--text); font-weight: 600; }
 .card { padding: 18px 20px; border-radius: 16px; }
 .card h3 { font-size: 16px; margin-bottom: 14px; }
 
@@ -482,8 +535,9 @@ nav a.on::before { color: var(--accent); }
 }
 
 @media (max-width: 800px) {
-  .layout { grid-template-columns: 1fr; padding: 16px; }
-  nav { position: static; flex-direction: row; overflow-x: auto; }
+  .layout { grid-template-columns: minmax(0, 1fr); padding: 16px; }
+  #nav { position: static; top: auto; max-height: 45vh; overflow-y: auto; }
+  nav { position: static; flex-direction: column; overflow-y: auto; max-height: 45vh; }
   .grid2 { grid-template-columns: 1fr; }
   .deck { --cols: 3 !important; }
 }
@@ -505,16 +559,17 @@ nav a.on::before { color: var(--accent); }
 </header>
 
 <div class="layout">
-  <nav id="nav">
-    <a href="#pages" class="on" data-i18n="s.nav.pages">Pages</a>
-    <a href="#shortcuts" data-i18n="s.nav.shortcuts">Shortcuts</a>
-    <a href="#rules" data-i18n="s.nav.rules">Rules</a>
-    <a href="#webhooks" data-i18n="s.nav.webhooks">Webhooks</a>
-    <a href="#general" data-i18n="s.nav.general">General</a>
-    <a href="#advanced" data-i18n="s.nav.advanced">Advanced</a>
+  <nav id="nav" aria-label="Settings" data-i18n-aria="s.idx.nav">
+    <div class="idx-filter">
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input type="search" id="idxFilter" data-i18n-placeholder="s.idx.filter" data-i18n-title="s.idx.filter" placeholder="Filter settings" title="Filter settings">
+    </div>
+    <div id="idxList"></div>
+    <p id="idxEmpty" hidden><span data-i18n="s.idx.empty">No setting matches</span><button class="btn sm" id="idxClear" data-i18n="s.idx.clear">Clear</button></p>
   </nav>
 
   <main>
+    <p id="crumb" hidden></p>
     <section id="pages" class="on">
       <h2 data-i18n="s.nav.pages">Pages</h2>
       <p class="lead" data-i18n="s.pages.lead">Each page is a 12 × 6 grid of widgets. Pick a page on the left, arrange its widgets on the phone below and set their options.
@@ -584,11 +639,11 @@ nav a.on::before { color: var(--accent); }
 
     <section id="general">
       <h2 data-i18n="s.nav.general">General</h2>
-      <div class="card" id="appearanceSettings"></div>
-      <div class="card" id="controlSettings"></div>
+      <div class="card" data-area="system" id="appearanceSettings"></div>
+      <div class="card" data-area="system" id="controlSettings"></div>
       <p class="lead" data-i18n="s.general.lead">Weather, night mode, display behaviour and the phone connection.</p>
 
-      <div class="card">
+      <div class="card" data-status="weather.city" data-area="data">
         <h3 data-i18n="s.weather.title">Weather</h3>
         <div class="field">
           <label data-i18n="s.weather.searchCity">Search for a city</label>
@@ -620,7 +675,7 @@ nav a.on::before { color: var(--accent); }
         <p class="hint" style="margin:8px 0 0" data-i18n="s.weather.openMeteoHint">The phone asks Open-Meteo for this location only while a page has a widget that uses the weather (weather, forecast, sun &amp; moon, a clock with its weather line, Custom HTML).</p>
       </div>
 
-      <div class="card">
+      <div class="card" data-area="data">
         <h3 data-i18n="s.ping.title">Ping</h3>
         <div class="field"><label data-i18n="s.ping.label">Host pinged every 5 seconds for the ping metric and the "ping high" rule (empty = off)</label>
           <input type="text" data-bind="ping.host" placeholder="off" spellcheck="false" autocomplete="off"></div>
@@ -629,7 +684,7 @@ nav a.on::before { color: var(--accent); }
           <span class="hint" data-i18n="s.net.hint">None ticked = automatic (the connected Ethernet and Wi-Fi adapters). With a VPN that carries the same traffic, or a reading that looks too high, tick only the adapter you use.</span></div>
       </div>
 
-      <div class="card">
+      <div class="card" data-area="data">
         <h3 data-i18n="s.stocks.title">Stock watchlist</h3>
         <div class="field"><label for="stockSymbols" data-i18n="s.stocks.symbols">Symbols (one per line, up to 20)</label>
           <textarea id="stockSymbols" data-bind="stocks" data-type="stock-symbols" rows="3" spellcheck="false" placeholder="sh000001&#10;hk00700&#10;usaapl"></textarea>
@@ -637,7 +692,7 @@ nav a.on::before { color: var(--accent); }
         </div>
       </div>
 
-      <div class="card">
+      <div class="card" data-area="data">
         <h3 data-i18n="s.calendars.title">Calendars</h3>
         <p class="hint" style="margin:0 0 12px" data-i18n-html="s.cal.hint">For the <b>Agenda</b> widget and calendar rules. Paste an iCalendar (ICS) address:
           Google Calendar › Settings › your calendar › <i>Secret address in iCal format</i>; Outlook › Settings › Calendar › Shared calendars ›
@@ -646,7 +701,7 @@ nav a.on::before { color: var(--accent); }
         <button class="btn sm" id="calAdd" data-i18n="s.calendars.add">＋ Add a calendar</button>
       </div>
 
-      <div class="card">
+      <div class="card" data-area="data">
         <h3 data-i18n="s.photos.title">Photo frame</h3>
         <div class="field"><label data-i18n="s.photos.source">Photos from</label>
           <select id="photosSource" data-bind="photos.source"><option value="folder" data-i18n="s.photos.sourceFolder">A folder on this computer</option><option value="immich" data-i18n="s.photos.sourceImmich">An Immich album</option></select></div>
@@ -668,7 +723,7 @@ nav a.on::before { color: var(--accent); }
         </div>
       </div>
 
-      <div class="card">
+      <div class="card" data-area="data">
         <h3 data-i18n="s.feeds.title">News feeds</h3>
         <p class="hint" style="margin:0 0 12px" data-i18n="s.feeds.hint">RSS or Atom feeds for the News feeds widget. This computer fetches each one at most every 15 minutes, only while a page shows a News feeds widget; the addresses stay here.</p>
         <div id="feedList"></div>
@@ -676,7 +731,7 @@ nav a.on::before { color: var(--accent); }
         <button class="btn sm" id="feedImport" style="margin-left:6px" data-i18n="s.feeds.import">＋ Import feeds (OPML / bulk)</button>
       </div>
 
-      <div class="card">
+      <div class="card" data-area="data">
         <h3 data-i18n="s.camera.title">Cameras</h3>
         <p class="hint" style="margin:0 0 12px" data-i18n="s.camera.hint">IP cameras for the Camera widget: a name and the camera’s RTSP address (rtsp://user:password@address:554/…, from its manual or app). This computer pulls a camera with ffmpeg only while a Camera widget shows it, and sends the phone a few pictures a second (set next to each camera). The addresses stay on this computer, but while a camera runs they are visible in its process list.</p>
         <div class="field"><label data-i18n="s.camera.ffmpeg">ffmpeg (full path; empty = find it in PATH)</label>
@@ -685,14 +740,14 @@ nav a.on::before { color: var(--accent); }
         <button class="btn sm" id="cameraAdd" data-i18n="s.camera.add">＋ Add a camera</button>
       </div>
 
-      <div class="card">
+      <div class="card" data-area="connections">
         <h3 data-i18n="s.console.title">App console</h3>
         <p class="hint" style="margin:0 0 12px" data-i18n="s.console.hint">Keys and a dial for the App console widget, per app: the widget shows the keys of the app in front on this computer and sends them only to that app. Apps are process names, as in Task Manager's Details tab (photoshop, gimp-2.10). One key per line, a label then the keys: Undo = ctrl+z. Windows only; the keys stay on this computer.</p>
         <div id="consoleList"></div>
         <button class="btn sm" id="consoleAdd" data-i18n="s.console.add">＋ Add an app</button>
       </div>
 
-      <div class="card">
+      <div class="card" data-area="connections">
         <h3 data-i18n="s.ha.title">Home Assistant</h3>
         <p class="hint" style="margin:0 0 12px" data-i18n-html="s.ha.tokenHint">For the <b>Home Assistant</b> widget. Create a token in Home Assistant › your profile › Security ›
           <i>Long-lived access tokens</i>. The token stays on this computer; the phone only sees the entities its widgets list.
@@ -704,7 +759,7 @@ nav a.on::before { color: var(--accent); }
         <div class="row"><button class="btn sm" id="haTest" data-i18n="s.test">Test</button><span class="hint" id="haState"></span></div>
       </div>
 
-      <div class="card" id="mqttCard">
+      <div class="card" data-status="mqtt.enabled" data-area="connections" id="mqttCard">
         <h3>MQTT</h3>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="mqtt.enabled" aria-labelledby="mqttEnabledLabel"><span></span></label> <span id="mqttEnabledLabel" data-i18n="s.mqtt.enable">Connect to an MQTT broker</span></div>
         <p class="hint" style="margin:0 0 12px" data-i18n="s.mqtt.hint">The agent holds the connection. The phone never gets the broker's address, user name, password or topics. The broker can be on the internet, and then it sees this computer's address and the topics you subscribe and publish to. The agent publishes only the actions below, when an MQTT widget allowed to control them asks; the last will, if you set one, is published by the broker when the connection is lost.</p>
@@ -743,7 +798,7 @@ nav a.on::before { color: var(--accent); }
         <div class="row"><button class="btn sm" id="mqttTest" data-i18n="s.test">Test</button><span class="hint" id="mqttState" role="status"></span></div>
       </div>
 
-      <div class="card">
+      <div class="card" data-status="discord.enabled" data-area="connections">
         <h3 data-i18n="s.discord.title">Discord</h3>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="discord.enabled"><span></span></label> <span data-i18n="s.discord.enable">Connect to the Discord app on this PC (for the Discord widget)</span></div>
         <p class="hint" style="margin:0 0 12px" data-i18n="s.discord.hint">Create an application at discord.com/developers/applications, add the redirect http://127.0.0.1 under OAuth2, and copy its client ID and secret here. Discord asks you to approve PhoneBox once. If it refuses the login, add your account under the application's App Testers. Step by step: docs/DISCORD.md.</p>
@@ -756,10 +811,10 @@ nav a.on::before { color: var(--accent); }
         <div class="row" style="margin:12px 0 4px"><label class="switch"><input type="checkbox" data-bind="discord.screenShare" aria-labelledby="discordScreenShareLabel"><span></span></label> <span id="discordScreenShareLabel" data-i18n="s.discord.screenShare">Start and stop Discord screen shares from the phone</span></div>
         <p class="hint" style="margin:0" data-i18n="s.discord.screenShareHint">Asks Discord for permission to start screen shares, so Discord asks you to approve PhoneBox once more. While the share view is open on the phone, PhoneBox lists the apps with a window on this computer (names only). Discord decides what it can share directly; for anything else use its picker on the computer. Also needs a Discord widget with Control on.</p>
         <div class="row" style="margin:12px 0 4px"><label class="switch"><input type="checkbox" data-bind="discord.chat" aria-labelledby="discordChatLabel"><span></span></label> <span id="discordChatLabel" data-i18n="s.discord.chat">Show Discord chat and new-message dots on the phone (read-only)</span></div>
-        <p class="hint" style="margin:0" data-i18n="s.discord.chatHint">Sends the text of the channels you open in the widget to the phone. Asks Discord for permission to read messages, so Discord asks you to approve PhoneBox once more. The text stays in memory only (never in a file or the log) and is gone when Discord disconnects or this is turned off. If you decline, only the chat stays off.</p>
+        <p class="hint" style="margin:0" data-i18n="s.discord.chatHint">Sends the text of the channels you open in the Discord widget — and, while a Discord quick view widget is on screen, the chosen chat or your active voice channel or call — to the phone. Asks Discord for permission to read messages, so Discord asks you to approve PhoneBox once more. The text stays in memory only (never in a file or the log) and is gone when Discord disconnects or this is turned off. If you decline, only the chat stays off.</p>
       </div>
 
-      <div class="card">
+      <div class="card" data-status="steam.enabled" data-area="connections">
         <h3 data-i18n="s.steam.title">Steam</h3>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="steam.enabled" aria-labelledby="steamEnabledLabel"><span></span></label> <span id="steamEnabledLabel" data-i18n="s.steam.enable">Connect Steam (for the Steam friends widget)</span></div>
         <p class="hint" style="margin:0 0 12px" data-i18n="s.steam.hint">Create a user Web API key at steamcommunity.com/dev/apikey and enter your SteamID64 or profile URL. Custom profile names are resolved when saved; only the SteamID64 is stored. Your profile's friend list must be visible to this API key for GetFriendList; make Game details public to show games. The key stays on this computer. Step by step: docs/STEAM.md.</p>
@@ -769,7 +824,34 @@ nav a.on::before { color: var(--accent); }
         </div>
       </div>
 
-      <div class="card">
+      <div class="card" data-status="slack.enabled" data-area="connections">
+        <h3 data-i18n="s.slack.title">Slack</h3>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="slack.enabled" aria-labelledby="slackEnabledLabel"><span></span></label> <span id="slackEnabledLabel" data-i18n="s.slack.enable">Connect Slack (for the Slack widget)</span></div>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.slack.hint">Create a Slack app of your own from the manifest in docs/SLACK.md, install it to your workspace and paste its User OAuth Token (it starts with xoxp-). The token is write-only: this page never shows it again. It stays on this computer, goes only to slack.com and never to the phone or the log. Step by step: docs/SLACK.md.</p>
+        <div class="grid2">
+          <div class="field"><label for="slackToken" data-i18n="s.slack.token">User OAuth Token</label><input id="slackToken" type="password" autocomplete="new-password" spellcheck="false" placeholder="xoxp-…">
+            <button class="btn sm" id="slackTokenRemove" data-i18n="s.slack.removeToken" hidden>Remove the saved token</button></div>
+        </div>
+        <p id="slackScopes" hidden role="status" style="margin:8px 0 0;font-size:13px;color:var(--warn)"></p>
+      </div>
+
+      <div class="card" data-status="klipper.enabled" data-area="connections" id="klipperCard">
+        <h3 data-i18n="s.klipper.title">Klipper printers</h3>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="klipper.enabled" aria-labelledby="klipperEnabledLabel"><span></span></label> <span id="klipperEnabledLabel" data-i18n="s.klipper.enable">Read Klipper printers (for the Klipper printer widget)</span></div>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.klipper.hint">For printers that run Klipper with Moonraker, such as the Snapmaker U1. The agent only reads each printer's state over your local network, only while a widget shows it; it never sends G-code, so it cannot start, stop or change a print. Enter the IP address (port 7125 unless you changed it) and press Test. An API key is needed only when Moonraker asks for one; it never reaches the phone. See docs/KLIPPER.md.</p>
+        <div id="klipperPrinters"></div>
+        <button class="btn sm" id="klipperAdd" data-i18n="s.klipper.add">＋ Add a printer</button>
+      </div>
+
+      <div class="card" data-status="bambu.enabled" data-area="connections" id="bambuCard">
+        <h3 data-i18n="s.bambu.title">Bambu Lab printers</h3>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="bambu.enabled" aria-labelledby="bambuEnabledLabel"><span></span></label> <span id="bambuEnabledLabel" data-i18n="s.bambu.enable">Connect to Bambu Lab printers (for the Bambu Lab printer widget)</span></div>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.bambu.hint">The agent reads each printer's reports over your local network. It never starts, stops or changes a print, and nothing goes to Bambu's cloud. Enter the IP address, the serial number and the LAN access code from the printer's screen, then press Test to pin the printer's certificate. The access code never reaches the phone. See docs/BAMBU.md.</p>
+        <div id="bambuPrinters"></div>
+        <button class="btn sm" id="bambuAdd" data-i18n="s.bambu.add">＋ Add a printer</button>
+      </div>
+
+      <div class="card" data-status="obs.enabled" data-area="connections">
         <h3 data-i18n="s.obs.title">OBS Studio</h3>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="obs.enabled"><span></span></label> <span data-i18n-html="s.obs.enable">Connect to OBS (for the <b>OBS</b> widget, the On air widget and rules)</span></div>
         <p class="hint" style="margin:0 0 12px" data-i18n-html="s.obs.hint">In OBS: Tools › WebSocket Server Settings › <i>Enable WebSocket server</i>; copy the password from <i>Show Connect Info</i>.</p>
@@ -780,7 +862,7 @@ nav a.on::before { color: var(--accent); }
         <div class="row"><button class="btn sm" id="obsTest" data-i18n="s.test">Test</button><span class="hint" id="obsState"></span></div>
       </div>
 
-      <div class="card" id="phoneMicCard">
+      <div class="card" data-status="phoneMic.enabled" data-area="device" id="phoneMicCard">
         <h3 data-i18n="s.phoneMic.title">Phone mic</h3>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="phoneMic.enabled" aria-labelledby="phoneMicEnabledLabel"><span></span></label> <span id="phoneMicEnabledLabel" data-i18n="s.phoneMic.enable">Use the phone's microphone as a computer microphone</span></div>
         <div class="row" style="margin-bottom:8px"><button class="btn sm" id="phoneMicSetup" data-setup="/api/phone-mic/setup" data-i18n="s.phoneMic.setup">Set up</button><span class="hint" id="phoneMicSetupState" aria-live="polite"></span></div>
@@ -790,7 +872,7 @@ nav a.on::before { color: var(--accent); }
         <p class="hint" style="margin:6px 0 0" data-i18n="s.phoneMic.muteNote">Mute only silences the mic on this computer; while the phone mic is on, the phone keeps recording. Turn it off to stop recording.</p>
       </div>
 
-      <div class="card">
+      <div class="card" data-status="night.enabled" data-area="device">
         <h3 data-i18n="s.night.title">Night mode</h3>
         <div class="row" style="margin-bottom:12px"><label class="switch"><input type="checkbox" data-bind="night.enabled"><span></span></label> <span data-i18n="s.night.enable">Dim the screen at night and show only the clock</span></div>
         <div class="grid2">
@@ -800,18 +882,25 @@ nav a.on::before { color: var(--accent); }
           </div>
           <div class="field"><label><span data-i18n="s.night.brightness">Night brightness: </span><span id="nbv"></span></label><input type="range" min="0.01" max="0.3" step="0.01" data-bind="night.brightness" data-type="num"></div>
         </div>
+        <div class="grid2" style="margin-top:12px">
+          <div class="field"><label for="nightTorch" data-i18n="s.night.torch">Flashlight on the night screen</label>
+            <select id="nightTorch" data-bind="night.torch"><option value="off" data-i18n="s.night.torch.off">Off</option><option value="flash" data-i18n="s.night.torch.flash">Phone flash (white screen if it has none)</option><option value="screen" data-i18n="s.night.torch.screen">White screen</option></select></div>
+          <div class="field"><label for="nightTorchMin" data-i18n="s.night.torchMin">Turn it off after (minutes)</label>
+            <select id="nightTorchMin" data-bind="night.torchMin" data-type="int"><option value="1">1</option><option value="5">5</option><option value="15">15</option></select></div>
+        </div>
       </div>
 
-      <div class="card">
+      <div class="card" data-area="device">
         <h3 data-i18n="s.display.title">Display</h3>
         <div class="row" style="gap:16px;margin-bottom:12px;align-items:flex-end;flex-wrap:wrap">
           <div class="field" style="margin:0"><label data-i18n="lang.label">Language</label>
             <select data-bind="display.language" id="displayLangSel"></select></div>
           <div class="field" style="margin:0"><label data-i18n="s.display.theme">Theme</label>
-            <select data-bind="display.theme"><option value="default" data-i18n="s.display.theme.default">Default</option><option value="amoled" data-i18n="s.display.theme.amoled">AMOLED black</option><option value="midnight" data-i18n="s.display.theme.midnight">Midnight blue</option><option value="warm" data-i18n="s.display.theme.warm">Warm</option><option value="graphite" data-i18n="s.display.theme.graphite">Graphite</option></select></div>
+            <select data-bind="display.theme"><option value="default" data-i18n="s.display.theme.default">Default</option><option value="amoled" data-i18n="s.display.theme.amoled">AMOLED black</option><option value="midnight" data-i18n="s.display.theme.midnight">Midnight blue</option><option value="warm" data-i18n="s.display.theme.warm">Warm</option><option value="graphite" data-i18n="s.display.theme.graphite">Graphite</option><option value="white" data-i18n="s.display.theme.white">White</option></select></div>
           <div class="field" style="margin:0"><label data-i18n="s.display.accent">Accent colour</label><input type="color" data-bind="display.accent" style="width:56px;height:36px;padding:2px"></div>
           <label class="check" style="margin-bottom:8px"><input type="checkbox" data-bind="display.artTint"> <span data-i18n="s.display.artTint">Tint the background with the album art</span></label>
         </div>
+        <label class="check" style="margin-bottom:12px"><input type="checkbox" data-bind="display.eInk"> <span data-i18n="s.display.eInk">E-ink screen</span></label>
         <div class="field" style="max-width:640px"><label data-i18n="s.display.wallpaper">Wallpaper</label>
           <div class="row" style="align-items:center;gap:8px;flex-wrap:wrap">
             <img id="wallpaperPreview" alt="" style="width:96px;height:54px;object-fit:cover;border-radius:6px;border:1px solid var(--line);display:none">
@@ -850,6 +939,7 @@ nav a.on::before { color: var(--accent); }
         <label class="check"><input type="checkbox" data-bind="display.finishToast"> <span data-i18n="s.display.finishToast">Show a message when a session finishes</span></label>
         <label class="check"><input type="checkbox" data-bind="display.finishSound"> <span data-i18n="s.display.finishSound">Sound when a session finishes</span></label>
         <label class="check"><input type="checkbox" data-bind="display.approvalSound"> <span data-i18n="s.display.approvalSound">Sound when a permission prompt appears</span></label>
+        <label class="check"><input type="checkbox" data-bind="display.notifySound"> <span data-i18n="s.display.notifySound">Sound when a notification arrives</span></label>
         <div class="field" style="max-width:420px"><label data-i18n="s.display.finishSoundVolume">Sound volume (% of the phone's media volume)</label><input type="number" min="10" max="100" data-bind="display.finishSoundVolume" data-type="int"></div>
         <label class="check"><input type="checkbox" data-bind="display.volumeKeys"> <span data-i18n="s.display.volumeKeys">The phone's volume keys switch pages</span></label>
         <label class="check"><input type="checkbox" data-bind="display.autoBrightness"> <span data-i18n="s.display.autoBrightness">Brightness follows the room (light sensor)</span></label>
@@ -867,7 +957,7 @@ nav a.on::before { color: var(--accent); }
         <span class="hint" data-i18n="s.display.pageBarHint">The page bar shows each page's icon and name; tap one to go there. Always shown, it takes a strip of the screen and the pages get a little smaller.</span>
       </div>
 
-      <div class="card">
+      <div class="card" data-status="display.pixelShift" data-area="device">
         <h3 data-i18n="s.oled.title">OLED burn-in protection</h3>
         <p class="hint" style="margin:0 0 12px" data-i18n="s.oled.lead">For OLED screens that show the same page for hours. The AMOLED black theme and the night screen help too.</p>
         <label class="check"><input type="checkbox" data-bind="display.pixelShift"> <span data-i18n="s.oled.pixelShift">Move the panel by a few pixels every 2 minutes, and the night clock around the screen</span></label>
@@ -875,7 +965,7 @@ nav a.on::before { color: var(--accent); }
           <span class="hint" data-i18n="s.oled.idleDimHint">A touch brightens it again without pressing anything; so do a page switch, a notification and a permission prompt.</span></div>
       </div>
 
-      <div class="card">
+      <div class="card" data-area="device">
         <h3 data-i18n="s.pageSwitch.title">Page switching</h3>
         <p class="hint" style="margin:0 0 12px" data-i18n="s.pageSwitch.lead">How rules, webhooks and the idle return change the page. Instead of jumping, the phone shows “Claude needs me — switching to AI in 3…” with Stay and Go now, then fades over. It never pulls a page away while you are using the panel, and rules that fire one after another wait their turn instead of bouncing the screen back and forth.</p>
         <div class="grid2">
@@ -888,10 +978,17 @@ nav a.on::before { color: var(--accent); }
           <div class="field"><label data-i18n="s.pageSwitch.minDwell">At least (seconds between two automatic switches)</label><input type="number" min="0" max="600" data-bind="display.minDwellSec" data-type="int"></div>
           <div class="field"><label data-i18n="s.pageSwitch.holdMax">A rule keeps its page at most (minutes, 0 = while it lasts)</label><input type="number" min="0" max="1440" data-bind="display.holdMaxMin" data-type="int">
             <span class="hint" data-i18n="s.pageSwitch.holdMaxHint">After that the panel goes home when nobody touches it.</span></div>
+          <div class="field"><label class="check"><input type="checkbox" id="rotationEnabledChk" onchange="setRotationEnabled(this.checked)"> <span data-i18n="s.pageSwitch.rotation">Rotate through the pages automatically</span></label>
+            <span class="hint" data-i18n="s.pageSwitch.rotationHint">Steps through the enabled pages every few seconds. A rule holding its page still wins while it lasts, and the phone still waits until you stop touching it. While it rotates, the panel stays on its pages instead of going home.</span></div>
+          <div class="field"><label data-i18n="s.pageSwitch.rotationSec">Rotate every (seconds, minimum 5)</label><input type="number" min="5" max="3600" data-bind="display.rotationSec" data-type="int">
+            <span class="hint" data-i18n="s.pageSwitch.rotationSecHint">Below “At least (seconds between two automatic switches)” the phone paces the steps itself.</span></div>
+          <div class="field"><label data-i18n="s.pageSwitch.rotationPages">Pages in the rotation</label>
+            <div id="rotationPages" class="row" style="flex-wrap:wrap;gap:4px 14px"></div>
+            <span class="hint" data-i18n="s.pageSwitch.rotationPagesHint">Only these pages cycle on their own; the rest stay one swipe away. Check them all to rotate through every enabled page.</span></div>
         </div>
       </div>
 
-      <div class="card">
+      <div class="card" data-area="device">
         <h3 data-i18n="s.kiosk.title">Kiosk</h3>
         <p class="hint" style="margin:0 0 12px" data-i18n="s.kiosk.lead">Keep the phone on the panel. Neither needs root.</p>
         <label class="check"><input type="checkbox" data-bind="display.pin"> <span data-i18n="s.kiosk.pin">Pin the panel: Home and Recents stay on it (Android asks once; hold Back and Overview together to unpin)</span></label>
@@ -903,7 +1000,7 @@ nav a.on::before { color: var(--accent); }
         <label class="check"><input type="checkbox" data-bind="display.lockPhoneWithShortcut"> <span data-i18n="s.kiosk.lockPhoneWithShortcut">Sleep the phone with the Lock shortcut: also turn the phone screen off whenever the Lock shortcut is run (ADB required)</span></label>
       </div>
 
-      <div class="card">
+      <div class="card" data-status="charge.enabled" data-area="device">
         <h3 data-i18n="s.battery.title">Battery care</h3>
         <p class="hint" style="margin:0 0 12px"><span data-i18n="s.battery.leadHead">A phone that is plugged in all the time wears its battery out. PhoneBox can keep it between two</span>
           <span data-i18n="s.battery.leadMid">levels by switching the phone's power on and off. Phones cannot stop charging by themselves without root, so the power is switched</span>
@@ -920,42 +1017,44 @@ nav a.on::before { color: var(--accent); }
         </div>
         <div class="row" style="gap:8px"><button class="btn sm" onclick="chargeTest('off')" data-i18n="s.battery.testOff">Test: power off</button><button class="btn sm" onclick="chargeTest('on')" data-i18n="s.battery.testOn">Test: power on</button>
           <span class="hint" id="chargeState"></span></div>
+        <label class="check"><input type="checkbox" data-bind="charge.reminders"> <span data-i18n="s.battery.reminders">USB battery reminders</span></label>
+        <label class="check"><input type="checkbox" data-bind="charge.reminderAutoDismiss"> <span data-i18n="s.battery.reminderAutoDismiss">Dismiss reminders after three seconds</span></label>
       </div>
 
-      <div class="card" id="deviceBatteriesCard">
+      <div class="card" data-status="batteries.corsair" data-area="device" id="deviceBatteriesCard">
         <h3 data-i18n="s.devBatteries.title">Device batteries</h3>
         <p class="hint" style="margin:0 0 12px" data-i18n="s.devBatteries.corsairHint">Show Corsair wireless headsets, mice and keyboards on the Device batteries widget (off by default). PhoneBox then asks their USB receiver, or the device on its cable, for the battery level and charging state. Nothing is changed on the device, and iCUE keeps working.</p>
         <div class="row"><label class="switch"><input type="checkbox" data-bind="batteries.corsair" aria-labelledby="corsairBatteriesLabel"><span></span></label> <span id="corsairBatteriesLabel" data-i18n="s.devBatteries.corsair">Read Corsair device batteries</span></div>
       </div>
 
-      <div class="card">
+      <div class="card" data-status="cursor.sessions" data-area="ai">
         <h3 data-i18n="s.cursor.title">Cursor sessions</h3>
         <p class="hint" style="margin:0 0 12px" data-i18n="s.cursor.hint">Show recent Cursor agent chats on the AI sessions widget (off by default). Only the last message's role is kept; chat text is never shown, stored or sent. Project names use the folder basename from Cursor's workspaceStorage.</p>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="cursor.sessions"><span></span></label> <span data-i18n="s.cursor.sessions">Show Cursor sessions</span></div>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="cursor.watchWsl" aria-labelledby="cursorWatchWslLabel"><span></span></label> <span id="cursorWatchWslLabel" data-i18n="s.cursor.watchWsl">Also watch Cursor in WSL (projects opened with Remote - WSL; a stopped distro is never started for this)</span></div>
       </div>
 
-      <div class="card">
+      <div class="card" data-status="pi.sessions" data-area="ai">
         <h3 data-i18n="s.pi.title">Pi sessions</h3>
         <p class="hint" style="margin:0 0 12px" data-i18n="s.pi.hint">Show recent Pi agent sessions on the AI sessions widget (off by default). Only session metadata and token counters are kept; prompts, replies and tool arguments are never shown, stored or sent.</p>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="pi.sessions" aria-labelledby="piSessionsLabel"><span></span></label> <span id="piSessionsLabel" data-i18n="s.pi.sessions">Show Pi sessions</span></div>
         <label class="check"><input type="checkbox" data-bind="pi.shareSessionTitles"> <span data-i18n="s.pi.shareSessionTitles">Show Pi session titles on the phone (Pi writes a title for each session)</span></label>
       </div>
-      <div class="card">
+      <div class="card" data-status="gentleShell.sessions" data-area="ai">
         <h3 data-i18n="s.gentleShell.title">Gentle Shell sessions</h3>
         <p class="hint" style="margin:0 0 12px" data-i18n="s.gentleShell.hint">Show recent Gentle Shell sessions on the AI sessions widget (off by default). Gentle Shell keeps its own agent folder (~/.gentle-shell/agent), so its sessions are listed as their own entry next to Pi's. Only session metadata and token counters are kept; prompts, replies and tool arguments are never shown, stored or sent. (One entry when Pi is pointed at that same folder.)</p>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="gentleShell.sessions" aria-labelledby="gentleShellSessionsLabel"><span></span></label> <span id="gentleShellSessionsLabel" data-i18n="s.gentleShell.sessions">Show Gentle Shell sessions</span></div>
         <label class="check"><input type="checkbox" data-bind="gentleShell.shareSessionTitles"> <span data-i18n="s.gentleShell.shareSessionTitles">Show Gentle Shell session titles on the phone (Gentle Shell writes a title for each session)</span></label>
       </div>
 
-      <div class="card">
+      <div class="card" data-status="antigravity.sessions" data-area="ai">
         <h3 data-i18n="s.antigravity.title">Antigravity sessions</h3>
         <p class="hint" style="margin:0 0 12px" data-i18n="s.antigravity.hint">Show recent Antigravity chats on the AI sessions widget (off by default). Only step metadata and token counters are kept; prompts, replies and tool arguments are never shown, stored or sent.</p>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="antigravity.sessions" aria-labelledby="antigravitySessionsLabel"><span></span></label> <span id="antigravitySessionsLabel" data-i18n="s.antigravity.sessions">Show Antigravity sessions</span></div>
         <label class="check"><input type="checkbox" data-bind="antigravity.shareSessionTitles"> <span data-i18n="s.antigravity.shareSessionTitles">Show Antigravity chat titles on the phone (Antigravity draws them from the conversation)</span></label>
       </div>
 
-      <div class="card" id="bridgeCard" style="display:none">
+      <div class="card" data-area="device" id="bridgeCard" style="display:none">
         <h3 data-i18n="s.bridge.title">Phone bridge</h3>
         <p class="hint" style="margin:0 0 12px" data-i18n="s.bridge.hint">Share what you copy between this Mac and the paired phone (off by default). The text goes only to your own phone over the PhoneBox link and is not stored. The PhoneBox app has its own Phone bridge switch, and both must be on.</p>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="bridge.clipboard" aria-labelledby="bridgeClipboardLabel"><span></span></label> <span id="bridgeClipboardLabel" data-i18n="s.bridge.clipboard">Share the clipboard with the phone (plain text, both ways)</span></div>
@@ -965,14 +1064,14 @@ nav a.on::before { color: var(--accent); }
         <div class="row" style="margin-top:8px"><button class="btn sm" id="bridgeTest" onclick="bridgeTest()" data-i18n="s.bridge.test">Send a test notification</button></div>
       </div>
 
-      <div class="card">
+      <div class="card" data-area="ai">
         <h3 data-i18n="s.llamaswap.title">llama-swap stats</h3>
         <p class="hint" style="margin:0 0 12px" data-i18n="s.llamaswap.hint">Show the llama-swap router on a llama-swap widget: which models are loaded, the requests in flight with their elapsed time, requests and tokens for today, and the generation speed (off by default). Only counters, model names, the router version, the time of the last request, and the id and elapsed time of each in-flight request are sent to the phone — no prompts, requests or responses.</p>
         <div class="field" style="max-width:420px;margin-bottom:8px"><label data-i18n="s.llamaswap.url" for="llamaSwapUrl">Server address (empty = off)</label><input id="llamaSwapUrl" type="text" data-bind="llamaSwap.url" placeholder="http://127.0.0.1:8080" autocomplete="off" spellcheck="false"></div>
         <div class="field" style="max-width:420px"><label data-i18n="s.llamaswap.refresh" for="llamaSwapRefresh">Refresh every (seconds)</label><input id="llamaSwapRefresh" type="number" min="10" max="3600" data-bind="llamaSwap.refreshSeconds" data-type="int"></div>
       </div>
 
-      <div class="card">
+      <div class="card" data-area="ai">
         <h3 data-i18n="s.approvals.title">AI coding agent permission prompts</h3>
         <p class="hint" style="margin:0 0 12px" data-i18n-html="s.approvals.hint">When Codex or Claude Code asks for permission, the phone shows the request with <b>Allow</b> and <b>Deny</b>. Install the hook for each agent you use; existing hook files are preserved and backed up.</p>
         <div class="row" style="margin-bottom:8px"><b style="min-width:92px" data-i18n="s.approvals.codex">Codex</b><button class="btn" id="codexHookBtn" data-i18n="s.claude.installHook">Install hook</button><span class="hint" id="codexHookState"></span></div>
@@ -1002,6 +1101,14 @@ nav a.on::before { color: var(--accent); }
         <div class="field" style="max-width:260px;margin-top:12px"><label for="workBuddyTimeout" data-i18n="s.claude.timeout">Seconds to answer before the terminal takes over</label><input id="workBuddyTimeout" type="number" min="10" max="3600" data-bind="workBuddy.timeoutSec" data-type="int"></div>
         <p class="hint" data-i18n="s.claude.timeoutReinstall">Each hook keeps the seconds it was installed with: after changing them, remove the hook and install it again.</p>
         <label class="check"><input type="checkbox" data-bind="workBuddy.sessions"> <span data-i18n="s.workbuddy.sessions">Show WorkBuddy sessions</span></label>
+        <label class="check"><input type="checkbox" data-bind="workBuddy.showProgress"> <span data-i18n="s.workbuddy.showProgress">Show task progress and what the last turn changed</span></label>
+        <label class="check"><input type="checkbox" data-bind="workBuddy.shareSessionTitles"> <span data-i18n="s.workbuddy.shareSessionTitles">Show step and file names (they are read from your chat)</span></label>
+        <div class="field" style="max-width:280px;margin-top:8px"><label for="workBuddyProgressDetail" data-i18n="s.workbuddy.progressDetail">Steps on the session row itself</label>
+          <select id="workBuddyProgressDetail" data-bind="workBuddy.progressDetail">
+            <option value="off" data-i18n="s.workbuddy.progressDetail.off">Off — only the count and the running step</option>
+            <option value="compact" data-i18n="s.workbuddy.progressDetail.compact">Compact — a segment bar on the row</option>
+            <option value="full" data-i18n="s.workbuddy.progressDetail.full">Full — every step expanded under the row</option>
+          </select></div>
 
         <div class="row" style="margin:14px 0 4px"><b style="min-width:92px">OpenCode</b></div>
         <p class="hint" style="margin:-2px 0 12px" data-i18n="s.opencode.hint">OpenCode permission prompts and agent questions reach the phone while its background service is running. Off until you turn it on here. Allow always saves the requested pattern for the project, so it arms only after a short countdown.</p>
@@ -1010,9 +1117,14 @@ nav a.on::before { color: var(--accent); }
         <label class="check"><input type="checkbox" data-bind="opencode.shareSessionTitles"> <span data-i18n="s.opencode.shareSessionTitles">Show OpenCode session titles on the phone (OpenCode draws them from the conversation)</span></label>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="opencode.watchWsl"><span></span></label> <span data-i18n="s.opencode.watchWsl">Also watch OpenCode in WSL</span></div>
         <div class="field" style="max-width:260px"><label data-i18n="s.opencode.countdown">Seconds before Allow always can be pressed (0 = at once)</label><input type="number" min="0" max="60" data-bind="opencode.alwaysCountdownSec" data-type="int"></div>
+
+        <div class="row" style="margin:14px 0 8px"><b style="min-width:92px">Pi</b><button class="btn" id="piHookBtn" data-i18n="s.claude.installHook">Install hook</button><span class="hint" id="piHookState"></span></div>
+        <p class="hint" style="margin:-2px 0 12px" data-i18n="s.pi.approvalsHint">Every bash, write and edit tool call reaches the phone, a read-only command like pwd included. With no phone, no answer, or PhoneBox closed, the call goes ahead as usual. Install hook writes a small Pi extension into each agent folder it finds; Remove hook deletes it.</p>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="pi.phoneApprovals" aria-labelledby="piAskOnPhoneLabel"><span></span></label> <span id="piAskOnPhoneLabel" data-i18n="s.pi.askOnPhone">Ask on the phone for Pi</span></div>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="gentleShell.phoneApprovals" aria-labelledby="gentleShellAskOnPhoneLabel"><span></span></label> <span id="gentleShellAskOnPhoneLabel" data-i18n="s.gentleShell.askOnPhone">Ask on the phone for Gentle Shell</span></div>
       </div>
 
-      <div class="card">
+      <div class="card" data-area="ai">
         <h3 data-i18n="s.quotas.title">AI quotas &amp; CodexBar</h3>
         <p class="hint" style="margin:0 0 12px" data-i18n="s.quotas.lead">Choose which AI coding services to track and show on the panel, and configure rotation.</p>
         <div class="field"><label data-i18n="s.quotas.tracked">Tracked AI services</label>
@@ -1038,7 +1150,7 @@ nav a.on::before { color: var(--accent); }
         </div>
       </div>
 
-      <div class="card">
+      <div class="card" data-area="system">
         <h3 data-i18n="s.conn.title">Phone connection</h3>
         <div class="grid2">
           <div class="field"><label data-i18n="s.conn.phoneToUse">Phone to use</label><select id="serial"></select><span class="hint" data-i18n="s.conn.phoneToUseHint">If several Android devices are connected, choose which one runs the panel.</span>
@@ -1057,12 +1169,12 @@ nav a.on::before { color: var(--accent); }
         <p id="usbProblem" hidden style="margin:10px 0 0;font-size:13px;color:var(--warn)"></p>
         <p id="webviewProblem" hidden style="margin:10px 0 0;font-size:13px;color:var(--warn)"></p>
       </div>
-      <div class="card">
+      <div class="card" data-area="system">
         <h3 data-i18n="s.phones.title">Phones</h3>
         <p class="hint" style="margin:0 0 12px" data-i18n="s.phones.lead">Several phones (or a phone and a tablet) can use this computer at once, over USB or Wi-Fi. Give each one a name and choose the pages it shows; a phone shows all pages until you choose.</p>
         <div id="phoneList"><p class="hint" data-i18n="s.phones.empty">No phone has connected yet.</p></div>
       </div>
-      <div class="card">
+      <div class="card" data-status="lan.enabled" data-area="system">
         <h3 data-i18n="s.wifi.title">Wi-Fi &amp; Tailscale</h3>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="lan.enabled"><span></span></label> <span data-i18n="s.wifi.enable">Let the phone connect without the USB cable</span></div>
         <p class="hint" style="margin:0 0 12px" data-i18n-html="s.wifi.lead">Pair a phone by plugging it in once over USB after turning this on (and restarting), or without a cable:
@@ -1076,12 +1188,12 @@ nav a.on::before { color: var(--accent); }
         </div>
         <div class="row"><button class="btn primary" id="lanPair" data-i18n="s.wifi.pair">Pair a phone over Wi-Fi</button><button class="btn" id="lanRegen" data-i18n="s.wifi.newKey">New key (unpair phones)</button><span class="hint" id="lanStatus"></span></div>
       </div>
-      <div class="card">
+      <div class="card" data-status="updates.auto" data-area="system">
         <h3 data-i18n="s.updates.title">Updates</h3>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="updates.auto"><span></span></label> <span data-i18n="s.updates.auto">Install new releases automatically</span></div>
         <p class="hint" style="margin:0 0 12px"><span data-i18n="s.upd.checksBefore">Checks</span> <span id="updRepo"></span> <span data-i18n="s.upd.checksAfter">on GitHub every 6 hours. The phone app is installed over USB without a prompt on the phone; the agent replaces its own files and restarts.</span></p>
         <dl id="updInfo"></dl>
-        <div class="row" style="margin-top:12px"><button class="btn" id="updCheck" data-i18n="s.updates.check">Check now</button><button class="btn primary" id="updApply" hidden data-i18n="s.updates.apply">Update now</button><span class="hint" id="updState"></span></div>
+        <div class="row" style="margin-top:12px"><button class="btn" id="updCheck" data-i18n="s.updates.check">Check now</button><button class="btn" id="updChangelog" data-i18n="s.updates.changelog">See changelog</button><button class="btn primary" id="updApply" hidden data-i18n="s.updates.apply">Update now</button><span class="hint" id="updState"></span></div>
       </div>
     </section>
 
@@ -1109,7 +1221,7 @@ nav a.on::before { color: var(--accent); }
       <div class="card"><h3 data-i18n="s.webhooks.otherMachines">From other machines</h3><div id="whLan"></div></div>
       <div class="card">
         <div class="row" style="justify-content:space-between;margin-bottom:8px"><h3 style="margin:0" data-i18n="s.webhooks.currentValues">Current values</h3><button class="btn sm danger" id="whClear" data-i18n="s.webhooks.deleteAll">Delete all</button></div>
-        <table class="items"><tbody id="whItems"></tbody></table>
+        <div class="tbl-scroll"><table class="items"><tbody id="whItems"></tbody></table></div>
       </div>
     </section>
 
@@ -1145,8 +1257,14 @@ nav a.on::before { color: var(--accent); }
 <script src="../panel/locale-ro.js"></script>
 <script src="../panel/locale-ar.js"></script>
 <script src="../panel/locale-zh-Hant.js"></script>
+<script src="../panel/locale-workbuddy.js"></script>
 <script src="../panel/locale-zz-night.js"></script>
 <script src="../panel/locale-zz-prayer.js"></script>
+<script src="../panel/locale-zz-bambu.js"></script>
+<script src="../panel/locale-zz-torch.js"></script>
+<script src="../panel/locale-zz-klipper.js"></script>
+<script src="../panel/locale-zz-changelog.js"></script>
+<script src="../panel/locale-zz-ghstars.js"></script>
 <script src="../panel/i18n.js"></script>
 <script src="../panel/appearance.js"></script>
 <script>
@@ -1410,11 +1528,14 @@ function setPath(o, p, v) {
   a[ks.at(-1)] = v;
 }
 function changed() {
+  const page = cfg.pages?.[selPage];
+  if (page) fitLandscapeFallbacks(page);
   const dirty = JSON.stringify(cfg) !== saved;
   $('save').disabled = !dirty;
   $('revert').disabled = !dirty;
   $('hdr').classList.toggle('is-dirty', dirty);
   $('json').value = JSON.stringify(cfg, null, 2);
+  refreshIndexStatus();
   queuePreview();
 }
 
@@ -1437,14 +1558,14 @@ const editorScreen = () => EDITOR_SCREENS[editorScreenId === 'upright' || tablet
 const uprightOn = () => editorScreen().upright === true;
 // The cells a widget takes on the screen being edited: its own x/y/w/h, or its place on the page's upright layout
 // (null when it is left off that layout).
-const place = (w) => (uprightOn() ? w.upright || null : w);
+const place = (w) => uprightOn() ? w.upright || null : gridLib.landscapePlace(w);
 
 // The panel's grid rules (grid.js, served next to the panel), loaded before the first render: the editor's
 // automatic Upright view is the panel's own packing, not a copy of it.
 let gridLib = null;
 // A page has its own upright layout when it says so and at least one known widget has a place on it, as on the panel. Otherwise the panel
 // packs it automatically (main.js buildLayout), so the editor shows that too.
-const ownUpright = (page) => page?.upright === true && (page.widgets || []).some((w) => catalog.widgets.some((cw) => cw.type === w.type) && gridLib.uprightPlace(w));
+const ownUpright = (page) => gridLib.hasUprightLayout(page, (w) => catalog.widgets.some((cw) => cw.type === w.type));
 // The upright screen the editor stands for: the preview phone (or an 800 × 1280 tablet) held upright.
 function uprightScreen() {
   const v = previewViewport(EDITOR_SCREENS.upright), opts = { tabletRows: tabletRowsOn() };
@@ -1485,7 +1606,7 @@ function dropUpright(page) {
   delete page.upright;
   for (const w of page.widgets || []) delete w.upright;
 }
-/** After a widget left the upright layout or the page: with no widget on it, the page goes back to automatic. */
+/** With no widget on its own upright layout, the page goes back to automatic. */
 function tidyUpright(page) {
   if (page.upright === true && !ownUpright(page)) dropUpright(page);
 }
@@ -1662,27 +1783,49 @@ function freeSpot(page, ww, hh, minW, minH, cols = gridCols(), rows = gridRows()
           if (!overlaps(page, null, x, y, w2, h2, at)) return { x, y, w: w2, h: h2 };
   return null;
 }
+/** Give older panels usable landscape coordinates for widgets they do not know to leave off. */
+function fitLandscapeFallbacks(page) {
+  const hidden = page.widgets.filter((w) => w.landscapeHidden === true);
+  if (!hidden.length) return;
+  const cols = catalog.cols || 12, rows = catalog.rows || 6;
+  const maxRows = tabletRowsOn() ? catalog.maxRows || 18 : rows;
+  const occupied = { widgets: page.widgets.filter((w) => w.landscapeHidden !== true) };
+  const position = (w) => w;
+  for (const w of hidden) {
+    if (w.x + w.w <= cols && w.y + w.h <= maxRows && !overlaps(occupied, w, w.x, w.y, w.w, w.h, position)) {
+      occupied.widgets.push(w);
+      continue;
+    }
+    const spot = (w.h <= rows ? freeSpot(occupied, w.w, w.h, w.w, w.h, cols, rows, position) : null)
+      || (maxRows > rows && w.h <= maxRows ? freeSpot(occupied, w.w, w.h, w.w, w.h, cols, maxRows, position) : null);
+    if (spot) {
+      Object.assign(w, spot);
+      occupied.widgets.push(w);
+    } else {
+      w.x = 0;
+      w.y = 0;
+    }
+  }
+}
 /** A free spot on the page's own upright layout for a widget of this landscape size (as wide as fits, area kept). */
 function uprightSpot(page, ww, hh, minW, minH, at = (o) => gridLib.uprightPlace(o)) {
   const cols = EDITOR_SCREENS.upright.cols, rows = EDITOR_SCREENS.upright.rows, size = gridLib.portraitSize({ w: ww, h: hh }, cols);
   return freeSpot(page, size.w, size.h, minW, minH, cols, rows, at);
 }
-/**
- * A spot for a new or copied widget on both layouts: the landscape page (the screen being edited, or the landscape
- * page while upright is) and, on a page with its own upright layout, that one too (left off it when it is full). On
- * an automatic upright layout the packing places it by itself.
- */
+/** Add to landscape, then to a custom upright layout if it has room. Automatic upright packs it itself. */
 function newWidgetSpot(page, ww, hh, minW, minH) {
   let spot;
   if (!uprightOn()) spot = freeSpot(page, ww, hh, minW, minH);
   else {
-    // the landscape rows every screen shows first; rows below them only when a tablet shows them (More rows on a
-    // tablet), since a phone in landscape never would
-    const land = (o) => o, cols = catalog.cols || 12;
-    spot = freeSpot(page, ww, hh, minW, minH, cols, catalog.rows || 6, land)
-      || (tabletRowsOn() ? freeSpot(page, ww, hh, minW, minH, cols, catalog.maxRows || 18, land) : null);
+    const landscape = gridLib.landscapePlace, cols = catalog.cols || 12;
+    // Prefer the landscape rows a phone can show before trying extra tablet rows.
+    spot = freeSpot(page, ww, hh, minW, minH, cols, catalog.rows || 6, landscape)
+      || (tabletRowsOn() ? freeSpot(page, ww, hh, minW, minH, cols, catalog.maxRows || 18, landscape) : null);
   }
-  if (spot && ownUpright(page)) spot.upright = uprightSpot(page, ww, hh, minW, minH);
+  if (spot && ownUpright(page)) {
+    const upright = uprightSpot(page, ww, hh, minW, minH);
+    if (upright) spot.upright = upright;
+  }
   return spot;
 }
 
@@ -1696,6 +1839,7 @@ function fitPages(pages) {
     p.widgets = (Array.isArray(p.widgets) ? p.widgets : []).filter((w) => w && typeof w === 'object' && !Array.isArray(w) && typeof w.type === 'string');
     for (const w of p.widgets) {
       if (typeof w.id !== 'string') w.id = '';
+      if (w.landscapeHidden !== true) delete w.landscapeHidden;
       const d = widgetDef(w.type);
       const cols = catalog.cols || 12, rows = catalog.maxRows || 18;
       w.w = gridNum(w.w, Math.min(d.minW, cols), cols, d.w);
@@ -1709,8 +1853,9 @@ function fitPages(pages) {
         u.x = gridNum(u.x, 0, uc - u.w, 0); u.y = gridNum(u.y, 0, ur - u.h, 0);
       }
     }
-    // like the panel, a page whose widgets have no upright place is arranged automatically upright
-    if (p.upright !== true || !p.widgets.some((w) => w.upright)) delete p.upright;
+    const placed = p.widgets.some((w) => w.upright);
+    if (p.upright !== true || !placed) delete p.upright;
+    fitLandscapeFallbacks(p);
   }
   return list;
 }
@@ -1741,8 +1886,47 @@ function fillHomeSelect() {
   sel.value = cfg.display.homePage || '';
 }
 
+function fillRotationPages() {
+  const box = $('rotationPages');
+  if (!box) return;
+  const pages = cfg.pages.filter((p) => p.id);
+  const sel = cfg.display.rotationPages;
+  box.replaceChildren(...pages.map((p) => h('label', { class: 'check' },
+    h('input', { type: 'checkbox', checked: !sel || sel.includes(p.id), onchange: (e) => setRotationPage(p.id, e.target.checked) }),
+    h('span', {}, plain(`${p.icon || ''} ${p.title}`.trim())))));
+}
+function setRotationPage(id, on) {
+  // free editing while rotation is off; while it is on, only an uncheck that would leave fewer than two runnable
+  // pages is refused (ticking a page is always fine, even when the chosen pages have since been disabled)
+  const order = cfg.pages.filter((p) => p.id).map((p) => p.id);
+  const enabled = new Set(cfg.pages.filter((p) => p && p.id && p.enabled !== false).map((p) => p.id));
+  let sel = cfg.display.rotationPages ?? [...order];
+  sel = on ? [...new Set([...sel, id])] : sel.filter((x) => x !== id);
+  sel = order.filter((x) => sel.includes(x));
+  if (cfg.display.rotationEnabled && !on && sel.filter((x) => enabled.has(x)).length < 2) { toast(t('s.js.keepTwoRotation'), true); fillRotationPages(); return; }
+  cfg.display.rotationPages = sel.length === 0 || sel.length === order.length ? null : sel;
+  changed(); fillRotationPages();
+}
+function rotationEnabledCount() {
+  const enabled = new Set(cfg.pages.filter((p) => p.id && p.enabled !== false).map((p) => p.id));
+  const sel = cfg.display.rotationPages ?? cfg.pages.filter((p) => p.id).map((p) => p.id);
+  return sel.filter((id) => enabled.has(id)).length;
+}
+function setRotationEnabled(on) {
+  // the two-page minimum is checked here, not while ticking boxes, so a half-built
+  // selection is never rejected: enabling needs two runnable pages instead.
+  if (on && rotationEnabledCount() < 2) { toast(t('s.js.keepTwoRotation'), true); renderRotationEnabled(); return; }
+  cfg.display.rotationEnabled = on; changed(); renderRotationEnabled();
+}
+function renderRotationEnabled() {
+  const box = $('rotationEnabledChk');
+  if (box) box.checked = !!cfg.display.rotationEnabled;
+}
+
 function renderPageEditor() {
   fillHomeSelect();
+  fillRotationPages();
+  renderRotationEnabled();
   const p = curPage();
   $('stage').hidden = !p;
   if (!p) { $('peHead').replaceChildren(h('p', { class: 'lead' }, t('s.js.noPages'))); $('peRest').replaceChildren(); return; }
@@ -1905,6 +2089,7 @@ function applyEditorScreen() {
     for (const b of seg.children) {
       b.hidden = !tabletRowsOn() && (b.dataset.screen === 'tablet' || b.dataset.screen === 'wide');
       b.classList.toggle('on', b.dataset.screen === shown);
+      b.setAttribute('aria-pressed', String(b.dataset.screen === shown));
       // without the tablet screens the choice is just landscape or upright
       if (b.dataset.screen === 'phone') {
         b.dataset.i18n = tabletRowsOn() ? 's.pages.screen.phone' : 's.pages.screen.landscape';
@@ -1945,7 +2130,7 @@ function renderCanvas(plan = null) {
   canvas.classList.toggle('auto', upright && !own);
   p.widgets.forEach((w, i) => {
     const at = pos ? pos.get(w) : place(w);
-    if (!at) { if (upright) left.push(i); return; }
+    if (!at) { left.push(i); return; }
     if (at.x >= cols || at.y >= rows) { hidden++; return; }
     const ww = Math.min(at.w, cols - at.x), hh = Math.min(at.h, rows - at.y);
     const d = widgetDef(w.type);
@@ -1992,14 +2177,18 @@ function renderCanvas(plan = null) {
   // screen does not have. A tap puts one in the first free spot of the page's own layout, starting it if needed.
   const off = $('uprightOff');
   off.hidden = !left.length;
-  off.replaceChildren(...(left.length ? [h('span', { class: 'hint' }, t('s.pages.uprightLeftOff')), ...left.map((i) => {
+  off.replaceChildren(...(left.length ? [h('span', { class: 'hint' }, t(upright ? 's.pages.uprightLeftOff' : 's.pages.landscapeLeftOff')), ...left.map((i) => {
     const w = p.widgets[i], d = widgetDef(w.type);
     return h('button', { class: 'btn sm', onclick: () => {
-      const start = ownUpright(p) ? null : uprightPlan(p);
-      const spot = uprightSpot(p, w.w, w.h, d.minW, d.minH, start ? (o) => start.get(o) || null : undefined);
+      const start = upright && !ownUpright(p) ? uprightPlan(p) : null;
+      const spot = upright
+        ? uprightSpot(p, w.w, w.h, d.minW, d.minH, start ? (o) => start.get(o) || null : undefined)
+        : freeSpot(p, w.w, w.h, d.minW, d.minH);
       if (!spot) { toast(t('s.js.noFreeSpace'), true); return; }
       if (start) applyUpright(p, start);
-      w.upright = spot; selWidget = i; changed(); renderCanvas(); renderInspector();
+      if (upright) w.upright = spot;
+      else { Object.assign(w, spot); delete w.landscapeHidden; }
+      tidyUpright(p); selWidget = i; changed(); renderCanvas(); renderInspector();
     } }, rich(`${d.icon} ${d.name}`));
   })] : []));
 }
@@ -2091,10 +2280,10 @@ function addWidget(d) {
   const p = curPage();
   const spot = newWidgetSpot(p, d.w, d.h, d.minW, d.minH);
   if (!spot) { toast(t('s.js.noFreeSpace'), true); return; }
-  if (!spot.upright) delete spot.upright;
   p.widgets.push({ id: '', type: d.type, ...spot, options: defaultOptions(d.type) });
+  tidyUpright(p);
   selWidget = p.widgets.length - 1;
-  renderCanvas(); renderInspector(); renderTabsOnly(); changed();
+  changed(); renderCanvas(); renderInspector(); renderTabsOnly();
   $('pageTabs').querySelectorAll('.pt-n')[selPage].textContent = p.widgets.length;
 }
 
@@ -2126,21 +2315,27 @@ function renderInspector() {
     h('div', { class: 'row', style: { justifyContent: 'space-between', marginBottom: '8px' } },
       h('h3', { style: { margin: 0 } }, rich(`${d.icon} ${d.name}`)),
       h('div', { class: 'row', style: { gap: '6px' } },
-        ...(uprightOn() && at ? [h('button', { class: 'btn sm', title: t('s.js.leaveOffUprightHint'), onclick: () => {
-          const start = autoPlan();
-          if (start) applyUpright(p, start);
-          delete w.upright;
-          tidyUpright(p); // the last widget off: the page is arranged automatically again
-          renderCanvas(); renderInspector(); changed();
-        } }, t('s.js.leaveOffUpright'))] : []),
+        ...(at ? [h('button', { class: 'btn sm', title: uprightOn() && gridLib.landscapePlace(w) ? t('s.js.leaveOffUprightHint') : undefined, onclick: () => {
+          if (uprightOn()) {
+            const start = autoPlan();
+            if (start) applyUpright(p, start);
+            delete w.upright;
+          } else w.landscapeHidden = true;
+          tidyUpright(p);
+          selWidget = -1;
+          changed(); renderCanvas(); renderInspector();
+        } }, t(uprightOn() ? 's.js.leaveOffUpright' : 's.js.leaveOffLandscape'))] : []),
         h('button', { class: 'btn sm', onclick: () => {
           const spot = newWidgetSpot(p, w.w, w.h, d.minW, d.minH);
           if (!spot) { toast(t('s.js.noFreeSpaceCopy'), true); return; }
           const copy = { ...JSON.parse(JSON.stringify(w)), id: '', ...spot };
           if (!spot.upright) delete copy.upright;
-          p.widgets.push(copy); selWidget = p.widgets.length - 1; renderCanvas(); renderInspector(); changed();
+          delete copy.landscapeHidden;
+          p.widgets.push(copy); tidyUpright(p); selWidget = p.widgets.length - 1; changed(); renderCanvas(); renderInspector();
         } }, t('s.js.dup')),
-        h('button', { class: 'btn sm danger', onclick: () => { p.widgets.splice(selWidget, 1); tidyUpright(p); selWidget = -1; renderCanvas(); renderInspector(); changed(); } }, t('s.js.remove')))),
+        h('button', { class: 'btn sm danger', onclick: () => {
+          p.widgets.splice(selWidget, 1); tidyUpright(p); selWidget = -1; changed(); renderCanvas(); renderInspector();
+        } }, t('s.js.remove')))),
     h('p', { class: 'hint', style: { margin: '0 0 12px' } }, d.desc),
     ...d.options.filter((o) => optionShown(w, d, o)).flatMap((o) => [...(o.section ? [h('h4', { class: 'opt-section' }, o.section)] : []), optionField(w, o)]),
     appearanceEditor(w, () => [cfg.display?.appearance, p.appearance], t('s.js.widgetAppearance'), true),
@@ -3150,6 +3345,171 @@ $('mqttPassword').oninput = () => {
   changed();
 };
 $('mqttPasswordRemove').onclick = () => { cfg.mqtt.password = ''; $('mqttPassword').value = ''; renderMqtt(); changed(); };
+// Slack: the token is write-only like the MQTT password ("tokenSet" instead); "Remove" sends an empty one
+function renderSlack() {
+  const saved = !!cfg.slack.tokenSet && cfg.slack.token !== '';
+  $('slackToken').value = typeof cfg.slack.token === 'string' ? cfg.slack.token : '';
+  $('slackToken').placeholder = saved ? '••••••••' : 'xoxp-…';
+  $('slackTokenRemove').hidden = !saved;
+}
+$('slackToken').oninput = () => {
+  if ($('slackToken').value) cfg.slack.token = $('slackToken').value;
+  // emptied again: the stored one stays, unless it was removed first (Remove is hidden then) and stays removed
+  else if (cfg.slack.tokenSet && $('slackTokenRemove').hidden) cfg.slack.token = '';
+  else delete cfg.slack.token;
+  changed();
+};
+$('slackTokenRemove').onclick = () => { cfg.slack.token = ''; $('slackToken').value = ''; renderSlack(); changed(); };
+// a token with scopes outside the manifest: the agent lists them in /api/slack/scopes (local only) once it has asked Slack about the token
+async function renderSlackScopes() {
+  if (document.hidden || !cfg?.slack) return;
+  let extra = [];
+  try { if (cfg.slack.enabled) extra = (await (await fetch('/api/slack/scopes', { cache: 'no-store' })).json())?.extraScopes || []; } catch (_) {}
+  $('slackScopes').textContent = extra.length ? t('s.slack.extraScopes', { scopes: extra.join(', ') }) : '';
+  $('slackScopes').hidden = !extra.length;
+}
+setInterval(renderSlackScopes, 10000);
+// Klipper printers: one row per printer. The API key is write-only like the MQTT password ("apiKeySet" instead); Test asks
+// Moonraker's /server/info once, at the address typed in the row
+const KLIPPER_MAX = 4;
+const klipperError = (kind) => t('w.klipper.err.' + (['dns', 'refused', 'timeout'].includes(kind) ? 'network' : ['auth', 'notLocal', 'notMoonraker'].includes(kind) ? kind : 'other'));
+const klipperTested = new WeakMap(); // row → when its test answered, so the live state does not overwrite the answer at once
+function renderKlipper() {
+  const rows = cfg.klipper.printers ??= [];
+  $('klipperPrinters').replaceChildren(...rows.map((p, i) => {
+    // host, port or key typed in: until the next save the agent still reads the saved printer, so its live state and the
+    // answer of a test still running are not this row's (a save or Revert draws the rows again)
+    const edited = () => { row.klipperEdited = true; testRun++; state.textContent = ''; };
+    let testRun = 0;
+    const text = (key, label, flex, max) => h('input', { type: 'text', value: p[key] ?? '', placeholder: label, 'aria-label': label, maxlength: max, spellcheck: 'false', autocomplete: 'off', style: { flex, minWidth: '0' }, oninput: (e) => { p[key] = e.target.value; edited(); changed(); } }); // a renamed row is no longer the printer a running test asked for
+    const port = h('input', { type: 'number', min: 1, max: 65535, value: p.port ?? 7125, placeholder: '7125', 'aria-label': t('s.klipper.port'), title: t('s.klipper.port'), style: { flex: '0 0 84px', minWidth: '0' },
+      oninput: (e) => { p.port = Number(e.target.value) || 7125; edited(); changed(); } });
+    // the saved key is never sent back: left out, the agent keeps it; "" (Remove the saved key) removes it
+    const saved = !!p.apiKeySet && p.apiKey !== '';
+    const removed = !!p.apiKeySet && p.apiKey === '';
+    const key = h('input', { type: 'password', autocomplete: 'new-password', spellcheck: 'false', maxlength: 128, value: typeof p.apiKey === 'string' ? p.apiKey : '',
+      placeholder: saved ? '••••••••' : t('s.klipper.key'), 'aria-label': t('s.klipper.key'), style: { flex: '1 1 140px', minWidth: '0' },
+      oninput: (e) => { if (e.target.value) p.apiKey = e.target.value; else if (removed) p.apiKey = ''; else delete p.apiKey; edited(); changed(); } });
+    const removeKey = saved ? h('button', { class: 'btn sm klipper-remove-key', onclick: () => { p.apiKey = ''; renderKlipper(); changed(); } }, t('s.klipper.removeKey')) : null;
+    const state = h('span', { class: 'hint klipper-state', role: 'status' });
+    const runTest = async () => {
+      klipperTested.set(p, Date.now());
+      const run = ++testRun; // only the latest test of this row, for the address it was started with, writes its answer
+      state.textContent = t('panel.connecting');
+      let text;
+      try {
+        const { apiKeySet, ...sent } = p; // a typed key goes along; otherwise the agent uses the stored one for this printer
+        const r = await (await fetch('/api/klipper/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(sent) })).json();
+        text = r.ok ? t('s.klipper.testOk', { state: r.klippyState || '?', version: r.version || '?' }) : klipperError(r.errorKind);
+      } catch (_) { text = klipperError('other'); }
+      if (run === testRun) state.textContent = text;
+    };
+    const row = h('div', { class: 'ha-row klipper-printer' },
+      h('div', { class: 'row', style: { gap: '6px', flexWrap: 'wrap' } }, text('name', t('s.klipper.name'), '1 1 120px', 40), text('host', t('s.klipper.host'), '1 1 140px', 253), port, key,
+        h('button', { class: 'btn sm', title: t('s.ha.remove'), 'aria-label': t('s.ha.remove'), onclick: () => { rows.splice(i, 1); renderKlipper(); changed(); } }, '✕')),
+      h('div', { class: 'row', style: { gap: '8px', marginTop: '6px', flexWrap: 'wrap', alignItems: 'center' } }, h('button', { class: 'btn sm', onclick: runTest }, t('s.test')), removeKey, state));
+    row.klipperPrinter = p;
+    return row;
+  }));
+  $('klipperAdd').disabled = rows.length >= KLIPPER_MAX;
+}
+$('klipperAdd').onclick = () => {
+  const rows = cfg.klipper.printers ??= [];
+  if (rows.length >= KLIPPER_MAX) return;
+  rows.push({ name: '', host: '', port: 7125 });
+  renderKlipper();
+  $('klipperPrinters').querySelector('.klipper-printer:last-child input')?.focus();
+  changed();
+};
+// each printer's live state, while the section is on; matched by name, which the agent keeps unique
+async function renderKlipperState() {
+  if (document.hidden || !cfg?.klipper?.enabled) return;
+  try {
+    const r = await (await fetch('/api/klipper', { cache: 'no-store' })).json();
+    for (const row of $('klipperPrinters').children) {
+      const p = row.klipperPrinter, s = (r.printers || []).find((x) => x.name === String(p?.name || '').trim());
+      if (!p || !s || row.klipperEdited || Date.now() - (klipperTested.get(p) || 0) < 15000) continue;
+      row.querySelector('.klipper-state').textContent = s.state === 'connected' ? t('s.cd.connected') : s.state === 'connecting' ? t('panel.connecting') : s.state === 'error' ? klipperError(s.errorKind) : '';
+    }
+  } catch (_) {}
+}
+setInterval(renderKlipperState, 3000);
+// Bambu Lab printers: one row per printer. The access code is write-only like the MQTT password ("accessCodeSet" instead);
+// Test with no pin only reads the printer's certificate and fills in its fingerprint, which the agent needs to connect;
+// the access code goes on the next Test, to that certificate only
+const BAMBU_MAX = 4;
+const bambuError = (kind) => t('w.bambu.err.' + (['dns', 'refused', 'timeout'].includes(kind) ? 'network' : ['tls', 'pinChanged', 'auth', 'config', 'notLocal'].includes(kind) ? kind : 'other'));
+const bambuTested = new WeakMap(); // row → when its test answered, so the live state does not overwrite the answer at once
+function renderBambu() {
+  const rows = cfg.bambu.printers ??= [];
+  $('bambuPrinters').replaceChildren(...rows.map((p, i) => {
+    const text = (key, label, flex, max, extra = {}) => h('input', { type: 'text', value: p[key] ?? '', placeholder: label, 'aria-label': label, maxlength: max, spellcheck: 'false', autocomplete: 'off', style: { flex, minWidth: '0' }, oninput: (e) => { p[key] = e.target.value; changed(); }, ...extra });
+    const saved = !!p.accessCodeSet && p.accessCode !== '';
+    const code = h('input', { type: 'password', autocomplete: 'new-password', spellcheck: 'false', maxlength: 64, value: typeof p.accessCode === 'string' ? p.accessCode : '',
+      placeholder: saved ? '••••••••' : t('s.bambu.code'), 'aria-label': t('s.bambu.code'), style: { flex: '1 1 120px', minWidth: '0' },
+      oninput: (e) => { if (e.target.value) p.accessCode = e.target.value; else delete p.accessCode; changed(); } });
+    const state = h('span', { class: 'hint bambu-state', role: 'status' });
+    // the first Test only reads the certificate and pins it (nothing else is sent); with a pin, another certificate is
+    // refused before anything is sent, and only the user's press on "Pin the new certificate" replaces the pin. That press
+    // does not test again: the agent would put the saved pin back for a stored code, so the user saves and tests
+    const repin = h('button', { class: 'btn sm', hidden: true }, t('s.bambu.repin'));
+    const runTest = async () => {
+      bambuTested.set(p, Date.now());
+      repin.hidden = true;
+      state.textContent = t('panel.connecting');
+      try {
+        const { accessCodeSet, ...sent } = p; // a typed code goes along; otherwise the agent uses the stored one for this printer
+        const target = () => JSON.stringify([p.host, p.serial, p.accessCode, p.fingerprint]);
+        const asked = target();
+        const r = await (await fetch('/api/bambu/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(sent) })).json();
+        // the row changed while the test ran (another address, serial or code): its answer is not this printer's
+        if (target() !== asked) { state.textContent = ''; return; }
+        if (r.errorKind === 'unpinned' && r.fingerprint) {
+          p.fingerprint = r.fingerprint; fp.textContent = r.fingerprint; changed();
+          state.textContent = t('s.bambu.pinRead');
+        } else if (r.ok && r.fingerprint) {
+          if (!p.fingerprint) { p.fingerprint = r.fingerprint; fp.textContent = r.fingerprint; changed(); }
+          state.textContent = t('s.bambu.testOk');
+        } else if (r.errorKind === 'pinChanged' && r.fingerprint) {
+          state.textContent = t('s.bambu.pinChanged');
+          repin.hidden = false;
+          repin.onclick = () => { p.fingerprint = r.fingerprint; fp.textContent = r.fingerprint; repin.hidden = true; state.textContent = t('s.bambu.repinned'); changed(); };
+        } else state.textContent = bambuError(r.errorKind);
+      } catch (_) { state.textContent = bambuError('other'); }
+    };
+    const test = h('button', { class: 'btn sm', onclick: runTest }, t('s.test'));
+    const fp = h('code', { class: 'hint', style: { overflowWrap: 'anywhere' } }, p.fingerprint || t('s.bambu.noPin'));
+    const row = h('div', { class: 'ha-row bambu-printer' },
+      h('div', { class: 'row', style: { gap: '6px', flexWrap: 'wrap' } }, text('name', t('s.bambu.name'), '1 1 120px', 40), text('host', t('s.bambu.host'), '1 1 130px', 253), text('serial', t('s.bambu.serial'), '1 1 150px', 32), code,
+        h('button', { class: 'btn sm', title: t('s.ha.remove'), 'aria-label': t('s.ha.remove'), onclick: () => { rows.splice(i, 1); renderBambu(); changed(); } }, '✕')),
+      h('div', { class: 'row', style: { gap: '8px', marginTop: '6px', flexWrap: 'wrap', alignItems: 'center' } }, test, repin, state),
+      h('div', { style: { marginTop: '4px', fontSize: '12px' } }, h('span', { class: 'hint' }, t('s.bambu.pin') + ' '), fp));
+    row.bambuPrinter = p;
+    return row;
+  }));
+  $('bambuAdd').disabled = rows.length >= BAMBU_MAX;
+}
+$('bambuAdd').onclick = () => {
+  const rows = cfg.bambu.printers ??= [];
+  if (rows.length >= BAMBU_MAX) return;
+  rows.push({ name: '', host: '', serial: '' });
+  renderBambu();
+  $('bambuPrinters').querySelector('.bambu-printer:last-child input')?.focus();
+  changed();
+};
+// each printer's live state, while the section is on; matched by name, which the agent keeps unique
+async function renderBambuState() {
+  if (document.hidden || !cfg?.bambu?.enabled) return;
+  try {
+    const r = await (await fetch('/api/bambu', { cache: 'no-store' })).json();
+    for (const row of $('bambuPrinters').children) {
+      const p = row.bambuPrinter, s = (r.printers || []).find((x) => x.name === String(p?.name || '').trim());
+      if (!p || !s || Date.now() - (bambuTested.get(p) || 0) < 15000) continue;
+      row.querySelector('.bambu-state').textContent = s.state === 'connected' ? t('s.cd.connected') : s.state === 'connecting' ? t('panel.connecting') : s.state === 'error' ? bambuError(s.errorKind) : '';
+    }
+  } catch (_) {}
+}
+setInterval(renderBambuState, 3000);
 const mqttError = (kind) => t('s.mqtt.err.' + (['dns', 'refused', 'timeout'].includes(kind) ? 'network' : ['tls', 'auth', 'config'].includes(kind) ? kind : 'other'));
 let mqttTestedAt = 0;
 $('mqttTest').onclick = async () => {
@@ -3198,7 +3558,7 @@ for (const id of ['phoneMicSetup']) {
       const r = await (await fetch(b.dataset.setup, { method: 'POST' })).json();
       out.textContent = r.message;
       // reloaded only when nothing was changed while Set up ran: those edits stay, and saving them reports the conflict
-      if (r.ok && JSON.stringify(cfg) === saved) { await load(); $(id + 'State').textContent = r.message; }
+      if (r.ok && JSON.stringify(cfg) === saved) { await load({ keepView: true }); $(id + 'State').textContent = r.message; }
     } catch (_) { out.textContent = t('s.phoneMic.setupFailed'); }
     b.disabled = false;
   };
@@ -3459,11 +3819,16 @@ function renderClaudeHookTargets(targets) {
   const box = $('claudeHookTargets');
   box.hidden = targets.length < 2;
   if (box.hidden) return;
-  const state = (x) => !x.exists ? t('s.claude.hookTargetMissing') : x.installed ? '✓' : t('s.claude.notInstalled');
+  // a stopped distro's file is not read (that would start the distro), so it says so instead of a ✓
+  const state = (x) => !x.exists ? t('s.claude.hookTargetMissing') : x.running === false ? t('s.claude.hookTargetStopped')
+    : x.installed ? '✓' : t('s.claude.notInstalled');
   box.replaceChildren(h('div', {}, t('s.claude.hookTargets')),
     h('ul', { style: 'margin:4px 0 6px;padding-left:18px' }, ...targets.map((x) => h('li', {},
       x.label ? x.label + ' · ' : '', h('code', {}, x.path), ' — ', state(x)))),
-    h('div', {}, t('s.claude.hookRemoveFirst')));
+    // the note is about the extra accounts; WSL distros' files are remembered, so Remove still finds them
+    targets.some((x, i) => i > 0 && !x.wsl) ? h('div', {}, t('s.claude.hookRemoveFirst')) : '',
+    // with WSL's default NAT networking the hooks cannot reach the agent on 127.0.0.1
+    targets.some((x) => x.wsl) ? h('div', {}, t('s.claude.wslHookHint')) : '');
 }
 // Extra Claude Code accounts: blank rows are dropped by the agent when saving
 function renderClaudeDirs() {
@@ -3498,6 +3863,7 @@ const TRIGGERS = {
   'mic-in-use': { label: 'the microphone is in use', match: 'any app (or: Zoom|Teams)' },
   'camera-in-use': { label: 'the camera is in use', match: 'any app (or: Zoom|Teams)' },
   'calendar-event': { label: 'a calendar event is on', match: 'any event (or: meeting|call)' },
+  'calendar-soon': { label: 'a calendar event starts in', value: 'minutes', def: 10, match: 'any event (or: meeting|call)', valueFirst: true },
   'obs-live': { label: 'OBS is recording or streaming' },
   'cpu-above': { label: 'the CPU is busy', value: '% (for 15 s)', def: 85 },
   'cpu-temp-above': { label: 'the CPU temperature is above', value: '°C (for 15 s)', def: 85 },
@@ -3558,6 +3924,9 @@ function ruleCard(r, i) {
   const text = (key, placeholder, cls = '') => h('input', { type: 'text', class: ['match', 'key', 'during'].includes(key) ? cls + ' technical-input' : cls, value: r[key] ?? '', placeholder, oninput: (e) => set(key, e.target.value || null) });
 
   const cond = [];
+  const valueBox = () => trig.value ? [h('input', { type: 'number', min: 0, style: 'width:90px', value: r.value ?? trig.def, oninput: (e) => set('value', e.target.value === '' ? null : +e.target.value) }), h('span', { class: 'hint' }, tl(trig.value))] : [];
+  // "starts in [10] minutes [title]": the number reads as part of the sentence, so it comes before the filter
+  if (trig.valueFirst) cond.push(...valueBox());
   // the trigger table keeps English as its key, so the example value inside the box is translated too
   if (trig.match) cond.push(text('match', tl(trig.match), 'grow'));
   if (r.when === 'push') cond.push(sel(r.op || 'on', { on: 'is on', '>': 'is above', '>=': 'is at least', '<': 'is below', '<=': 'is at most', '=': 'equals', '!=': 'is not', stale: 'has no update for' },
@@ -3574,14 +3943,15 @@ function ruleCard(r, i) {
     }),
     r.op === 'stale' ? h('input', { type: 'number', min: 1, max: 86400, style: 'width:90px', value: r.arg ?? '60', oninput: (e) => set('arg', e.target.value || null) }) : r.op ? text('arg', tl('value'), '') : null,
     r.op === 'stale' ? h('span', { class: 'hint' }, tl('seconds')) : null);
-  if (trig.value) cond.push(h('input', { type: 'number', min: 0, style: 'width:90px', value: r.value ?? trig.def, oninput: (e) => set('value', e.target.value === '' ? null : +e.target.value) }), h('span', { class: 'hint' }, tl(trig.value)));
+  if (!trig.valueFirst) cond.push(...valueBox());
 
   const act = [];
   if (r.then === 'goto') act.push(h('select', { onchange: (e) => set('page', e.target.value) },
     ...(cfg.pages.some((p) => p.id === r.page) ? [] : [h('option', { value: r.page || '', selected: true }, t('s.r.pickPage'))]),
     ...cfg.pages.map((p) => h('option', { value: p.id, selected: p.id === r.page }, plain(`${p.icon || ''} ${p.title}`)))));
   if (r.then === 'notify') act.push(text('text', t('s.r.textPlaceholder'), 'grow'),
-    sel(r.level || 'info', { info: 'info', ok: 'ok', warn: 'warning', error: 'error' }, (v) => set('level', v)));
+    sel(r.level || 'info', { info: 'info', ok: 'ok', warn: 'warning', error: 'error' }, (v) => set('level', v)),
+    h('label', { class: 'check', title: t('s.r.soundHint') }, h('input', { type: 'checkbox', checked: r.sound === true, onchange: (e) => set('sound', e.target.checked) }), t('s.r.sound')));
   if (r.then === 'push') act.push(text('key', t('s.r.keyPlaceholder')), text('pushValue', t('s.r.valuePlaceholder'), 'grow'));
   if (r.then === 'shortcut') act.push(h('select', { onchange: (e) => set('shortcut', e.target.value || null) }, h('option', { value: '' }, t('s.r.pickShortcut')),
     ...(cfg.shortcuts || []).map((s) => h('option', { value: s.id, selected: s.id === r.shortcut }, plain(`${s.icon || ''} ${s.label}`) || s.id))));
@@ -3763,14 +4133,103 @@ function dragSort(el, arr, done) {
 }
 
 // ---------------------------------------------------------------- shortcuts
+// The picture the user uploaded for each shortcut, by id: its card shows it instead of the emoji, as the phone's key
+// already does. Asked for once and kept — fetch(), not an <img src>, because most shortcuts have no upload at all and a
+// 404 from an <img> would log a console error — and dropped when an upload is added or removed, or the settings reload.
+const deckPics = new Map(); // id -> { url } once it arrived, absent while in flight, { none: true } when there is no upload
+// Which shortcuts have an upload, from the agent's own answer (/api/config's iconUpload, the fact the phone's own keys
+// read): a shortcut without one is not asked for at all, so the browser logs no 404 for it on every load, save, Revert
+// and Apply JSON. Kept with the pictures, and dropped with them when the settings are re-read.
+let deckUploads = null; // promise of a Map id -> bool; undefined when the agent could not say, and every card asks
+function forgetDeckPics() {
+  for (const p of deckPics.values()) if (p.url) URL.revokeObjectURL(p.url);
+  deckPics.clear();
+  deckUploads = null;
+}
+function forgetDeckPic(id) {
+  const p = deckPics.get(id);
+  if (p?.url) URL.revokeObjectURL(p.url);
+  deckPics.delete(id);
+  deckUploads = null; // this shortcut's upload just changed: the list is stale
+}
+/** The agent's shortcuts that have an upload, asked for once per settings read. */
+function deckUploadsKnown() {
+  deckUploads ??= fetch('/api/config')
+    .then(async (res) => {
+      if (!res.ok) return undefined;
+      const j = await res.json().catch(() => null);
+      const list = j?.config?.shortcuts;
+      return Array.isArray(list) ? new Map(list.map((x) => [x.id, x.iconUpload === true])) : undefined;
+    })
+    .catch(() => undefined);
+  return deckUploads;
+}
+/** Puts a card's uploaded picture in place, and the emoji back when the browser cannot decode what the agent sent: a
+ *  damaged file or an SVG it refuses still arrives as a 200, and every later render would show the broken glyph. */
+function paintDeckPicture(ki, s, url) {
+  const img = h('img', { src: url, alt: '', onerror: () => {
+    URL.revokeObjectURL(url);
+    // the emoji goes back only into a card this image still fills: an error arrives late, and a repaint puts the next
+    // picture in the same element, where the error of the picture it replaced must not take its place
+    if (img.parentNode === ki) ki.replaceChildren(rich(s.icon || '•'));
+    // the absence is recorded only while the entry still belongs to this picture: a picture replaced, removed or
+    // reloaded meanwhile has its own entry (or one still on its way), which must keep it
+    if (deckPics.get(s.id)?.url !== url) return;
+    deckPics.set(s.id, { none: true });
+  } });
+  ki.replaceChildren(img);
+}
+/** Fills a card's .ki with the shortcut's emoji, and then with its uploaded picture when the agent has one. */
+function paintDeckIcon(ki, s) {
+  ki.replaceChildren(rich(s.icon || '•'));
+  if (!s.id) return;
+  const known = deckPics.get(s.id);
+  if (known) {
+    if (known.url) paintDeckPicture(ki, s, known.url);
+    else if (known.waiting) known.waiting.add(ki); // rebuilt while the picture was on its way: paint this one too
+    return;
+  }
+  const mine = { waiting: new Set([ki]) };
+  deckPics.set(s.id, mine);
+  const paint = (url) => { for (const k of mine.waiting) if (k.isConnected) paintDeckPicture(k, s, url); };
+  // only a shortcut the agent says has an upload is asked for: a request for one that has none is a 404 it answers, and
+  // the browser logs it, on every render. An agent that cannot say leaves the grid asking as it did before.
+  deckUploadsKnown().then((uploads) => {
+    if (deckPics.get(s.id) !== mine) return; // replaced or removed while this was in flight
+    if (uploads?.get(s.id) === false) { deckPics.set(s.id, { none: true }); return; }
+    // upload=true: only a picture the user chose replaces the emoji here; a program's own icon never does
+    return fetch(`/api/shortcuts/icon?id=${encodeURIComponent(s.id)}&upload=true`).then(async (res) => {
+      if (deckPics.get(s.id) !== mine) return; // replaced or removed while this was in flight
+      if (!res.ok) {
+        // a 404 is the agent saying this key has no upload; any other status may pass, so the next card asks again
+        if (res.status === 404) deckPics.set(s.id, { none: true }); else deckPics.delete(s.id);
+        return;
+      }
+      const url = URL.createObjectURL(await res.blob());
+      if (deckPics.get(s.id) !== mine) { URL.revokeObjectURL(url); return; }
+      deckPics.set(s.id, { url });
+      paint(url);
+    }).catch(() => { if (deckPics.get(s.id) === mine) deckPics.delete(s.id); });
+  });
+}
+/** Repaints one shortcut's card after its icon was uploaded or removed, without rebuilding the grid (and losing focus). */
+function repaintDeckIcon(id) {
+  const i = cfg.shortcuts.findIndex((x) => x.id === id);
+  const k = i < 0 ? null : $('deck').querySelectorAll('.key:not(.add)')[i];
+  if (!k) return;
+  forgetDeckPic(id);
+  paintDeckIcon(k.querySelector('.ki'), cfg.shortcuts[i]);
+}
 function renderDeck() {
   const deck = $('deck');
   deck.style.setProperty('--cols', deckCols());
   deck.textContent = '';
   cfg.shortcuts.forEach((s, i) => {
+    const ki = h('span', { class: 'ki' }, rich(s.icon || '•'));
+    paintDeckIcon(ki, s);
     const k = h('div', { class: 'key' + (i === selKey ? ' sel' : ''), draggable: 'true', 'data-i': i, style: { '--k': s.color || '#6b7280' },
       onclick: () => { selKey = i; renderDeck(); } },
-      h('span', { class: 'ki' }, rich(s.icon || '•')), h('span', { class: 'kl' }, s.label || '(untitled)'));
+      ki, h('span', { class: 'kl' }, s.label || '(untitled)'));
     k.style.setProperty('--k', s.color || '#6b7280');
     dragSort(k, cfg.shortcuts, (from, to) => { selKey = to; renderDeck(); changed(); });
     deck.append(k);
@@ -3881,6 +4340,7 @@ function customIconField(s) {
         if (!res.ok) throw new Error(j.error || t('s.k.uploadFailed'));
         if (j.version) cfgVersion = j.version;
         toast(t('s.k.iconUploaded'));
+        repaintDeckIcon(s.id);
       } catch (err) { toast(err.message, true); }
       refresh();
     } });
@@ -3897,6 +4357,7 @@ function customIconField(s) {
           if (!res.ok) throw new Error(j.error || t('s.k.removeFailed'));
           if (j.version) cfgVersion = j.version;
           toast(t('s.k.iconRemoved'));
+          repaintDeckIcon(s.id);
         } catch (err) { toast(err.message, true); }
         refresh();
       } }, t('s.k.remove'))),
@@ -4007,7 +4468,8 @@ function renderDeckKeysOnly() {
     const k = keys[i];
     if (!k) return;
     k.style.setProperty('--k', s.color || '#6b7280');
-    k.querySelector('.ki').replaceChildren(rich(s.icon || '•'));
+    // the emoji is the fallback: a card whose uploaded picture arrived keeps the picture
+    if (!deckPics.get(s.id)?.url) k.querySelector('.ki').replaceChildren(rich(s.icon || '•'));
     k.querySelector('.kl').textContent = s.label || '(untitled)';
   });
 }
@@ -4077,11 +4539,25 @@ function renderControlSettings() {
     const b=e.currentTarget;b.disabled=true;try{await fn();}catch(error){toast(error.message,true);}finally{b.disabled=false;}
   }},text);
   root.replaceChildren(h('h3',{},'Control Deck'),h('p',{class:'hint'},t('s.cd.lead')));
+  // Listen to PC audio: which output is captured. A saved output that is not connected stays listed and selected.
+  const listenTo=h('select',{'aria-label':t('s.cd.listenDevice'),onchange:e=>{c.listenDevice=e.target.value;changed();}});
+  // outputs is null while the computer's outputs are not known (loading, a failed read, audio unavailable)
+  const listenFill=(outputs)=>{
+    const cur=c.listenDevice || '';
+    const list=[['',t('s.cd.listenDefault')],...(outputs || []).map(d=>[d.id,d.name])];
+    if(cur && !outputs?.some(d=>d.id===cur))list.push([cur,outputs ? cur+tc(' (not connected)') : cur]);
+    listenTo.replaceChildren(...list.map(([value,text])=>h('option',{value,selected:value===cur},text)));
+  };
+  // only Windows can pick; the section is rebuilt when the computer's system is known
+  const listenField=h('div',{class:'field',hidden:osName!=='windows'},h('label',{},t('s.cd.listenDevice')),listenTo);
+  listenFill(null);
+  if(osName==='windows')fetch('/api/controls/state').then(r=>r.ok?r.json():null)
+    .then(d=>d?.audio?.available && listenFill(d.audio.devices.filter(x=>x.direction==='output'))).catch(()=>{});
   // Linux has its own listening switch (linuxListening): an old Windows-era "allowListening: true" is not taken as consent
   const listen = osName === 'linux'
     ? [field(t('s.cd.audio'),c,'linuxListening','checkbox'),h('p',{class:'hint'},t('s.cd.linuxListeningHint'))]
     : [field(t('s.cd.audio'),c,'allowListening','checkbox')];
-  root.append(...listen,field(t('s.cd.power'),c,'allowPower','checkbox'),field(t('s.cd.radioLogos'),c,'allowOnlineRadioLogos','checkbox'),
+  root.append(...listen,listenField,field(t('s.cd.power'),c,'allowPower','checkbox'),field(t('s.cd.radioLogos'),c,'allowOnlineRadioLogos','checkbox'),
     field(t('s.cd.linuxLevels'),c,'linuxLevels','checkbox'),h('p',{class:'hint'},t('s.cd.linuxLevelsHint')));
   // Spotify wants the redirect address when the app is created, before there is a Client ID: shown from the start (#914)
   const spotify=h('details',{id:'spotifyConn',ontoggle:()=>{spotifyOpen=spotify.open;}},h('summary',{},t('s.cd.spotifyConn')));
@@ -4513,6 +4989,7 @@ function applyLanguageUi(langPref) {
   if ($('advancedVersionLabel')) $('advancedVersionLabel').textContent = tc('Version');
   document.querySelector('[data-bind="adbPath"]').placeholder = tc('auto-detected');
   fitLeads(); // translated intros can be shorter or longer than the old text
+  measureHeader(); // and the header's buttons are words too
 }
 
 function bindLanguage() {
@@ -4537,6 +5014,7 @@ function bindLanguage() {
     renderCharge();
     if (typeof queuePreview === 'function') queuePreview();
     changed();
+    buildIndex({ keepView: true }); route({ keepView: true }); // a language is a new coat of paint on the same setting, not a move
   };
   if ($('langSel')) $('langSel').onchange = (e) => onPick(e.target.value);
   if ($('displayLangSel')) $('displayLangSel').onchange = (e) => onPick(e.target.value);
@@ -4576,6 +5054,10 @@ function bindForm() {
   });
   bindCodexBar();
   renderMqtt();
+  renderKlipper();
+  renderBambu();
+  renderSlack();
+  renderSlackScopes();
   renderClaudeDirs();
   renderBridge();
   renderClaudeAnswers();
@@ -4656,6 +5138,11 @@ async function loadInfo() {
     $('deviceBatteriesCard').hidden = osName !== 'windows'; // the Corsair reader is Windows only
     $('followComputerLockOption').style.display = osName === 'macos' ? '' : 'none';
     $('bridgeCard').style.display = osName === 'macos' ? '' : 'none';
+    refreshIndexStatus(); // the index offers only the settings this system has, so it follows those three lines
+    // a setting that turned out not to exist here (the page opened it a moment ago, before detection) leaves an empty
+    // pane: open the first one its area does have, once, instead of on every refresh of this loop
+    const shown = document.body.classList.contains('solo') ? document.querySelector('#general .card:not(.solo-off)') : null;
+    if (shown && (shown.hidden || shown.style.display === 'none')) route();
     $('bridgeRefused').hidden = !(osName === 'macos' && i.bridgeRefused);
     $('adbFound').textContent = i.adb ? t('s.conn.adbFound', { path: i.adb }) : t('s.conn.adbNotFound') + ' — ' + ({ linux: 'sudo apt install adb', macos: 'brew install android-platform-tools' }[osName] || 'winget install Google.PlatformTools');
     $('appMissing').hidden = !(i.appMissing && i.appMissing.length);
@@ -4691,18 +5178,19 @@ async function loadInfo() {
     $('restartBtn').hidden = !lan.restartNeeded;
     renderUpdate(await (await fetch('/api/update')).json());
     renderWebhooks(lan);
-    const [claudeHook, codexHook, cursorHook, workbuddyHook] = await Promise.all([
+    const [claudeHook, codexHook, cursorHook, workbuddyHook, piHook] = await Promise.all([
       fetch('/api/claude/hook').then((r) => r.json()),
       fetch('/api/codex/hook').then((r) => r.json()),
       fetch('/api/cursor/hook').then((r) => r.json()),
       fetch('/api/workbuddy/hook').then((r) => r.json()),
+      fetch('/api/pi/hook').then((r) => r.json()),
     ]);
     // Cursor's hook can sit in several places (Windows and each running WSL distro): list the ones that have it
     cursorHook.path = (cursorHook.paths || []).filter((p) => p.installed).map((p) => p.path).join(', ');
     renderClaudeHookTargets(claudeHook.paths || []);
     // with other accounts, "Installed in" names the files that have it, like Cursor's
     if ((claudeHook.paths || []).length > 1) claudeHook.path = claudeHook.paths.filter((p) => p.installed).map((p) => p.path).join(', ');
-    for (const [name, hk] of [['claude', claudeHook], ['codex', codexHook], ['cursor', cursorHook], ['workbuddy', workbuddyHook]]) {
+    for (const [name, hk] of [['claude', claudeHook], ['codex', codexHook], ['cursor', cursorHook], ['workbuddy', workbuddyHook], ['pi', piHook]]) {
       $(`${name}HookState`).textContent = hk.installed ? t('s.claude.installedIn', { path: hk.path }) : t('s.claude.notInstalled');
       const btn = $(`${name}HookBtn`);
       btn.dataset.i18n = hk.installed ? 's.claude.removeHook' : 's.claude.installHook';
@@ -4725,17 +5213,23 @@ function fillDefaults() {
   cfg.libreHardwareMonitorPort ??= 8085;
   cfg.nvidiaSmi ??= true;
   cfg.batteries ??= { corsair: false };
-  cfg.pages = fitPages(cfg.pages); cfg.shortcuts ??= []; cfg.rules ??= []; cfg.display ??= {}; cfg.display.wallpaper ??= { dim: 45, blur: 0 }; cfg.night = { enabled: true, start: '00:30', end: '07:30', brightness: 0.02, ...cfg.night }; cfg.weather ??= {}; cfg.weather.unit ??= 'celsius'; cfg.weather.model ??= ''; cfg.photos ??= { source: 'folder', folder: '', subfolders: true, immichUrl: '', immichKey: '', immichAlbum: '', immichAlbumName: '' }; cfg.lan ??= { enabled: false, port: 8766 }; cfg.updates ??= { auto: true, repo: 'ersinkoc/phonebox' }; cfg.claude ??= { phoneApprovals: true, timeoutSec: 90, onlyWhenAway: false, shareSessionTitles: false, shareConversation: false, replyOnStop: false, watchWsl: false }; cfg.claude.extraCredentialDirs ??= []; cfg.opencode ??= { phoneApprovals: false, timeoutSec: 90, onlyWhenAway: false, alwaysCountdownSec: 10, watchWsl: false, shareSessionTitles: false, sessions: false };
+  cfg.pages = fitPages(cfg.pages); cfg.shortcuts ??= []; cfg.rules ??= []; cfg.display ??= {}; cfg.display.wallpaper ??= { dim: 45, blur: 0 }; cfg.night = { enabled: true, start: '00:30', end: '07:30', brightness: 0.02, torch: 'off', torchMin: 5, ...cfg.night }; cfg.weather ??= {}; cfg.weather.unit ??= 'celsius'; cfg.weather.model ??= ''; cfg.photos ??= { source: 'folder', folder: '', subfolders: true, immichUrl: '', immichKey: '', immichAlbum: '', immichAlbumName: '' }; cfg.lan ??= { enabled: false, port: 8766 }; cfg.updates ??= { auto: true, repo: 'ersinkoc/phonebox' }; cfg.claude ??= { phoneApprovals: true, timeoutSec: 90, onlyWhenAway: false, shareSessionTitles: false, shareConversation: false, replyOnStop: false, watchWsl: false }; cfg.claude.extraCredentialDirs ??= []; cfg.opencode ??= { phoneApprovals: false, timeoutSec: 90, onlyWhenAway: false, alwaysCountdownSec: 10, watchWsl: false, shareSessionTitles: false, sessions: false };
   cfg.codexBar ??= { providers: ['claude', 'codex', 'antigravity', 'grok'], rotate: true, pageSize: 2, rotateInterval: 8 };
   for (const [k, v] of Object.entries({ language: 'auto', hour12: false, idleReturnSec: 90, switchCountdownSec: 3, touchGraceSec: 20, minDwellSec: 15, holdMaxMin: 30, keepAwake: true, openOnConnect: true,
-    showSeconds: true, weekStart: 'monday', vibrate: true, finishToast: true, finishSound: false, approvalSound: false, finishSoundVolume: 70, volumeKeys: true, artTint: true, nightWhenUnreachable: false, unreachableNightDelayMin: 5, proximityWake: true, orientation: 'landscape', tabletRows: false, theme: 'default', accent: '#2dd4bf' })) cfg.display[k] ??= v;
+    showSeconds: true, weekStart: 'monday', vibrate: true, finishToast: true, finishSound: false, approvalSound: false, notifySound: false, finishSoundVolume: 70, volumeKeys: true, artTint: true, nightWhenUnreachable: false, unreachableNightDelayMin: 5, proximityWake: true, orientation: 'landscape', tabletRows: false, theme: 'default', accent: '#2dd4bf' })) cfg.display[k] ??= v;
   cfg.charge ??= { enabled: false, min: 50, max: 80, method: 'ha' };
   cfg.steam ??= { enabled: false };
+  cfg.slack ??= { enabled: false };
+  cfg.klipper ??= { enabled: false, printers: [] };
+  cfg.bambu ??= { enabled: false, printers: [] };
   cfg.stocks ??= [];
-  cfg.workBuddy = { sessions: false, phoneApprovals: false, onlyWhenAway: false, timeoutSec: 90, ...cfg.workBuddy };
+  cfg.workBuddy = { sessions: false, phoneApprovals: false, onlyWhenAway: false, timeoutSec: 90, showProgress: false, shareSessionTitles: false, progressDetail: 'off', ...cfg.workBuddy };
+  // Pi and Gentle Shell ask through the same hook; the switches are what tells the two prompts apart
+  cfg.pi = { sessions: false, shareSessionTitles: false, phoneApprovals: false, ...cfg.pi };
+  cfg.gentleShell = { sessions: false, shareSessionTitles: false, phoneApprovals: false, ...cfg.gentleShell };
 }
 
-async function load() {
+async function load({ keepView = false } = {}) {
   // next to the settings page as ../panel/ (the agent serves the panel there, so does the web demo)
   if (!gridLib) gridLib = await import('../panel/grid.js');
   if (!catalogRaw) catalogRaw = await (await fetch('/api/catalog')).json();
@@ -4747,12 +5241,15 @@ async function load() {
   // in English that has display.language = "vi" would otherwise render every editor in English and never rebuild them
   if (window.PhoneBoxI18n) applyLanguageUi(cfg.display?.language || 'auto');
   else localizeCatalog();
+  forgetDeckPics(); // the settings were just re-read: an icon may have been uploaded or removed elsewhere
   renderPages(); renderDeck(); renderRules(); renderCalendars(); renderFeeds(); renderCameras(); renderConsole(); renderNetAdapters(); renderCharge(); bindForm();
   // the editors fill in the sections and fields they own (feeds, cameras, an action's "enabled", ...), so the
   // baseline is taken after they ran: otherwise a freshly loaded page already counts as unsaved, and Revert can never
   // get back to a clean state
   saved = JSON.stringify(cfg);
   changed(); loadInfo(); loadPhones();
+  // the Appearance and Control Deck cards are drawn by their editors, so the index is rebuilt once they exist
+  buildIndex({ keepView }); route({ keepView });
 }
 
 // one save at a time: pressing Save or Ctrl/Cmd+S again while it runs joins the save in flight, and the busy
@@ -4786,13 +5283,13 @@ async function doSave() {
   }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) { toast(j.error || t('s.couldNotSave'), true); return false; }
-  await load();
+  await load({ keepView: true }); // the settings were just read again: the same field stays under the pointer
   toast(t('s.savedToast'));
   return true;
 }
 
 $('save').onclick = save;
-$('revert').onclick = () => { cfg = JSON.parse(saved); renderPages(); renderDeck(); renderRules(); renderCalendars(); renderFeeds(); renderCameras(); renderConsole(); renderNetAdapters(); renderPhones(); renderCharge(); bindForm(); changed(); };
+$('revert').onclick = () => { cfg = JSON.parse(saved); forgetDeckPics(); renderPages(); renderDeck(); renderRules(); renderCalendars(); renderFeeds(); renderCameras(); renderConsole(); renderNetAdapters(); renderPhones(); renderCharge(); bindForm(); changed(); };
 // Over USB this also wakes the phone and brings the panel to the front (adb); over Wi-Fi the phone switches to the
 // page selected in the editor through the live stream.
 $('openPhone').onclick = async () => {
@@ -4866,6 +5363,81 @@ $('updApply').onclick = async () => {
     return;
   }
 };
+// Release notes Markdown (#1090): lists, paragraphs, headings, bold, italic, code and links. The notes come from
+// GitHub, so everything is built from text nodes, and only https addresses become links.
+const httpsUrl = (u) => { try { const url = new URL(u); return url.protocol === 'https:' ? url.href : null; } catch (_) { return null; } };
+function mdInline(s) {
+  // bounded: an unclosed [, ** or ` on a long line must not cost a scan to the end of the line at every character
+  const out = [], re = /\*\*([^*\n]{1,500})\*\*|\*([^*\s][^*\n]{0,500})\*|`([^`\n]{1,500})`|\[([^\]\n]{1,500})\]\(([^()\s]{1,2000})\)/g;
+  let last = 0, m;
+  while ((m = re.exec(s))) {
+    out.push(s.slice(last, m.index));
+    const href = m[4] && httpsUrl(m[5]);
+    out.push(m[1] ? h('strong', {}, mdInline(m[1])) : m[2] ? h('em', {}, mdInline(m[2])) : m[3] ? h('code', {}, m[3])
+      : href ? h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, m[4]) : m[0]);
+    last = re.lastIndex;
+  }
+  out.push(s.slice(last));
+  return out;
+}
+function mdBlocks(md) {
+  const blocks = [];
+  let cur = null, m;
+  for (const line of String(md ?? '').replace(/\r/g, '').split('\n')) {
+    if (!line.trim()) cur = null;
+    else if ((m = /^ {0,3}#{1,6} +(.*)$/.exec(line))) { blocks.push({ tag: 'h5', text: m[1] }); cur = null; }
+    else if (/^ {0,3}(?:-{3,}|\*{3,}|_{3,}) *$/.test(line)) { blocks.push({ tag: 'hr' }); cur = null; }
+    else if ((m = /^( *)[-*+] +(.*)$/.exec(line)) && (m[1].length <= 3 || (cur && cur.tag !== 'p'))) {
+      // an item indented under another item is nested one level (deeper ones stay at that level)
+      const nested = m[1].length >= 2 && cur && cur.tag !== 'p';
+      blocks.push(cur = { tag: nested ? 'li2' : 'li', text: m[2] });
+    }
+    else if (cur) cur.text += ' ' + line.trim(); // an indented continuation, or the next line of a paragraph
+    else blocks.push(cur = { tag: 'p', text: line.trim() });
+  }
+  const out = [];
+  let ul = null, sub = null;
+  for (const b of blocks) {
+    const e = b.tag === 'hr' ? h('hr') : h(b.tag === 'li2' ? 'li' : b.tag, {}, mdInline(b.text));
+    if (b.tag === 'li2' && ul?.lastElementChild) { if (!sub) ul.lastElementChild.append(sub = h('ul')); sub.append(e); }
+    else if (b.tag === 'li' || b.tag === 'li2') { sub = null; if (!ul) out.push(ul = h('ul')); ul.append(e); }
+    else { ul = sub = null; out.push(e); }
+  }
+  return out;
+}
+let changelogRun = 0; // a closed dialog ignores its late answer
+async function openChangelog() {
+  const run = ++changelogRun;
+  const title = h('h3', {}, t('s.upd.changelogTitle'));
+  const body = h('div', { class: 'changelog', 'aria-live': 'polite' }, h('p', { class: 'hint' }, t('s.upd.changelogLoading')));
+  $('modalBody').replaceChildren(title, body);
+  $('modalClose').textContent = t('s.ha.close');
+  onModalClose = () => { changelogRun++; $('modalClose').textContent = t('s.cancel'); $('updChangelog').focus(); };
+  $('modal').hidden = false;
+  $('modalClose').focus();
+  let r, ok = false;
+  try { const res = await fetch('/api/update/changelog'); ok = res.ok; r = await res.json(); } catch (_) { ok = false; } // no answer, or not JSON
+  if (run !== changelogRun) return;
+  if (!ok || !Array.isArray(r?.releases)) {
+    body.replaceChildren(h('p', { style: 'color:var(--danger)' }, t('s.upd.changelogFailed'))); // the agent's log says why
+    return;
+  }
+  if (r.from && r.latest && r.from !== r.latest) title.append(h('span', { class: 'hint' }, ` · ${r.from} → ${r.latest}`));
+  const lang = document.documentElement.lang || undefined;
+  body.replaceChildren(...(r.releases.length ? r.releases.map((rel) => {
+    // "2026-12-02", the date in CHANGELOG.md: a day of the calendar, not midnight UTC (which is the day before in the Americas)
+    const ymd = /^(\d{4})-(\d{2})-(\d{2})$/.exec(rel.date || '');
+    const href = httpsUrl(rel.url), date = ymd ? new Date(+ymd[1], ymd[2] - 1, +ymd[3]) : null;
+    return h('div', {},
+      h('h4', {}, href ? h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, String(rel.version)) : String(rel.version),
+        date && !isNaN(date) ? h('small', { class: 'hint' }, date.toLocaleDateString(lang)) : null),
+      ...mdBlocks(rel.notes));
+  }) : [h('p', { class: 'hint' }, t('s.upd.changelogNone'))]));
+  // the dialog shows the newest 30; the rest are on the releases page
+  const older = r.more && httpsUrl(r.releasesUrl);
+  if (older) body.append(h('p', { class: 'hint' }, h('a', { href: older, target: '_blank', rel: 'noopener noreferrer' }, t('s.upd.changelogOlder'))));
+}
+$('updChangelog').onclick = openChangelog;
 $('lanRegen').onclick = () => {
   cfg.lan = { ...(cfg.lan || {}), token: '' };
   changed();
@@ -4882,7 +5454,7 @@ $('restartBtn').onclick = async () => {
   };
   setTimeout(wait, 1500);
 };
-for (const name of ['codex', 'claude', 'cursor', 'workbuddy']) $(`${name}HookBtn`).onclick = async () => {
+for (const name of ['codex', 'claude', 'cursor', 'workbuddy', 'pi']) $(`${name}HookBtn`).onclick = async () => {
   // the agent installs with the saved settings (the seconds to answer, Cursor's "Also watch Cursor in WSL"): an
   // unsaved change would be silently left out
   if (JSON.stringify(cfg) !== saved) { toast(t('s.js.saveFirst'), true); return; }
@@ -4890,7 +5462,7 @@ for (const name of ['codex', 'claude', 'cursor', 'workbuddy']) $(`${name}HookBtn
   const r = await fetch(`/api/${name}/hook`, { method: remove ? 'DELETE' : 'POST' });
   const j = await r.json().catch(() => ({}));
   const successKey = remove ? 's.approvals.hookRemoved' : name === 'codex' ? 's.approvals.codexHookInstalled' : 's.approvals.hookInstalled';
-  r.ok ? toast(t(successKey, { agent: { codex: 'Codex', cursor: 'Cursor', workbuddy: 'WorkBuddy' }[name] || 'Claude Code' }))
+  r.ok ? toast(t(successKey, { agent: { codex: 'Codex', cursor: 'Cursor', workbuddy: 'WorkBuddy', pi: 'Pi' }[name] || 'Claude Code' }))
     : toast(j.error || t('s.approvals.hookError'), true);
   loadInfo();
 };
@@ -4962,6 +5534,7 @@ $('applyJson').onclick = () => {
     cfg = c;
     fillDefaults();
     $('jsonErr').textContent = '';
+    forgetDeckPics();
     renderPages(); renderDeck(); renderRules(); renderCalendars(); renderFeeds(); renderCameras(); renderConsole(); renderNetAdapters(); renderPhones(); renderCharge(); bindForm(); changed(); toast(t('s.jsonLoaded'));
   }
   catch (e) { $('jsonErr').textContent = e instanceof SyntaxError ? tc('Invalid settings JSON.') : e.message; }
@@ -4989,16 +5562,257 @@ function fitLeads() {
 }
 window.addEventListener('resize', fitLeads);
 
-function route() {
-  const id = (location.hash || '#pages').slice(1);
+/* ---------- the settings index ---------- */
+// The index groups the General cards by the `data-area` each one declares. `layout` is not a card area: its rows are
+// the Pages, Shortcuts and Rules editors, which stay their own sections.
+const AREAS = [
+  { id: 'layout', key: 's.area.layout' },
+  { id: 'data', key: 's.area.data' },
+  { id: 'connections', key: 's.area.connections' },
+  { id: 'device', key: 's.area.device' },
+  { id: 'ai', key: 's.area.ai' },
+  { id: 'system', key: 's.area.system' },
+];
+const LAYOUT_ROWS = ['pages', 'shortcuts', 'rules'];
+// Kept reachable from the index: these are not areas, and their links are what old bookmarks and the tests use.
+const LEGACY_ROWS = ['webhooks', 'general', 'advanced'];
+const INDEX_COLLAPSED_KEY = 'pb-settings-index-collapsed';
+const collapsedIndexGroups = new Set();
+// The closed area that holds the open setting, shown open for this visit only: opening a setting never rewrites what
+// the reader chose to close.
+let revealedIndexGroup = '';
+try {
+  const stored = JSON.parse(localStorage.getItem(INDEX_COLLAPSED_KEY) || '[]');
+  if (Array.isArray(stored)) for (const id of stored) if (typeof id === 'string') collapsedIndexGroups.add(id);
+} catch (_) {}
+
+function setIndexCollapsed(id, collapsed) {
+  if (collapsed) collapsedIndexGroups.add(id); else collapsedIndexGroups.delete(id);
+  try { localStorage.setItem(INDEX_COLLAPSED_KEY, JSON.stringify([...collapsedIndexGroups])); } catch (_) {}
+}
+
+function generalCards() { return [...document.querySelectorAll('#general .card')]; }
+
+// a card's slug: its id without the Card/Settings suffix, else the heading's i18n key without s./.title, else its text
+function slugOf(card) {
+  const fromId = (card.id || '').replace(/(Card|Settings)$/, '');
+  const heading = card.querySelector('h3');
+  const fromKey = (heading?.getAttribute('data-i18n') || '').replace(/^s\./, '').replace(/\.(title|name)$/, '');
+  const fromText = (heading?.textContent || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  return (fromId || fromKey || fromText || 'card').replace(/[^A-Za-z0-9]+/g, '-');
+}
+function cardTitle(card) { return (card.querySelector('h3')?.textContent || '').trim(); }
+
+// the one value a card can report while closed: a boolean reads as On/Off, a missing one as Not set, and a card with
+// no `data-status` says nothing rather than a guess
+// The only paths whose value an index row may print. A card states what it does, not every field it holds, so a path
+// such as mqtt.host stays quiet here however it was added: a boolean reads On or Off, and everything else needs a line
+// in this list. The test reads this list, so a new one is a deliberate change and not a row that leaked its value.
+const STATUS_VALUES = ['weather.city'];
+function statusText(card) {
+  const path = card?.dataset.status;
+  if (!path || !cfg) return '';
+  const value = getPath(cfg, path);
+  if (typeof value === 'boolean') return t(value ? 's.idx.on' : 's.idx.off');
+  if (!STATUS_VALUES.includes(path)) return '';
+  if (value == null || value === '') return t('s.idx.unset');
+  if (typeof value === 'object') return '';
+  return String(value);
+}
+function refreshIndexStatus() {
+  for (const a of document.querySelectorAll('#nav a[data-slug]')) {
+    const card = cardBySlug(a.dataset.slug);
+    // the same cards loadInfo hides per system keep their row out: `hidden` for two, an inline display for the third
+    a.classList.toggle('idx-off', !card || card.hidden || card.style.display === 'none');
+    const st = a.querySelector('.st');
+    if (st) st.textContent = statusText(card);
+  }
+  filterIndex($('idxFilter')?.value || ''); // a value that just changed can decide whether its row still matches
+}
+function cardBySlug(slug) { return generalCards().find((c) => c.dataset.slug === slug) || null; }
+function areaTitle(id) { const area = AREAS.find((a) => a.id === id); return area ? t(area.key) : ''; }
+
+// #s/<area>/<setting> is one setting, #s/<area> its first one, and every other hash a whole section (as before)
+function currentRoute() {
+  const parts = (location.hash || '#pages').slice(1).split('/').filter(Boolean);
+  if (parts[0] !== 's') return { legacy: parts[0] || 'pages', area: '', slug: '' };
+  const here = (c) => !c.hidden && c.style.display !== 'none';
+  // an area or a setting this build does not have, or one only another system has, opens what is here instead of an
+  // empty pane: a stale bookmark and a typed address behave the same as one the page still knows
+  const area = AREAS.some((a) => a.id === (parts[1] || 'layout')) ? (parts[1] || 'layout') : 'layout';
+  const first = generalCards().find((c) => c.dataset.area === area && here(c));
+  const asked = parts[2] ? generalCards().find((c) => c.dataset.area === area && c.dataset.slug === parts[2] && here(c)) : null;
+  return { legacy: '', area, slug: asked ? parts[2] : (area === 'layout' ? '' : (first?.dataset.slug || '')) };
+}
+
+function indexRow(href, slug, title) {
+  const a = h('a', { href }, h('span', { class: 'nm' }, title), h('span', { class: 'st' }));
+  if (slug) a.dataset.slug = slug; else a.dataset.section = href.slice(1);
+  return a;
+}
+
+function indexGroup(id, title, more = false) {
+  const items = h('div', { class: 'idx-links', id: 'idx-links-' + id });
+  const toggle = h('button', { type: 'button', class: more ? 'idx-sub' : 'idx-title',
+    id: 'idx-toggle-' + id, 'aria-controls': items.id }, title);
+  toggle.addEventListener('click', () => {
+    const query = $('idxFilter')?.value || '';
+    const open = toggle.getAttribute('aria-expanded') !== 'false';
+    if (revealedIndexGroup === id) revealedIndexGroup = '';
+    setIndexCollapsed(id, open);
+    filterIndex(query);
+  });
+  const group = h('div', { class: more ? 'idx-rest' : 'idx-group' }, toggle, items);
+  group.dataset.area = id;
+  return { group, items };
+}
+
+// keepView: a save or a language change draws the list again, and a reader in the list keeps their focus and scroll
+function buildIndex({ keepView = false } = {}) {
+  const host = $('idxList');
+  if (!host) return;
+  const query = $('idxFilter')?.value || '';
+  const nav = $('nav');
+  const focusedIndex = host.contains(document.activeElement) ? document.activeElement : null;
+  const focusedHref = focusedIndex?.getAttribute('href');
+  const focusedId = focusedIndex?.id;
+  const navTop = nav ? nav.scrollTop : 0;
+  for (const card of generalCards()) card.dataset.slug = slugOf(card);
+  host.textContent = '';
+  for (const area of AREAS) {
+    const { group, items } = indexGroup(area.id, t(area.key));
+    if (area.id === 'layout') {
+      for (const id of LAYOUT_ROWS) items.append(indexRow('#' + id, '', t('s.nav.' + id)));
+    } else {
+      for (const card of generalCards().filter((c) => c.dataset.area === area.id)) {
+        items.append(indexRow('#s/' + area.id + '/' + card.dataset.slug, card.dataset.slug, cardTitle(card)));
+      }
+    }
+    host.append(group);
+  }
+  const { group: rest, items } = indexGroup('more', t('s.idx.more'), true);
+  for (const id of LEGACY_ROWS) items.append(indexRow('#' + id, '', t('s.nav.' + id)));
+  host.append(rest);
+  refreshIndexStatus();
+  filterIndex(query);
+  markIndex({ reveal: !keepView });
+  if (keepView) {
+    if (nav) nav.scrollTop = navTop;
+    const focus = focusedId ? $(focusedId) : [...host.querySelectorAll('a')].find((a) => a.getAttribute('href') === focusedHref);
+    focus?.focus({ preventScroll: true });
+  }
+}
+
+// one open setting at a time, so the whole list stays visible while you work on it
+function applyFocus(route, keepFocus) {
+  document.body.classList.toggle('solo', !!route);
+  for (const card of generalCards()) card.classList.toggle('solo-off', !!route && card.dataset.slug !== route.slug);
+  const crumb = $('crumb');
+  if (!crumb) return;
+  const card = route ? cardBySlug(route.slug) : null;
+  crumb.hidden = !route;
+  crumb.replaceChildren(...(route
+    ? [h('span', {}, areaTitle(route.area)), h('span', { style: { opacity: '.5' } }, ' › '), h('b', {}, card ? cardTitle(card) : '')]
+    : []));
+  // keyboard and screen readers land on the setting the address names, not back at the top of the page
+  if (card && !keepFocus) { card.tabIndex = -1; card.focus({ preventScroll: true }); }
+}
+
+function markIndex({ reveal = true } = {}) {
+  const r = currentRoute();
+  const open = !r.legacy && r.area !== 'layout' ? r.slug : (r.legacy || 'pages');
+  let row = null;
+  document.querySelectorAll('#nav a').forEach((a) => {
+    const current = r.legacy || r.area === 'layout' ? a.dataset.section === open : a.dataset.slug === open;
+    a.classList.toggle('on', current);
+    if (current) { a.setAttribute('aria-current', 'page'); row = a; } else a.removeAttribute('aria-current');
+  });
+  if (row && reveal) {
+    const group = row.closest('[data-area]');
+    const query = $('idxFilter')?.value || '';
+    // also while filtering: the filter keeps its matches visible, and the right area is open once it clears
+    const area = group && collapsedIndexGroups.has(group.dataset.area) ? group.dataset.area : '';
+    if (area !== revealedIndexGroup) { revealedIndexGroup = area; filterIndex(query); }
+    if (!row.hidden && !row.closest('[hidden]')) revealIndexRow(row);
+  }
+}
+// The list is taller than the window and scrolls in its own column: the row that just opened is brought back into it,
+// so opening a setting near the bottom does not leave the reader looking at the top of a list that no longer says where
+// they are. The window itself does not move: that is the setting's own scroll.
+function revealIndexRow(row) {
+  const nav = $('nav');
+  if (!nav || nav.scrollHeight <= nav.clientHeight) return;
+  // the row's place inside the column, from the boxes: offsetTop measures against whichever ancestor is positioned, and
+  // the column is not positioned when it is stacked
+  const navBox = nav.getBoundingClientRect();
+  const pad = 8, top = row.getBoundingClientRect().top - navBox.top + nav.scrollTop, bottom = top + row.offsetHeight;
+  if (top - pad < nav.scrollTop) nav.scrollTop = Math.max(0, top - pad);
+  else if (bottom + pad > nav.scrollTop + nav.clientHeight) nav.scrollTop = bottom + pad - nav.clientHeight;
+}
+
+function filterIndex(query) {
+  const needle = (query || '').trim().toLowerCase();
+  let shown = 0;
+  document.querySelectorAll('#idxList .idx-group, #idxList .idx-rest').forEach((group) => {
+    let visible = 0;
+    const toggle = group.firstElementChild;
+    // an area's name matches only from the start of one of its words, so "on" doesn't list every Connections row
+    const matchesGroup = !needle || (toggle.textContent || '').toLowerCase().split(/\s+/).some((w) => w.startsWith(needle));
+    group.querySelectorAll('a').forEach((a) => {
+      // a row the page keeps off this system matches nothing, whatever it says
+      const hit = !a.classList.contains('idx-off') && (matchesGroup || (a.textContent || '').toLowerCase().includes(needle));
+      a.hidden = !hit;
+      if (hit) visible++;
+    });
+    group.hidden = visible === 0;
+    const expanded = !!needle || group.dataset.area === revealedIndexGroup || !collapsedIndexGroups.has(group.dataset.area);
+    // Keep matches open during search and preserve the manual state for when the filter clears.
+    toggle.setAttribute('aria-expanded', String(expanded));
+    toggle.disabled = !!needle;
+    group.querySelector('.idx-links').hidden = !expanded;
+    shown += visible;
+  });
+  const empty = $('idxEmpty');
+  if (empty) empty.hidden = shown > 0 || !needle;
+}
+
+function bindIndex() {
+  const input = $('idxFilter');
+  if (input) {
+    input.addEventListener('input', () => filterIndex(input.value));
+    input.addEventListener('keydown', (e) => { if (e.key === 'Escape') { input.value = ''; filterIndex(''); } });
+  }
+  const clear = $('idxClear');
+  if (clear) clear.addEventListener('click', () => { if (input) { input.value = ''; input.focus(); } filterIndex(''); });
+}
+
+// A save or a language change draws the same setting again, and the reader keeps the place and the field they were in:
+// only a real navigation scrolls to the top and moves the focus onto the setting its address names.
+function route({ keepView = false } = {}) {
+  const r = currentRoute();
+  const focused = !r.legacy && r.area !== 'layout';
+  const id = r.legacy || (focused ? 'general' : 'pages');
   document.querySelectorAll('section').forEach((s) => s.classList.toggle('on', s.id === id));
-  document.querySelectorAll('nav a').forEach((a) => a.classList.toggle('on', a.getAttribute('href') === '#' + id));
+  applyFocus(focused ? r : null, keepView);
+  markIndex({ reveal: !keepView });
   if (id === 'webhooks') loadPushed();
+  if (focused && !keepView) window.scrollTo(0, 0);
   fitLeads();
 }
-window.addEventListener('hashchange', route);
-route();
+window.addEventListener('hashchange', () => route());
+// the sticky header's height is measured, not assumed: the index starts under it and ends at the window's bottom edge
+function measureHeader() {
+  const hdr = $('hdr');
+  if (hdr) document.documentElement.style.setProperty('--hdr-h', hdr.offsetHeight + 'px');
+}
+window.addEventListener('resize', measureHeader);
+// the header grows on its own too: its buttons appear and its words change with the language
+if (window.ResizeObserver && $('hdr')) new ResizeObserver(measureHeader).observe($('hdr'));
+bindIndex();
 applyLanguageUi(window.PhoneBoxI18n?.getPref() || 'auto');
+buildIndex();
+route();
+measureHeader();
 fitLeads();
 load();
 setInterval(loadInfo, 5000);

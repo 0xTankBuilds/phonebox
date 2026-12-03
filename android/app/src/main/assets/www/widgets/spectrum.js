@@ -2,7 +2,7 @@
 // Frames arrive as "spectrum" stream events (~30 per second, 48 bands of 0–100); this widget merges them into its
 // own number of bars and animates the fall and the peak caps itself, so it stays smooth between frames.
 import { W } from '../registry.js';
-import { h, api, D, emit, streaming, t, pages, curPage, idle, DEFAULT_AMBIENT } from '../main.js';
+import { h, api, D, eInk, E_INK_REFRESH_MS, emit, streaming, t, pages, curPage, idle, DEFAULT_AMBIENT } from '../main.js';
 
 const PALETTES = {
   classic: [[0, '#16a34a'], [0.55, '#84cc16'], [0.72, '#facc15'], [0.88, '#f97316'], [1, '#ef4444']],
@@ -23,11 +23,17 @@ const FALL = { slow: 55, normal: 110, fast: 200 }; // bar fall, in % of the heig
 const PEAK_HOLD = 450;                              // ms a peak cap waits before it drops
 const PEAK_GRAVITY = 260;                           // %/s² once it drops
 
+let lastEInkEmit = -Infinity;
+
 /** Called for every frame, from the live stream or the polling fallback below. */
 function frame(d) {
   if (!d || !Array.isArray(d.b)) return;
   D.spectrum = d.b;
   D.spectrumAt = Date.now();
+  if (eInk) {
+    if (D.spectrumAt - lastEInkEmit < E_INK_REFRESH_MS) return;
+    lastEInkEmit = D.spectrumAt;
+  }
   emit('spectrum');
 }
 window.addEventListener('phonebox-spectrum', (e) => frame(e.detail));
@@ -146,7 +152,7 @@ W.spectrum = {
           g.fillRect(x, H2 - v * H2, w, v * H2);
         }
         if (peaks && peak[i] > 0.5) {
-          g.fillStyle = style === 'single' ? color : 'rgba(226,232,240,.9)';
+          g.fillStyle = style === 'single' ? color : document.body.dataset.theme === 'white' ? '#333' : 'rgba(226,232,240,.9)';
           if (segmented) {
             // the cap is one LED, sitting just above the top lit one while the bar is at its peak
             const s = Math.min(segs - 1, Math.round((peak[i] / 100) * segs));
@@ -165,6 +171,15 @@ W.spectrum = {
       // neighbouring pages stay mounted and still get frames meant for the page on screen: an instance that is not
       // showing stops its loop and starts flat when it shows again (the next frame's update() kicks it)
       if (!shows(me)) { level.fill(0); peak.fill(0); target.fill(0); last = 0; draw(); return; }
+      if (eInk) {
+        // frames stopped (agent gone, capture off): the bars go flat, as they fall in the other modes
+        if (Date.now() - (D.spectrumAt || 0) > 600) target.fill(0);
+        level.set(target);
+        peak.set(target);
+        last = 0;
+        draw();
+        return;
+      }
       const dt = last ? Math.min(0.1, (t - last) / 1000) : 0;
       last = t;
       let moving = false;
@@ -187,6 +202,8 @@ W.spectrum = {
     const hint = setInterval(() => {
       if (!box.isConnected) return clearInterval(hint);
       const stale = Date.now() - (D.spectrumAt || 0) > 3000;
+      // e-ink draws only when a frame comes: once they stop, draw once more so lit bars don't stay on screen
+      if (eInk && Date.now() - (D.spectrumAt || 0) > 600 && level.some((v) => v > 0)) kick();
       msg.textContent = t(D.spectrumShown === false ? 'w.spectrum.save' : D.spectrumOk === false ? 'w.spectrum.unavailable' : 'w.spectrum.waiting');
       msg.hidden = !stale;
     }, 1000);

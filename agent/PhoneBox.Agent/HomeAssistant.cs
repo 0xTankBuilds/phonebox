@@ -17,7 +17,7 @@ public sealed record HaEntity(string Id, string State, string Name, string? Unit
 /// </summary>
 public static class HaAddress
 {
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (string[] Ips, DateTime At)> Resolved = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (string[] Ips, DateTime At, DateTime Found)> Resolved = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The address as the phone gets it: http or https only, and never a user name or password written into it.</summary>
     public static string? ForPhone(string? url)
@@ -34,27 +34,42 @@ public static class HaAddress
         if (!Uri.TryCreate(url?.Trim(), UriKind.Absolute, out var u) || u.Scheme is not ("http" or "https")
             || !u.Host.EndsWith(".local", StringComparison.OrdinalIgnoreCase)) return [];
         var slash = url!.Trim().EndsWith('/');
-        return (resolve ?? Lookup)(u.Host).Select(ip =>
+        return (resolve ?? (h => Lookup(h)))(u.Host).Select(ip =>
         {
             var phone = new UriBuilder(u) { Host = ip }.Uri.ToString();
             return slash ? phone : phone.TrimEnd('/');
         }).Distinct().ToArray();
     }
 
-    // remembered for 10 minutes (a failure for 1), so building the phone's config rarely waits for a lookup
-    private static string[] Lookup(string host)
+    // remembered for 10 minutes (a failure for 1), so building the phone's config rarely waits for a lookup.
+    // IPv4 is asked for by name: asked for any address, Windows often answers a .local name with its IPv6 addresses
+    // alone, which left the phone without these addresses for a minute every few minutes, and each change rebuilt the
+    // panel's pages. A lookup that still finds nothing keeps the addresses found before (and tries again in a minute),
+    // but only for KeepFound after they were last really found: DHCP may give a lost address to another device.
+    internal static readonly TimeSpan KeepFound = TimeSpan.FromHours(6);
+
+    internal static string[] Lookup(string host, Func<string, Task<System.Net.IPAddress[]>>? dns = null, DateTime? now = null)
     {
-        if (Resolved.TryGetValue(host, out var r) && DateTime.UtcNow - r.At < TimeSpan.FromMinutes(r.Ips.Length == 0 ? 1 : 10)) return r.Ips;
+        var at = now ?? DateTime.UtcNow;
+        Resolved.TryGetValue(host, out var last);
+        // a kept address is not handed out from the cache past KeepFound either
+        if (last.Ips is not null && at - last.At < TimeSpan.FromMinutes(last.Ips.Length == 0 ? 1 : 10)
+            && (last.Ips.Length == 0 || at - last.Found < KeepFound)) return last.Ips;
         string[] ips = [];
         try
         {
-            var task = System.Net.Dns.GetHostAddressesAsync(host);
+            var task = (dns ?? (h => System.Net.Dns.GetHostAddressesAsync(h, System.Net.Sockets.AddressFamily.InterNetwork)))(host);
             if (task.Wait(TimeSpan.FromSeconds(2)))
                 ips = task.Result.Where(a => a.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork && !System.Net.IPAddress.IsLoopback(a))
                     .Select(a => a.ToString()).ToArray();
         }
         catch { /* not found: the phone has only the name */ }
-        Resolved[host] = (ips, DateTime.UtcNow);
+        if (ips.Length == 0 && last.Ips is { Length: > 0 } && at - last.Found < KeepFound)
+        {
+            Resolved[host] = (last.Ips, at - TimeSpan.FromMinutes(9), last.Found);
+            return last.Ips;
+        }
+        Resolved[host] = (ips, at, at);
         return ips;
     }
 }

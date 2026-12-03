@@ -184,3 +184,14 @@ test('Arabic panel keeps controls, measurements and signed temperatures in physi
   await expect(page.locator('.w-weather .wx-temp')).toHaveCSS('direction', 'ltr');
   await expect(page.locator('.w-weather .wx-desc')).toHaveCSS('direction', 'rtl');
 });
+
+test('the index names itself and puts its filter icon on the right in Arabic', async ({ page }) => {
+  await page.setViewportSize({ width: 780, height: 512 });
+  await openSettings(page, 's/layout');
+  await expect(page.locator('#nav')).toHaveAttribute('aria-label', 'الإعدادات');
+  const icon = await page.locator('.idx-filter .ico').boundingBox();
+  const input = await page.locator('#idxFilter').boundingBox();
+  expect(icon.x, 'the filter icon follows the writing direction').toBeGreaterThan(input.x + input.width / 2);
+  const text = await page.locator('#idxFilter').evaluate((el) => getComputedStyle(el).paddingInlineStart);
+  expect(text, 'and the text starts clear of it').toBe('30px');
+});

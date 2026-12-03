@@ -2,13 +2,13 @@ const { test, expect } = require('@playwright/test');
 
 // The meters move between state requests with /api/controls/levels (#793): about ten times a second while a meter
 // widget is on the page on screen, never for a deck widget without meters, and the bar follows the answer by id.
-async function show(page, widgets) {
+async function show(page, widgets, display = {}) {
   await page.goto('/panel/style.css');
-  await page.evaluate((widgets) => {
+  await page.evaluate(({ widgets, display }) => {
     localStorage.clear();
-    localStorage.setItem('pb-demo-config', JSON.stringify({ night: { enabled: false }, shortcuts: [],
+    localStorage.setItem('pb-demo-config', JSON.stringify({ night: { enabled: false }, shortcuts: [], display,
       pages: [{ id: 'controls', title: 'Controls', widgets }] }));
-  }, widgets);
+  }, { widgets, display });
   await page.goto('/panel/');
   await page.evaluate(() => {
     window.__levels = 0;
@@ -83,4 +83,13 @@ test('the same mixer shown as a Smart Stack card does ask', async ({ page }) => 
   await show(page, [{ id: 'stack', type: 'stack', x: 0, y: 0, w: 12, h: 6, options: { widgets: [
     { id: 'mixer', type: 'audio-mixer', options: {} }, { id: 'clock', type: 'clock', options: {} }] } }]);
   await expect.poll(() => page.evaluate(() => window.__levels), { timeout: 10000 }).toBeGreaterThan(3);
+});
+
+test('e-ink does not request live deck levels', async ({ page }) => {
+  await page.clock.install();
+  await show(page, [{ id: 'mixer', type: 'audio-mixer', x: 0, y: 0, w: 12, h: 6, options: {} }], { eInk: true });
+  await expect(page.locator('body')).toHaveClass(/e-ink/);
+  await expect(page.locator('.deck-meter').first()).toBeVisible();
+  await page.clock.runFor(6000);
+  expect(await page.evaluate(() => window.__levels)).toBe(0);
 });

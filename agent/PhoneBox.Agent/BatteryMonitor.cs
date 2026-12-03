@@ -229,20 +229,59 @@ public sealed partial class BatteryMonitor(ILogger<BatteryMonitor> log, ConfigSt
         foreach (var path in (Sh.Run("upower", "-e") ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             if (path.EndsWith("DisplayDevice") || path.Contains("line_power")) continue;
-            var info = Sh.Run("upower", "-i", path) ?? "";
-            string? Field(string key) => info.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.StartsWith(key + ":"))?[(key.Length + 1)..].Trim();
-            if (!int.TryParse(Field("percentage")?.TrimEnd('%').Split(',', '.')[0], out var level)) continue;
-            if (Field("present") == "no") continue;
-            var file = Path.GetFileName(path);
-            var kind = file.StartsWith("battery_") ? "laptop" : file.StartsWith("mouse_") ? "mouse" : file.StartsWith("keyboard_") ? "keyboard"
-                : file.StartsWith("headset_") || file.StartsWith("headphones_") ? "headphones" : file.StartsWith("gaming_input_") ? "controller" : null;
-            var name = Field("model") is { Length: > 0 } m ? m : kind == "laptop" ? "Laptop" : file;
-            if (kind == "laptop") name = "This laptop";
-            var state = Field("state");
-            list.Add(new DeviceBattery(name, Math.Clamp(level, 0, 100), kind ?? KindOf(name), state is null ? null : state is "charging" or "fully-charged"));
+            if (LinuxDevice(path, Sh.Run("upower", "-i", path) ?? "") is { } device) list.Add(device);
         }
         return list;
     }
+
+    /// <summary>
+    /// One device from `upower -i`. UPower names the device in its own type line (battery, mouse, keyboard, …), and
+    /// that is the kind: the path prefix is not, because a Logitech mouse on a receiver is listed as
+    /// battery_hidpp_battery_0.
+    /// </summary>
+    internal static DeviceBattery? LinuxDevice(string path, string info)
+    {
+        string? Field(string key) => info.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.StartsWith(key + ":"))?[(key.Length + 1)..].Trim();
+        if (!int.TryParse(Field("percentage")?.TrimEnd('%').Split(',', '.')[0], out var level)) return null;
+        if (Field("present") == "no") return null;
+        var file = Path.GetFileName(path);
+        var model = Field("model") is { Length: > 0 } m ? m : null;
+        // Only a UPower too old to print a type line leaves the path to guess: a type line saying "unknown", or one
+        // with no icon of its own, must not end up on the path, where battery_ means the laptop.
+        var kind = UpowerType(info) is { } type ? UpowerKind(type) : PathKind(file);
+        // UPower calls a peripheral's battery "battery" as well: only a device it also supplies power to is this laptop's
+        // own battery, so a mouse behind a receiver never borrows the laptop's name and icon.
+        if (kind == "laptop" && Field("power supply") == "no") kind = "other";
+        // A type with no icon of its own still leaves the name to tell: a "bluetooth-generic" MX Keys is a keyboard.
+        if (kind is null or "other") kind = KindOf(model ?? file);
+        var name = kind == "laptop" ? "This laptop" : model ?? file;
+        var state = Field("state");
+        return new DeviceBattery(name, Math.Clamp(level, 0, 100), kind, state is null ? null : state is "charging" or "fully-charged");
+    }
+
+    /// <summary>The type line of `upower -i`: two spaces of indentation and no colon ("mouse", "battery", …).</summary>
+    internal static string? UpowerType(string info) => info.Split('\n')
+        .Select(l => l.TrimEnd())
+        .FirstOrDefault(l => l.StartsWith("  ") && !l.StartsWith("   ") && l.Trim() is { Length: > 0 } t && !t.Contains(':'))?.Trim();
+
+    /// <summary>UPower's own kinds as the widget's kinds; "unknown" stays null so the device's name can tell.</summary>
+    internal static string? UpowerKind(string type) => type switch
+    {
+        // "computer" is a paired computer, not this machine's own battery: that is what "battery" means.
+        "battery" => "laptop",
+        "touchpad" => "mouse", // the widget has no trackpad icon, and a trackpad answers to the same tap
+        "headset" or "headphones" => "headphones",
+        "gaming-input" => "controller",
+        "tablet" => "pen",
+        "mouse" or "keyboard" or "pen" or "phone" => type, // the widget has an icon for each of these
+        "unknown" => null, // UPower does not know it: the model name ("G502 … Gaming Mouse") still can
+        _ => "other", // no icon of its own, but still not the laptop: LinuxDevice still asks the name
+    };
+
+    /// <summary>The kind a device path implies, for a UPower too old to print a type line.</summary>
+    private static string? PathKind(string file)
+        => file.StartsWith("battery_") ? "laptop" : file.StartsWith("mouse_") ? "mouse" : file.StartsWith("keyboard_") ? "keyboard"
+            : file.StartsWith("headset_") || file.StartsWith("headphones_") ? "headphones" : file.StartsWith("gaming_input_") ? "controller" : null;
 
     // ---------------------------------------------------------------- macOS
     private static List<DeviceBattery> MacOs()

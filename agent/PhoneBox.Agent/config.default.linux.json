@@ -5,6 +5,8 @@
   // Only use the phone with this serial number (null = every connected Android device)
   "deviceSerial": null,
   "ignoredDeviceSerials": [],
+  // Optional on-device battery reminders for manual USB charging
+  "charge": { "reminders": false, "reminderAutoDismiss": false },
   "libreHardwareMonitorPort": 8085,
   // Read NVIDIA cards with nvidia-smi (false: never start it; LibreHardwareMonitor or the OS read the GPU instead)
   "nvidiaSmi": true,
@@ -33,10 +35,10 @@
   // Cursor agent chats on the AI sessions widget (off by default). Windows: "watchWsl" also reads the chats of projects opened over Remote - WSL, in the running distros (off by default). "phoneApprovals" sends the commands and MCP tool calls of the Cursor agent to the phone for Allow / Deny (needs the hook from Settings › General; off by default)
   "cursor": { "sessions": false, "watchWsl": false, "phoneApprovals": false },
   // Pi agent sessions on the AI sessions widget (off by default); "shareSessionTitles" shows each session's Pi-written title
-  "pi": { "sessions": false, "shareSessionTitles": false },
+  "pi": { "sessions": false, "shareSessionTitles": false, "phoneApprovals": false },
   // Gentle Shell sessions on the AI sessions widget (off by default). Gentle Shell is Pi with its own agent
   // folder (~/.gentle-shell/agent), so its sessions are listed as their own entry next to Pi's
-  "gentleShell": { "sessions": false, "shareSessionTitles": false },
+  "gentleShell": { "sessions": false, "shareSessionTitles": false, "phoneApprovals": false },
   // Antigravity chats on the AI sessions widget (off by default)
   "antigravity": { "sessions": false, "shareSessionTitles": false },
   // Live Codex quotas read through the Codex CLI (off by default; Settings › General › AI quotas & CodexBar)
@@ -51,7 +53,13 @@
   // the phone answer. "shareSessionTitles" puts the session titles on the phone too.
   "opencode": { "phoneApprovals": false, "sessions": false, "timeoutSec": 90, "alwaysCountdownSec": 10, "watchWsl": false, "shareSessionTitles": false },
   "stocks": [],
-  "workBuddy": { "sessions": false, "phoneApprovals": false, "onlyWhenAway": false, "timeoutSec": 90 },
+  // WorkBuddy task progress and change summaries (off by default). "showProgress" is the outer switch: while it is off
+  // the tasks and changes-index folders are not read at all. "shareSessionTitles" is the inner one, and only its text:
+  // the running step's subject and the names of the files a turn touched are sentences from the chat, so with this off
+  // the row still shows "3/7" and "3 files · +127 −40", only without the words. "progressDetail" shapes where the
+  // step list lands on the phone: "off" keeps it to the details panel, "compact" draws a segment bar on the row,
+  // "full" expands every step under the row (needs showProgress; the names need shareSessionTitles too)
+  "workBuddy": { "sessions": false, "showProgress": false, "shareSessionTitles": false, "phoneApprovals": false, "onlyWhenAway": false, "timeoutSec": 90, "progressDetail": "off" },
   // App console widget (Windows): keys and dial bindings per app, matched by the focused window's process name
   "console": { "profiles": [] },
   // Phone mic (Windows, off by default): the phone's microphone played into a virtual cable ("endpoint", e.g. VB-CABLE's CABLE Input),
@@ -60,6 +68,8 @@
   "phoneMic": { "enabled": false, "source": "mic-camcorder", "endpoint": "CABLE Input", "latencyMs": 50, "maxBufferMs": 150, "gain": 1, "serverPath": null, "startMuted": false },
   // Steam friends widget: enter your SteamID64 and a user Web API key in Settings › General (see docs/STEAM.md)
   "steam": { "enabled": false, "steamId": null, "apiKey": null },
+  // Slack widget: paste the user token (xoxp-) of your own Slack app in Settings › General (see docs/SLACK.md); write-only there
+  "slack": { "enabled": false, "token": null },
   // MQTT broker (off by default; Settings › General › MQTT, see docs/MQTT.md). The agent connects, the phone never sees any of it.
   // "transport" is "tcp" or "websocket" (then "webSocketPath"). A broker with its own certificate is trusted only through "caFile" or
   // "pinnedFingerprint" (SHA-256); there is no way to skip the check. "password" is write-only in Settings. "willRetain" stays off
@@ -69,18 +79,27 @@
   // "actions": [ { "id": "door", "name": "Door", "kind": "button" | "toggle" | "slider", "topic": "home/door/set", "payload": "OPEN" } ]:
   // what an MQTT widget with "control" on may publish, by id; a toggle also has "payloadOff" and "stateKey", a slider "range" and
   // {value} in its payload. "askFirst" is on and "retain" off unless set; the phone never gets the topics or the payloads
+  // Klipper printers on the local network, read through Moonraker (off by default; Settings › General › Klipper printers,
+  // see docs/KLIPPER.md). Each printer: "name", "host" (its IP address), "port" (7125) and "apiKey" (only when Moonraker
+  // asks for one; write-only in Settings). The agent only reads the printers' state and never sends G-code.
+  "klipper": { "enabled": false, "printers": [] },
+  // Bambu Lab printers on the local network (off by default; Settings › General › Bambu Lab printers, see docs/BAMBU.md).
+  // Each printer: "name", "host" (its IP address), "serial", "accessCode" (the LAN access code, write-only in Settings) and
+  // "fingerprint" (its certificate's SHA-256, filled in by Test). The agent only reads the printers' reports.
+  "bambu": { "enabled": false, "printers": [] },
   "mqtt": { "enabled": false, "host": null, "port": 1883, "transport": "tcp", "webSocketPath": "/mqtt", "tls": false, "caFile": null, "pinnedFingerprint": null, "clientId": null, "username": null, "keepAliveSec": 60, "cleanSession": true, "willTopic": null, "willPayload": null, "willQos": 0, "willRetain": false, "subscriptions": [], "actions": [] },
 
   // Night mode: between these times the screen dims and only the clock stays. Tap to wake it for 30 s.
-  "night": { "enabled": true, "start": "00:30", "end": "07:30", "brightness": 0.02 },
+  // torch: a flashlight icon on the night screen (off, flash or screen), turned off after torchMin minutes (1, 5 or 15).
+  "night": { "enabled": true, "start": "00:30", "end": "07:30", "brightness": 0.02, "torch": "off", "torchMin": 5 },
 
   // Clock seconds, return to the first page after N idle seconds (0 = never), vibrate on session events, a message when a session finishes,
   // switch pages with the phone's volume keys
-  "display": { "showSeconds": true, "weekStart": "monday", "idleReturnSec": 90, "vibrate": true, "finishToast": true, "finishSound": false, "approvalSound": false, "finishSoundVolume": 70, "volumeKeys": true, "pixelShift": false, "controlsTop": false, "tabletRows": false, "pageBar": "dots", "pageBarSide": "bottom", "idleDimMin": 0, "nightWhenUnreachable": false, "unreachableNightDelayMin": 5, "wakeOnUnlock": false, "lockPhoneWithShortcut": false, "language": "auto", "wallpaper": { "dim": 45, "blur": 0 }, "standby": "off", "standbyGraceSec": 30 },
+  "display": { "eInk": false, "showSeconds": true, "weekStart": "monday", "idleReturnSec": 90, "vibrate": true, "finishToast": true, "finishSound": false, "approvalSound": false, "notifySound": false, "finishSoundVolume": 70, "volumeKeys": true, "pixelShift": false, "controlsTop": false, "tabletRows": false, "pageBar": "dots", "pageBarSide": "bottom", "idleDimMin": 0, "nightWhenUnreachable": false, "unreachableNightDelayMin": 5, "wakeOnUnlock": false, "lockPhoneWithShortcut": false, "language": "auto", "wallpaper": { "dim": 45, "blur": 0 }, "standby": "off", "standbyGraceSec": 30, "rotationEnabled": false, "rotationSec": 15, "rotationPages": null },
 
   // Plex music control (Caldera Amp or another Plex Companion player): the server address and token, and the player address.
   // None of these go to the phone; the token is sent only to the server, never to the player.
-  "controls": { "plexUrl": null, "plexToken": null, "plexPlayerUrl": "http://127.0.0.1:32500", "linuxLevels": false, "linuxListening": false },
+  "controls": { "plexUrl": null, "plexToken": null, "plexPlayerUrl": "http://127.0.0.1:32500", "linuxLevels": false, "linuxListening": false, "listenDevice": "" },
 
   // Photo frame widget: "source" is "folder" or "immich". A folder source shows "folder" (empty = off) and whether subfolders count;
   // an Immich source shows one album ("immichAlbum" is its id) of the server at "immichUrl", read with the API key "immichKey". None of these go to the phone.

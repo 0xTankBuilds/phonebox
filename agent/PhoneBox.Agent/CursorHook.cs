@@ -13,8 +13,7 @@ namespace PhoneBox.Agent;
 /// A project opened over Remote - WSL runs its hooks inside the distro, from the distro's ~/.cursor/hooks.json, so the
 /// hook is installed there too (with WSL watching on for Cursor): its curl reaches this agent on 127.0.0.1 when WSL
 /// shares the loopback with Windows (networkingMode=mirrored); otherwise curl fails and Cursor goes on as usual. The
-/// files it went to are remembered (<see cref="WslInstallsPath"/>), so the distros are looked at only with WSL watching
-/// on or after an install there, and Remove still finds those hooks once WSL watching is turned off.
+/// files it went to are remembered (<see cref="WslInstallsPath"/>, see <see cref="WslHookInstalls"/>).
 /// </summary>
 public static class CursorHook
 {
@@ -146,12 +145,16 @@ public static class CursorHook
     {
         // "installed" = any PhoneBox entry is there, also a partial one (one event kept by hand): it still asks the
         // phone, so the page must offer to remove it. A running distro's file is listed only if it has one.
-        var (inWsl, stopped) = WslTargets(wsl, running, Remembered(installsPath));
+        var remembered = Remembered(installsPath);
+        var (inWsl, stopped) = WslHookInstalls.Targets(wsl, running, remembered, ".cursor", "hooks.json");
         var paths = new[] { native }.Concat(inWsl)
             .Select(p =>
             {
                 var n = Count(p); // one read for both flags
-                return new { path = p, installed = n > 0, complete = n == Events.Length, running = true };
+                // a recorded file counts as installed also once its hook is gone, while it is still to be made
+                // owner-only again: the page then offers Remove, which tries that again
+                var recorded = remembered.Contains(p, WslHookInstalls.PathComparer);
+                return new { path = p, installed = n > 0 || recorded, complete = n == Events.Length, running = true };
             })
             .Where(p => p.path == native || p.installed)
             // a stopped distro's share is not opened (that would start it): its recorded hook counts as installed, so
@@ -171,132 +174,24 @@ public static class CursorHook
         ConfigureAll(install, port, timeoutSec, wsl, (HooksPath, OperatingSystem.IsWindows()), () => WslHomes.Running(), WslInstallsPath);
 
     internal static string? ConfigureAll(bool install, int port, int timeoutSec, bool wsl, (string Path, bool Windows) native,
-        Func<IReadOnlyList<WslHomes.Entry>> running, string installsPath)
-    {
-        // one Install or Remove at a time: the record is read, the files written and the record updated as one step
-        lock (ConfigureGate)
-        {
-            // an unreadable record stops here, before any hook is written or the record replaced
-            if (ReadRecord(installsPath, out var remembered) is { } recordError) return recordError;
-            var (inWsl, stopped) = install && !wsl ? (new List<string>(), new List<string>()) : WslTargets(wsl, running, remembered);
-            string? error = null;
-            if (install && inWsl.Count > 0)
-            {
-                // recorded before it is written, so no distro can get a hook that Remove does not know about; an entry
-                // whose write then fails does no harm (the page lists it only with the hook there, Remove tries it again)
-                error = Record(installsPath, remembered, remembered.Concat(inWsl));
-                if (error is not null) inWsl.Clear(); // not recorded: not written either
-            }
-            var done = new List<string>();
-            var written = ConfigureAll(install, port, timeoutSec, [native, .. inWsl.Select(p => (p, false))], done.Add,
-                // a distro's file counts as removed only while its home can be read: a share that does not answer may still have it
-                reachable: p => inWsl.Contains(p, PathComparer) ? Path.GetDirectoryName(Path.GetDirectoryName(p)) : null);
-            error ??= written;
-            // a stopped distro is not started to remove the hook: it stays recorded, and Remove takes it off once the
-            // distro runs
-            if (!install && stopped.Count > 0) error ??= $"{stopped[0]}: not removed, its WSL distro is not running";
-            if (!install)
-            {
-                // only the files the hook was removed from leave the record; one that failed is tried again next time
-                var e = Record(installsPath, remembered, remembered.Where(p => !done.Contains(p, PathComparer)));
-                error ??= e;
-            }
-            return error;
-        }
-    }
+        Func<IReadOnlyList<WslHomes.Entry>> running, string installsPath, Func<IReadOnlyList<string>, string?>? restrict = null) =>
+        WslHookInstalls.ConfigureAll(install, wsl, running, installsPath, ".cursor", "hooks.json",
+            native: () => ConfigureAll(install, port, timeoutSec, [native]),
+            inDistro: (path, home, wrote) => Configure(install, port, timeoutSec, path, windows: false, reachable: home, wrote: wrote),
+            restrict: restrict);
 
-    private static readonly Lock ConfigureGate = new();
-
-    // writes the record when it changed (removes the file when it is empty); an error, or null
-    private static string? Record(string installsPath, IReadOnlyList<string> remembered, IEnumerable<string> next)
-    {
-        var list = next.Distinct(PathComparer).ToList();
-        if (list.SequenceEqual(remembered, PathComparer)) return null;
-        try
-        {
-            if (list.Count == 0) File.Delete(installsPath);
-            else
-            {
-                Directory.CreateDirectory(Path.GetDirectoryName(installsPath)!);
-                AppPaths.WriteAllTextPrivate(installsPath, JsonSerializer.Serialize(list));
-            }
-            return null;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return $"{installsPath}: {ex.Message}"; }
-    }
-
-    /// <summary>
-    /// The distros' hooks.json files to look at, in running distros only (opening a stopped one's share would start it):
-    /// with <paramref name="wsl"/> each one whose home has a ~/.cursor folder (Cursor's server has been used there), and
-    /// always the ones the hook was installed to. Without either WSL is not asked at all. Stopped: the remembered files
-    /// whose distro is not running.
-    /// </summary>
-    internal static (List<string> Running, List<string> Stopped) WslTargets(bool wsl, Func<IReadOnlyList<WslHomes.Entry>> running,
-        IReadOnlyList<string> remembered)
-    {
-        if (!wsl && remembered.Count == 0) return ([], []);
-        var targets = new List<string>();
-        var stopped = remembered.ToList();
-        foreach (var home in running())
-        {
-            if (wsl)
-            {
-                var cursor = Path.Combine(home.Home, ".cursor");
-                try { if (Directory.Exists(cursor)) targets.Add(Path.Combine(cursor, "hooks.json")); }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-            }
-            var root = home.Root.TrimEnd('\\', '/') + Path.DirectorySeparatorChar;
-            foreach (var p in remembered.Where(p => p.StartsWith(root, StringComparison.OrdinalIgnoreCase)))
-            {
-                targets.Add(p);
-                stopped.Remove(p);
-            }
-        }
-        return (targets.Distinct(PathComparer).ToList(), stopped);
-    }
-
-    // \\wsl.localhost paths: Windows compares them without case
-    private static readonly StringComparer PathComparer = StringComparer.OrdinalIgnoreCase;
-
-    /// <summary>The distros' hooks.json files the hook was installed to, as remembered; empty when there is no record
-    /// or it cannot be read (for the settings page, which only shows it; Install and Remove use <see cref="ReadRecord"/>).</summary>
-    internal static IReadOnlyList<string> Remembered(string installsPath) => ReadRecord(installsPath, out var list) is null ? list : [];
-
-    /// <summary>
-    /// Reads the record: null with <paramref name="list"/> filled (empty when there is no record file), or an error
-    /// when the file is there but cannot be read or is not a list of paths. Install and Remove stop on that error
-    /// instead of replacing the record, which would forget the distros it names.
-    /// </summary>
-    internal static string? ReadRecord(string installsPath, out IReadOnlyList<string> list)
-    {
-        list = [];
-        string text;
-        try { text = File.ReadAllText(installsPath); }
-        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { return null; }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return $"{installsPath}: {ex.Message}"; }
-        try
-        {
-            var read = JsonSerializer.Deserialize<List<string?>>(text) ?? throw new JsonException("null instead of a list");
-            list = read.Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p!).Distinct(PathComparer).ToList();
-            return null;
-        }
-        catch (JsonException ex)
-        {
-            return $"{installsPath}: not a list of the WSL hooks.json files PhoneBox installed to ({ex.Message}); fix or delete it";
-        }
-    }
+    /// <summary>The distros' hooks.json files the hook was installed to, as remembered (see <see cref="WslHookInstalls.Remembered"/>).</summary>
+    internal static IReadOnlyList<string> Remembered(string installsPath) => WslHookInstalls.Remembered(installsPath);
 
     /// <summary>Every target is tried, also after one failed: one unreadable hooks.json must not leave the others
     /// installed when removing, or not installed when installing.</summary>
-    internal static string? ConfigureAll(bool install, int port, int timeoutSec, IReadOnlyList<(string Path, bool Windows)> targets,
-        Action<string>? done = null, Func<string, string?>? reachable = null)
+    internal static string? ConfigureAll(bool install, int port, int timeoutSec, IReadOnlyList<(string Path, bool Windows)> targets)
     {
         string? error = null;
         foreach (var (path, windows) in targets)
         {
-            var e = Configure(install, port, timeoutSec, path, windows, reachable?.Invoke(path));
+            var e = Configure(install, port, timeoutSec, path, windows);
             if (e is not null) error ??= $"{path}: {e}";
-            else done?.Invoke(path);
         }
         return error;
     }
@@ -333,7 +228,8 @@ public static class CursorHook
     /// <paramref name="reachable"/> (a distro's home), a missing file counts as nothing to remove only while that folder
     /// can be read: a share that stopped answering could still hold the hook.
     /// </summary>
-    internal static string? Configure(bool install, int port, int timeoutSec, string path, bool windows, string? reachable = null)
+    internal static string? Configure(bool install, int port, int timeoutSec, string path, bool windows, string? reachable = null,
+        Action<string>? wrote = null)
     {
         try
         {
@@ -342,6 +238,11 @@ public static class CursorHook
             string? text;
             try { text = File.ReadAllText(path); }
             catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { text = null; }
+            // a Linux symlink seen through \\wsl.localhost: writing would put a file with only the hooks in its place
+            if (text is null && WslHookInstalls.UnreadableEntry(path))
+                throw new InvalidDataException("hooks.json is a link Windows cannot follow; add the hook inside the distro");
+            // nothing to remove from an empty file: it is left as it is
+            if (!install && text is not null && string.IsNullOrWhiteSpace(text)) return null;
             if (text is not null)
             {
                 if (string.IsNullOrWhiteSpace(text)) root = new JsonObject();
@@ -349,8 +250,13 @@ public static class CursorHook
                 {
                     root = JsonNode.Parse(text, documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true }) as JsonObject
                            ?? throw new InvalidDataException("hooks.json is not a JSON object");
+                    // nothing of PhoneBox's to remove: the file stays as the user wrote it (comments, layout, mode)
+                    // A hooks section of another shape still gets its error below.
+                    if (!install && (root["hooks"] is null || (root["hooks"] is JsonObject wf && Events.All(ev => wf[ev] is null or JsonArray)))
+                        && !(root["hooks"] is JsonObject hs && hs.Any(ev => ev.Value is JsonArray l && l.Any(IsOurs)))) return null;
                     // owner-only like ClaudeHook's: other hooks' commands may carry secrets
                     AppPaths.WriteAllTextPrivate(path + ".phonebox.bak", text);
+                    wrote?.Invoke(path + ".phonebox.bak");
                 }
             }
             else if (!install)
@@ -386,7 +292,14 @@ public static class CursorHook
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             var tmp = path + ".tmp";
             AppPaths.WriteAllTextPrivate(tmp, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
-            File.Move(tmp, path, overwrite: true);
+            try { File.Move(tmp, path, overwrite: true); }
+            catch
+            {
+                // a temporary copy left behind would keep the settings in a file nobody looks after
+                try { File.Delete(tmp); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+                throw;
+            }
+            wrote?.Invoke(path);
             return null;
         }
         catch (Exception ex) { return ex.Message; }

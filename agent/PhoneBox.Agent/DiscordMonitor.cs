@@ -54,7 +54,14 @@ public sealed partial class DiscordMonitor(ConfigStore config, ILogger<DiscordMo
     internal bool NotificationsOn { get => _notesWanted; set => _notesWanted = value; }
 
     internal static bool NotificationsWanted(AgentConfig cfg) =>
-        cfg.Widgets(enabledPagesOnly: true).Any(w => w.Type == "discord" && w.Bool("notifications") != false);
+        cfg.Widgets(enabledPagesOnly: true).Any(w =>
+            (w.Type == "discord" && w.Bool("notifications") != false) || w.Type == "discord-pings");
+
+    /// <summary>Whether notification message text may leave the computer: off for Discord ping ticker unless its Show message text option is on.</summary>
+    internal static bool NotificationTextWanted(AgentConfig cfg) =>
+        cfg.Widgets(enabledPagesOnly: true).Any(w =>
+            (w.Type == "discord" && w.Bool("notifications") != false) ||
+            (w.Type == "discord-pings" && w.Bool("text") == true));
 
     /// <summary>
     /// The subscription follows the settings once per pass; this also checks the settings right now, so turning
@@ -64,13 +71,18 @@ public sealed partial class DiscordMonitor(ConfigStore config, ILogger<DiscordMo
 
     public DiscordSnapshot Snapshot()
     {
-        var wanted = NotesNow();
+        var cfg = config.Get();
+        var wanted = _notesWanted && cfg.Discord.Enabled && NotificationsWanted(cfg);
+        var withText = wanted && NotificationTextWanted(cfg);
         lock (_lock)
         {
             var s = _snap;
             var members = _speaking.Count == 0 || s.ChannelId != _speakingChannel ? s.Members
                 : [.. s.Members.Select(m => _speaking.Contains(m.Id) ? m with { Speaking = true } : m)];
-            return s with { Members = members, Notifications = wanted ? [.. _notes] : [] };
+            IReadOnlyList<DiscordNotification> notes = !wanted ? []
+                : withText ? [.. _notes]
+                : [.. _notes.Select(n => n with { Body = "" })];
+            return s with { Members = members, Notifications = notes };
         }
     }
 
@@ -780,6 +792,13 @@ public sealed partial class DiscordMonitor(ConfigStore config, ILogger<DiscordMo
     /// <summary>A Discord widget with the control option on, on a page that is enabled: the global switch does not count.</summary>
     public static bool WidgetControl(AgentConfig cfg) =>
         cfg.Widgets(enabledPagesOnly: true).Any(w => w.Type == "discord" && w.Bool("control") == true);
+
+    /// <summary>
+    /// Opening the active chat in Discord: allowed by a Discord widget's Control (<see cref="WidgetControl"/>) or a
+    /// Discord Quick View widget's own Control option on an enabled page. Does not allow voice actions or screen shares.
+    /// </summary>
+    public static bool ChatOpenControl(AgentConfig cfg) =>
+        WidgetControl(cfg) || cfg.Widgets(enabledPagesOnly: true).Any(w => w.Type == "discord-chat" && w.Bool("control") == true);
 
     // Discord answers a settings change with the new settings; take the state from that, not from the next poll.
     internal void ApplyVoice(JsonNode? vs)

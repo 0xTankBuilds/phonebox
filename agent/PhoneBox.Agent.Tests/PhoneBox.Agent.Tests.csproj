@@ -16,8 +16,18 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- reports saved from real printers (serials, names, ids and addresses replaced), for the parsing tests -->
+    <None Include="Fixtures\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- the agent is an ASP.NET Core app (PathString, HttpRequest…) -->
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- answers saved from real devices (Moonraker on a Snapmaker U1), read by the tests from the output folder -->
+    <None Include="Fixtures\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

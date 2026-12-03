@@ -766,8 +766,11 @@ public sealed partial class ControlDeck : BackgroundService
         // Windows (loopback) and Linux (the default output's monitor, PipeWire only); off until the desktop opt-in
         if (!MayListen(_config.Get(), deviceId, widget)) { response.StatusCode = 403; return; }
         if (!await _listeners.WaitAsync(0, ct)) { response.StatusCode = 429; return; }
-        // turning the opt-in off or removing the widget ends the capture within a second, also while no packet arrives (a
-        // capture that stalls)
+        // only Windows picks an output: elsewhere the setting is not read, and the default output is captured
+        var device = ChosenOutput(_config.Get());
+        bool StillWanted() { var now = _config.Get(); return MayListen(now, deviceId, widget) && ChosenOutput(now) == device; }
+        // turning the opt-in off, removing the widget or choosing another output ends the capture within a second, also
+        // while no packet arrives (a capture that stalls)
         using var listening = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var watch = Task.Run(async () =>
         {
@@ -776,7 +779,7 @@ public sealed partial class ControlDeck : BackgroundService
                 while (!listening.IsCancellationRequested)
                 {
                     await Task.Delay(ListenCheckMs, listening.Token);
-                    if (!MayListen(_config.Get(), deviceId, widget)) { listening.Cancel(); return; }
+                    if (!StillWanted()) { listening.Cancel(); return; }
                 }
             }
             catch (OperationCanceledException) { }
@@ -784,9 +787,9 @@ public sealed partial class ControlDeck : BackgroundService
         try
         {
             response.ContentType = "application/x-ndjson";
-            await foreach (var packet in _native.Listen(listening.Token).WithCancellation(listening.Token))
+            await foreach (var packet in _native.Listen(device, listening.Token).WithCancellation(listening.Token))
             {
-                if (!MayListen(_config.Get(), deviceId, widget)) break;
+                if (!StillWanted()) break;
                 // the listening token, not only the request's: a phone that stops reading must not keep the capture
                 // waiting on a blocked write once the opt-in is off
                 await response.WriteAsync(JsonSerializer.Serialize(packet, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase }) + "\n", listening.Token);
@@ -794,6 +797,12 @@ public sealed partial class ControlDeck : BackgroundService
             }
         }
         catch (OperationCanceledException) when (listening.IsCancellationRequested && !ct.IsCancellationRequested) { } // turned off
+        catch (ListenDeviceUnavailableException ex) when (!response.HasStarted)
+        {
+            // no fallback: another output would send sound the user did not choose
+            _log.LogWarning("listen to PC audio: {Msg}", ex.Message);
+            response.StatusCode = 503;
+        }
         finally
         {
             listening.Cancel();
@@ -801,6 +810,8 @@ public sealed partial class ControlDeck : BackgroundService
             _listeners.Release();
         }
     }
+
+    private static string ChosenOutput(AgentConfig c) => OperatingSystem.IsWindows() ? c.Controls.ListenDevice : "";
 
     /// <summary>How often a listening stream checks that the opt-in is still on and the widget still shown.</summary>
     internal int ListenCheckMs { get; init; } = 1000;

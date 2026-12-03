@@ -125,17 +125,57 @@ internal static class ShortcutIcons
 #endif
     }
 
-#if WINDOWS
+    /// <summary>The reparse tag of an App Execution Alias (IO_REPARSE_TAG_APPEXECLINK).</summary>
+    internal const uint AppExecLinkTag = 0x8000001B;
+
     /// <summary>
-    /// A real executable with its own icon resource. An App Execution Alias (the stub Windows Apps installs in
-    /// WindowsApps\ for a packaged app, e.g. wt.exe, ms-teams.exe) is a reparse point, not a real PE file: Windows
-    /// hands back a generic "unknown program" icon for it instead of the app's real one, so this rejects those.
+    /// Whether a file with these attributes and this reparse tag has an icon of its own. Only an App Execution Alias
+    /// (the stub Windows Apps installs in WindowsApps\ for a packaged app, e.g. wt.exe, ms-teams.exe) is refused:
+    /// Windows hands back a generic "unknown program" icon for it. Other reparse points are real files, for example
+    /// every file on a Desktop or folder synced by OneDrive, so an .exe or .lnk there keeps its icon.
     /// </summary>
+    internal static bool HasOwnIcon(FileAttributes attributes, uint reparseTag) =>
+        !attributes.HasFlag(FileAttributes.ReparsePoint) || reparseTag != AppExecLinkTag;
+
+#if WINDOWS
+    /// <summary>A real file with its own icon (see <see cref="HasOwnIcon"/>).</summary>
     private static bool IsResolvedProgram(string path)
     {
-        try { return File.Exists(path) && !File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint); }
+        try
+        {
+            if (!File.Exists(path)) return false;
+            var attributes = File.GetAttributes(path);
+            if (!attributes.HasFlag(FileAttributes.ReparsePoint)) return true;
+            return HasOwnIcon(attributes, ReparseTag(path));
+        }
         catch { return false; }
     }
+
+    /// <summary>The reparse tag of a reparse point, from FindFirstFileW (dwReserved0); 0 when it can't be read.</summary>
+    private static uint ReparseTag(string path)
+    {
+        var handle = FindFirstFileW(path, out var data);
+        if (handle == -1) return 0;
+        FindClose(handle);
+        return data.dwFileAttributes.HasFlag(FileAttributes.ReparsePoint) ? data.dwReserved0 : 0;
+    }
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential, CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private struct Win32FindData
+    {
+        public FileAttributes dwFileAttributes;
+        public System.Runtime.InteropServices.ComTypes.FILETIME ftCreationTime, ftLastAccessTime, ftLastWriteTime;
+        public uint nFileSizeHigh, nFileSizeLow, dwReserved0, dwReserved1;
+        [System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.ByValTStr, SizeConst = 260)] public string cFileName;
+        [System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.ByValTStr, SizeConst = 14)] public string cAlternateFileName;
+    }
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, SetLastError = true)]
+    private static extern nint FindFirstFileW(string fileName, out Win32FindData data);
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static extern bool FindClose(nint handle);
 #else
     private static bool IsResolvedProgram(string path) =>
         path.EndsWith(".app", StringComparison.OrdinalIgnoreCase) ? Directory.Exists(path) : File.Exists(path);

@@ -356,6 +356,70 @@ public sealed class CursorHookTests : IDisposable
     }
 
     [Fact]
+    public void ALinkWindowsCannotFollowIsNotReplaced()
+    {
+        var (wsl, native, inDistro, state) = WslSetup();
+        File.CreateSymbolicLink(inDistro, Path.Combine(_dir, "dotfiles", "cursor", "hooks.json"));
+
+        Assert.Contains("link Windows cannot follow", CursorHook.ConfigureAll(true, 18765, 30, true, (native, false), wsl.List, state, _ => null));
+        Assert.NotNull(new FileInfo(inDistro).LinkTarget);
+        Assert.True(CursorHook.Installed(native));
+        Assert.Empty(CursorHook.Remembered(state)); // not recorded, so not counted as installed
+        Assert.Equal([native], StatusPaths(CursorHook.Status(true, native, wsl.List, state)));
+        Assert.Contains("link Windows cannot follow", CursorHook.ConfigureAll(false, 18765, 30, true, (native, false), wsl.List, state, _ => null));
+        Assert.NotNull(new FileInfo(inDistro).LinkTarget);
+    }
+
+    [Fact]
+    public void RemoveLeavesAHooksFileWithoutPhoneBoxsHookAsItIs()
+    {
+        var (wsl, native, inDistro, state) = WslSetup();
+        const string mine = "{\"version\":1,\"hooks\":{\"stop\":[{\"command\":\"notify-send done\"}]},}";
+        File.WriteAllText(inDistro, mine);
+        var restricted = 0;
+
+        Assert.Null(CursorHook.ConfigureAll(false, 18765, 30, true, (native, false), wsl.List, state, _ => { restricted++; return null; }));
+        Assert.Equal(mine, File.ReadAllText(inDistro));
+        Assert.False(File.Exists(inDistro + ".phonebox.bak"));
+        Assert.Equal(0, restricted);
+    }
+
+    [Fact]
+    public void RemoveLeavesAnEmptyHooksFileAsItIs()
+    {
+        var (wsl, native, inDistro, state) = WslSetup();
+        File.WriteAllText(inDistro, "\n");
+        Directory.CreateDirectory(Path.GetDirectoryName(native)!);
+        File.WriteAllText(native, "");
+        var restricted = 0;
+
+        Assert.Null(CursorHook.ConfigureAll(false, 18765, 30, true, (native, false), wsl.List, state, _ => { restricted++; return null; }));
+        Assert.Equal("\n", File.ReadAllText(inDistro)); // not turned into {}
+        Assert.Equal("", File.ReadAllText(native));
+        Assert.False(File.Exists(inDistro + ".phonebox.bak"));
+        Assert.Equal(0, restricted);
+    }
+
+    [Fact]
+    public void ARecordedFileWhoseRestrictionFailedIsStillShownSoRemoveIsOffered()
+    {
+        var (wsl, native, inDistro, state) = WslSetup();
+        Assert.Null(CursorHook.ConfigureAll(true, 18765, 30, true, (native, false), wsl.List, state, _ => null));
+
+        Assert.Contains("600", CursorHook.ConfigureAll(false, 18765, 30, true, (native, false), wsl.List, state, _ => "its mode could not be set to 600 (test)"));
+        Assert.False(CursorHook.HasAny(inDistro)); // the hook is gone, the file is still to be made owner-only
+        using (var doc = JsonDocument.Parse(JsonSerializer.Serialize(CursorHook.Status(false, native, wsl.List, state))))
+        {
+            Assert.True(doc.RootElement.GetProperty("installed").GetBoolean());
+            Assert.Contains(doc.RootElement.GetProperty("paths").EnumerateArray(), p => p.GetProperty("path").GetString() == inDistro);
+        }
+
+        Assert.Null(CursorHook.ConfigureAll(false, 18765, 30, false, (native, false), wsl.List, state, _ => null));
+        Assert.Empty(CursorHook.Remembered(state));
+        Assert.Equal([native], StatusPaths(CursorHook.Status(false, native, wsl.List, state)));
+    }
+
+    [Fact]
     public void AFailedRemovalInADistroKeepsItRemembered()
     {
         var (wsl, native, inDistro, state) = WslSetup();

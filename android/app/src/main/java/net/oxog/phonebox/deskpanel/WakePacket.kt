@@ -95,6 +95,7 @@ internal object WakePacket {
         links: List<LanLink>,
         send: (LanLink, java.net.InetAddress, ByteArray) -> Unit,
         pause: () -> Unit = { Thread.sleep(100) },
+        failed: (Exception) -> Unit = {},
     ): Int {
         val limited = java.net.InetAddress.getByName("255.255.255.255")
         var worked = 0
@@ -103,11 +104,22 @@ internal object WakePacket {
             for (link in links) for (mac in macs) {
                 val packet = build(mac)
                 for (target in listOfNotNull(limited, link.broadcast)) {
-                    try { send(link, target, packet); worked++ } catch (_: Exception) { /* the other targets still try */ }
+                    try { send(link, target, packet); worked++ } catch (e: Exception) { failed(e) /* the other targets still try */ }
                 }
             }
         }
         return worked
+    }
+
+    /**
+     * Sends with [bound] (a socket bound to the computer's network) and, when that fails, once more with [fromAddress]
+     * (a socket bound to the link's own address, so the packet still leaves on that network only). Some phones refuse
+     * the network binding (HyperOS, #1135), and the packet never left. Each failure goes to [failed]; the last one is
+     * thrown, so the burst counts the packet as not sent.
+     */
+    fun sendWithFallback(bound: () -> Unit, fromAddress: () -> Unit, failed: (Exception) -> Unit = {}) {
+        try { bound(); return } catch (e: Exception) { failed(e) }
+        fromAddress()
     }
 
     /**

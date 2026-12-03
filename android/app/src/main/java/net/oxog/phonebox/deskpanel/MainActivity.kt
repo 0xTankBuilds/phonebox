@@ -2,6 +2,7 @@ package net.oxog.phonebox.deskpanel
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.ActivityManager
+import android.app.AlarmManager
 import android.app.AlertDialog
 import android.content.ComponentName
 import android.content.Context
@@ -23,6 +24,7 @@ import android.os.SystemClock
 import android.os.Bundle
 import android.os.Build
 import android.os.VibrationEffect
+import android.provider.AlarmClock
 import android.os.Vibrator
 import android.text.format.DateFormat
 import android.util.Log
@@ -51,6 +53,7 @@ import androidx.webkit.WebViewFeature
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.RejectedExecutionException
 import java.util.Locale
 
@@ -85,8 +88,10 @@ class MainActivity : Activity(), SensorEventListener {
     @Volatile private var resumed = false
     @Volatile private var volumeKeysFlipPages = true
     private val sensors by lazy { getSystemService(Context.SENSOR_SERVICE) as SensorManager? }
-    private var lastLux = -1f
-    private var lastLuxAt = 0L
+    private val light = LightRelay()
+    private val sensorHandler = Handler(Looper.getMainLooper())
+    private val lightFlush = Runnable { flushLight() }
+    private val torch by lazy { Torch(applicationContext) }
     private var near: Boolean? = null
 
     private val assetLoader by lazy {
@@ -135,6 +140,8 @@ class MainActivity : Activity(), SensorEventListener {
     private val standbySilenceMs = 12_000L          // this long with no answer at all => not reachable
     private val standbyHandler = Handler(Looper.getMainLooper())
     private val standbyProbes = Executors.newSingleThreadExecutor()
+    // #1035: a minute's count of this process's open file descriptors, logged by kind as it climbs (FdCensus)
+    private val fdChecks = Executors.newSingleThreadScheduledExecutor()
     private var standbyPowerReceiver: BroadcastReceiver? = null
     private var standbyUsbReceiver: BroadcastReceiver? = null
     private var standbyScreenReceiver: BroadcastReceiver? = null
@@ -427,7 +434,12 @@ class MainActivity : Activity(), SensorEventListener {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         link = AgentLink(this)
-        stream = AgentStream(link) { event, data ->
+        // once per process, not per activity, on a thread of its own: this activity's executor may be shut down before it runs
+        if (lastRunLogged.compareAndSet(false, true)) Thread({ logLastRun() }, "fd-last-run").apply { isDaemon = true }.start()
+        fdChecks.scheduleWithFixedDelay({ checkFds() }, 1, 1, TimeUnit.MINUTES)
+        // while the agent can't be reached, the stream asks less and less often, up to every 30 s (#1035): each
+        // attempt costs a connection, and the panel's own poll still notices the computer coming back
+        stream = AgentStream(link, retryMaxMs = PANEL_STREAM_RETRY_MAX_MS) { event, data ->
             markHostAnswer()   // a beat on the live stream is proof of life too
             val js = "window.onAgentStream && window.onAgentStream(${JSONObject.quote(event)}, ${JSONObject.quote(data)})"
             runOnUiThread { if (!destroyed) web.evaluateJavascript(js, null) }
@@ -757,6 +769,31 @@ class MainActivity : Activity(), SensorEventListener {
         web.evaluateJavascript("window.onAndroidBack && window.onAndroidBack()", null)
     }
 
+    /** #1035: keeps every count for [logLastRun], and logs it by kind each time it passes the next mark. */
+    private fun checkFds() {
+        try {
+            val counts = FdCensus.take()
+            panelPreferences.edit().putString(FD_CENSUS_KEY, "${System.currentTimeMillis()} ${FdCensus.summary(counts)}").apply()
+            fdWatch.check(counts)?.let { Log.w("PhoneBox", "open file descriptors: $it") }
+        } catch (_: Throwable) {}
+    }
+
+    /** #1035: at each process start, says how the previous run ended and the last descriptor count it measured (kept until
+     *  a newer count replaces it, about a minute into this run). */
+    private fun logLastRun() {
+        try {
+            if (Build.VERSION.SDK_INT >= 30) {
+                val am = getSystemService(ActivityManager::class.java)
+                am?.getHistoricalProcessExitReasons(packageName, 0, 1)?.firstOrNull()?.let {
+                    Log.i("PhoneBox", "previous run ended: reason ${it.reason}, ${it.description ?: "no description"}")
+                }
+            }
+            val saved = panelPreferences.getString(FD_CENSUS_KEY, null) ?: return
+            val at = saved.substringBefore(' ').toLongOrNull()
+            Log.i("PhoneBox", "last descriptor count${at?.let { " (" + java.util.Date(it) + ")" } ?: ""}: ${saved.substringAfter(' ')}")
+        } catch (_: Throwable) {}
+    }
+
     override fun onResume() {
         super.onResume()
         ClipboardService.sync(applicationContext) // Phone bridge: starts, stops or reconnects it to match the switch
@@ -796,11 +833,17 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     override fun onPause() {
-        resumed = false
+        // The flash goes out with the pause, under the lock the bridge's setTorch checks `resumed` with, so a light
+        // that raced the pause cannot outlast it; the panel's own off may not run once the WebView is paused.
+        synchronized(torch) {
+            resumed = false
+            torch.set(false)
+        }
         link.searchesAutomatically = false
         PhoneMediaMonitor.onChange = null
         dictation.cancel(0) // the microphone is never left open behind another app or a dark screen
         sensors?.unregisterListener(this)
+        sensorHandler.removeCallbacks(lightFlush)
         stream.stop()
         // WebView.onPause() leaves JavaScript running: tell the panel to stop polling and refreshing while nobody sees it
         if (hasWeb) {
@@ -820,8 +863,10 @@ class MainActivity : Activity(), SensorEventListener {
         standbyUsbReceiver?.let { runCatching { unregisterReceiver(it) } }
         standbyScreenReceiver?.let { runCatching { unregisterReceiver(it) } }
         standbyProbes.shutdownNow()
+        fdChecks.shutdownNow()
         dictation.cancel(0)
         sensors?.unregisterListener(this)
+        sensorHandler.removeCallbacks(lightFlush)
         stream.stop()
         link.trackpadSocket.close()
         link.close()
@@ -841,11 +886,10 @@ class MainActivity : Activity(), SensorEventListener {
             Sensor.TYPE_LIGHT -> {
                 val lux = e.values[0]
                 val now = SystemClock.elapsedRealtime()
-                val jump = lastLux < 0 || kotlin.math.abs(lux - lastLux) > maxOf(3f, lastLux * 0.15f)
-                if (!jump && now - lastLuxAt < 10_000) return
-                if (now - lastLuxAt < 700) return
-                lastLux = lux; lastLuxAt = now
-                web.evaluateJavascript("window.onAndroidSensor && window.onAndroidSensor('light', $lux)", null)
+                if (light.offer(lux, now)) {
+                    sensorHandler.removeCallbacks(lightFlush)
+                    sendLight(lux)
+                } else scheduleLightFlush(now)
             }
             Sensor.TYPE_PROXIMITY -> {
                 val isNear = e.values[0] < minOf(5f, e.sensor.maximumRange)
@@ -854,6 +898,23 @@ class MainActivity : Activity(), SensorEventListener {
                 web.evaluateJavascript("window.onAndroidSensor && window.onAndroidSensor('proximity', $isNear)", null)
             }
         }
+    }
+
+    private fun sendLight(lux: Float) {
+        if (destroyed || !hasWeb) return
+        web.evaluateJavascript("window.onAndroidSensor && window.onAndroidSensor('light', $lux)", null)
+    }
+
+    /** A reading held back by [LightRelay] goes to the panel once due, as the sensor may not report again (#1063). */
+    private fun scheduleLightFlush(now: Long) {
+        sensorHandler.removeCallbacks(lightFlush)
+        val at = light.dueAt() ?: return
+        sensorHandler.postDelayed(lightFlush, maxOf(0L, at - now))
+    }
+
+    private fun flushLight() {
+        val now = SystemClock.elapsedRealtime()
+        light.flush(now)?.let { sendLight(it) } ?: scheduleLightFlush(now)
     }
 
     override fun onAccuracyChanged(sensor: Sensor, accuracy: Int) {}
@@ -933,6 +994,21 @@ class MainActivity : Activity(), SensorEventListener {
             view.evaluateJavascript(panelBootstrap(), null)
     }
 
+    /**
+     * Sends the next alarm's showIntent, a PendingIntent of the app that set the alarm. From Android 14 the panel has
+     * to lend its own right to start an activity (it is in front, after a tap); without it Android may drop the start.
+     * False when that app cancelled it or the start failed in any other way (it runs on the UI thread, where an
+     * exception would end the panel), so the caller falls back to the Clock app's list.
+     */
+    private fun sendAlarmShowIntent(show: android.app.PendingIntent): Boolean = try {
+        if (Build.VERSION.SDK_INT >= 34) {
+            val options = android.app.ActivityOptions.makeBasic()
+                .setPendingIntentBackgroundActivityStartMode(android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
+            show.send(this, 0, null, null, null, null, options.toBundle())
+        } else show.send()
+        true
+    } catch (_: Exception) { false } // CanceledException, or another app's intent refused (screen pinning…)
+
     inner class Bridge {
         private fun ok(key: String) = key == bridgeKey
 
@@ -1001,6 +1077,10 @@ class MainActivity : Activity(), SensorEventListener {
                 window.attributes = lp
             }
         }
+
+        /** The night screen's flashlight (see [Torch]); true when the flash is now in the asked state. */
+        @JavascriptInterface
+        fun setTorch(key: String, on: Boolean): Boolean = ok(key) && synchronized(torch) { (!on || resumed) && torch.set(on) }
 
         @JavascriptInterface
         fun haptic(key: String) {
@@ -1100,6 +1180,37 @@ class MainActivity : Activity(), SensorEventListener {
             runOnUiThread {
                 // with screen pinning on, Android itself refuses to leave the panel; nothing to open is no error either
                 try { startActivity(intent) } catch (_: android.content.ActivityNotFoundException) { }
+            }
+            return true
+        }
+
+        /**
+         * The phone's next alarm clock as {"at": epoch ms}, or "null" when none is set. This is the alarm the Clock app
+         * (or any app using AlarmManager.setAlarmClock) shows in the status bar; Android gives it to every app without a
+         * permission. It stays on the phone: the agent never sees it.
+         */
+        @JavascriptInterface
+        fun nextAlarm(key: String): String {
+            if (!ok(key)) return "null"
+            val next = (getSystemService(Context.ALARM_SERVICE) as? AlarmManager)?.nextAlarmClock ?: return "null"
+            return JSONObject().put("at", next.triggerTime).toString()
+        }
+
+        /**
+         * Opens the next alarm in the app that set it (its AlarmClockInfo.showIntent: the Clock app, Sleep as
+         * Android…), else the Clock app's alarm list; with [create] the Clock app's screen for a new alarm. The alarm
+         * itself stays that app's, so it rings even while the panel is closed or the computer is off.
+         */
+        @JavascriptInterface
+        fun openAlarms(key: String, create: Boolean): Boolean {
+            if (!ok(key)) return false
+            val show = if (create) null else (getSystemService(Context.ALARM_SERVICE) as? AlarmManager)?.nextAlarmClock?.showIntent
+            val intent = Intent(if (create) AlarmClock.ACTION_SET_ALARM else AlarmClock.ACTION_SHOW_ALARMS)
+            runOnUiThread {
+                if (show != null && sendAlarmShowIntent(show)) return@runOnUiThread
+                try { startActivity(intent) }
+                catch (_: android.content.ActivityNotFoundException) { Toast.makeText(this@MainActivity, R.string.no_clock_app, Toast.LENGTH_SHORT).show() }
+                catch (_: SecurityException) { } // screen pinning refusing to leave the panel: no error either
             }
             return true
         }
@@ -1221,6 +1332,12 @@ class MainActivity : Activity(), SensorEventListener {
         private val NO_STORE = mapOf("Cache-Control" to "no-store")
         private const val PANEL_HEADER = "X-PhoneBox-Panel"
         private const val TIMEOUT_HEADER = "X-PhoneBox-Timeout"
+        /** Per process, so a recreated activity neither logs the same marks again nor eats the saved count (#1035). */
+        private val fdWatch = FdCensus.Watch()
+        private val lastRunLogged = java.util.concurrent.atomic.AtomicBoolean(false)
+        /** The panel stream's longest wait between failed attempts (#1035); [AgentStream] starts at 2 s and doubles. */
+        const val PANEL_STREAM_RETRY_MAX_MS = 30_000L
+        private const val FD_CENSUS_KEY = "fd-census"
         private val READ_ONLY_IMAGES = setOf("/agent/api/art", "/agent/api/controls/radio-logo", "/agent/api/apps/icon", "/agent/api/discord/img", "/agent/api/shortcuts/icon",
             "/agent/api/steam/cover", "/agent/api/wallpaper")
         private val PASSED_HEADERS = setOf("content-security-policy", "x-content-type-options")

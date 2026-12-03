@@ -55,9 +55,51 @@ test('a small agenda shows relative times in the panel language', async ({ page 
   await expect(sub).not.toHaveText(/Heute/);
 });
 
+test('Next up preserves braces in the event title and follows the translated placeholder order', async ({ page }) => {
+  await show(page, [{ id: 'nu', type: 'nextup', x: 0, y: 0, w: 6, h: 3, options: {} }], { language: 'tr' });
+  await expect(page.locator('.w-nextup')).toBeVisible();
+  const startTime = await page.evaluate(async () => {
+    const { D, emit, fmtHM } = await import('/panel/main.js');
+    const now = Date.now();
+    const nextStart = now + 60 * 60e3;
+    D.calendar = { updated: now, events: [
+      { title: 'Current event', start: now - 15 * 60e3, end: now + 15 * 60e3 },
+      { title: 'Review {time}', start: nextStart, end: nextStart + 30 * 60e3 },
+    ] };
+    emit('calendar');
+    return fmtHM(new Date(nextStart));
+  });
+  await expect(page.locator('.nu-meta')).toContainText(`ardından ${startTime} saatinde Review {time}`);
+});
+
 test('the breathe widget greets in the panel language before the first tap', async ({ page }) => {
   await show(page, [{ id: 'br', type: 'breathe', x: 0, y: 0, w: 4, h: 2, options: {} }]);
   await expect(page.locator('.br-w')).toHaveText('Tippen zum Starten');
+});
+
+test('Simplified Chinese GPU cards distinguish power draw, VRAM and shared memory', async ({ page }) => {
+  await show(page, [
+    { id: 'dedicated', type: 'gpu', x: 0, y: 0, w: 4, h: 3, options: { adapter: 0 } },
+    { id: 'integrated', type: 'gpu', x: 4, y: 0, w: 4, h: 3, options: { adapter: 1 } },
+  ], { language: 'zh' });
+
+  await expect(page.locator('html')).toHaveAttribute('lang', 'zh-Hans');
+  const dedicatedRows = page.locator('.gd-rows').nth(0).locator('.m-row');
+  await expect(dedicatedRows.locator('span:first-child')).toHaveText(['显存', '共享内存', '功耗', '温度']);
+  await expect(dedicatedRows.filter({ hasText: '功耗' })).toContainText(/\d+ \/ 320 W/);
+  const integratedRows = page.locator('.gd-rows').nth(1).locator('.m-row');
+  await expect(integratedRows.filter({ hasText: '功耗' })).toContainText(/占上限 \d+%/);
+  await expect(page.locator('.gd-chips').nth(0)).toContainText('驱动');
+});
+
+test('Simplified Chinese moon phases and dates render without an English fallback', async ({ page }) => {
+  await show(page, [{ id: 'moon', type: 'moon', x: 0, y: 0, w: 4, h: 3, options: {} }], { language: 'zh' });
+
+  const moon = page.locator('.w-moon');
+  await expect(moon.locator('.w-title')).toHaveText('月相');
+  await expect(moon.locator('.mo-name')).toHaveText(/^(新月|蛾眉月|上弦月|盈凸月|满月|亏凸月|下弦月|残月)$/);
+  await expect(moon.locator('.mo-ill')).toHaveText(/^照亮 \d+%$/);
+  await expect(moon.locator('.mo-next')).toHaveText(/^(今晚|明天|\d+ 天后)(新月|满月)$/);
 });
 
 // A copied English label can pass a key-coverage check, so check the translations and their placeholders too.

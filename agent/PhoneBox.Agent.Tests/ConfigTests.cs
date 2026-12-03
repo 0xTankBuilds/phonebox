@@ -7,20 +7,35 @@ using Xunit;
 public class ConfigTests
 {
     [Fact]
-    public void NullOrMissingSteamApiKeyKeepsStoredKeyButEmptyCanClearIt()
+    public void UsbBatteryRemindersAreOptionalAndPublicWithoutPowerControls()
     {
-        var proposed = JsonSerializer.Deserialize<AgentConfig>("{}", ConfigStore.ReadOpts)!;
-        Assert.True(ConfigStore.PreserveSteamApiKey(proposed, "stored-secret"));
-        Assert.Equal("stored-secret", proposed.Steam.ApiKey);
+        var old = Load("""{"charge":{"enabled":true,"min":35,"max":95,"entity":"switch.private_charger"}}""");
+        Assert.False(old.Charge.Reminders);
+        Assert.False(old.Charge.ReminderAutoDismiss);
+        Assert.True(old.Charge.Enabled);
+        Assert.Equal(35, old.Charge.Min);
+        Assert.Equal(95, old.Charge.Max);
 
-        proposed = JsonSerializer.Deserialize<AgentConfig>("{\"steam\":{\"apiKey\":null}}", ConfigStore.ReadOpts)!;
-        Assert.True(ConfigStore.PreserveSteamApiKey(proposed, "stored-secret"));
-        Assert.Equal("stored-secret", proposed.Steam.ApiKey);
+        var reminders = Load("""{"charge":{"reminders":true,"reminderAutoDismiss":true,"min":35,"max":95,"entity":"switch.private_charger"}}""");
+        var publicCharge = JsonSerializer.SerializeToElement(reminders.ToPublic(), ConfigStore.WriteOpts).GetProperty("charge");
+        Assert.False(publicCharge.GetProperty("enabled").GetBoolean());
+        Assert.True(publicCharge.GetProperty("reminders").GetBoolean());
+        Assert.True(publicCharge.GetProperty("reminderAutoDismiss").GetBoolean());
+        Assert.False(publicCharge.TryGetProperty("entity", out _));
+    }
 
-        proposed.Steam.ApiKey = "";
-        Assert.False(ConfigStore.PreserveSteamApiKey(proposed, "stored-secret"));
-        Assert.Equal("", proposed.Steam.ApiKey);
-        Assert.False(ConfigStore.PreserveSteamApiKey(proposed, null));
+    [Theory]
+    [InlineData("""{"reminders":null,"reminderAutoDismiss":"true","min":35,"max":95}""", false, false)]
+    [InlineData("""{"reminders":{"value":true},"reminderAutoDismiss":true,"min":35,"max":95}""", false, true)]
+    [InlineData("""{"reminders":true,"reminderAutoDismiss":[true],"min":35,"max":95}""", true, false)]
+    public void InvalidReminderFlagsLeaveSavedConfigurationReadable(string charge, bool reminders, bool autoDismiss)
+    {
+        var config = Load($$$"""{"charge":{{{charge}}},"libreHardwareMonitorPort":18085}""");
+        Assert.Equal(reminders, config.Charge.Reminders);
+        Assert.Equal(autoDismiss, config.Charge.ReminderAutoDismiss);
+        Assert.Equal(35, config.Charge.Min);
+        Assert.Equal(95, config.Charge.Max);
+        Assert.Equal(18085, config.LibreHardwareMonitorPort);
     }
 
     [Theory]
@@ -193,6 +208,33 @@ public class ConfigTests
         Assert.NotEqual(c.Lan.Token, c.Lan.WebhookToken);
     }
 
+    [Theory]
+    [InlineData(2, 5)]      // below the minimum
+    [InlineData(5, 5)]      // the minimum
+    [InlineData(30, 30)]
+    [InlineData(99999, 3600)] // above the maximum
+    public void RotationIntervalIsClamped(int configured, int expected)
+    {
+        Assert.Equal(expected, Load($"{{\"display\":{{\"rotationSec\":{configured}}}}}").Display.RotationSec);
+    }
+
+    [Fact]
+    public void RotationPageListKeepsOnlyKnownPages()
+    {
+        var c = Load("{}");
+        var known = c.Pages[0].Id;
+        var path = Path.Combine(Path.GetTempPath(), $"phonebox-cfg-{Guid.NewGuid():N}.json");
+        File.WriteAllText(path, $"{{\"display\":{{\"rotationPages\":[\"{known}\",\"no-such-page\"]}}}}");
+        try { Assert.Equal([known], new ConfigStore(path).Get().Display.RotationPages); }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void RotationPageListOfUnknownPagesBecomesNull()
+    {
+        Assert.Null(Load("{\"display\":{\"rotationPages\":[\"no-such-page\"]}}").Display.RotationPages);
+    }
+
     // The panel converts the forecast itself, so the only values the agent hands it are the two it knows how to show.
     [Theory]
     [InlineData("""{"weather":{"city":"Tallinn","lat":59.437,"lon":24.745}}""", "celsius")]
@@ -256,6 +298,35 @@ public class ConfigTests
     }
 
     [Fact]
+    public void NightFlashlightIsOffByDefaultAndKeepsOnlyKnownChoices()
+    {
+        var defaults = Load("{}").Night;
+        Assert.Equal("off", defaults.Torch);
+        Assert.Equal(5, defaults.TorchMin);
+        Assert.Equal("flash", Load("""{ "night": { "torch": " Flash " } }""").Night.Torch);
+        Assert.Equal("screen", Load("""{ "night": { "torch": "screen" } }""").Night.Torch);
+        Assert.Equal("off", Load("""{ "night": { "torch": "laser" } }""").Night.Torch);
+        Assert.Equal("off", Load("""{ "night": { "torch": null } }""").Night.Torch);
+        Assert.Equal(15, Load("""{ "night": { "torchMin": 15 } }""").Night.TorchMin);
+        Assert.Equal(5, Load("""{ "night": { "torchMin": 60 } }""").Night.TorchMin);
+    }
+
+    [Fact]
+    public void HandEditedFlashlightValuesOfTheWrongTypeKeepTheRestOfTheFile()
+    {
+        var c = Load("""{ "night": { "torch": 42, "torchMin": null, "start": "01:00" }, "lan": { "port": 9000 } }""");
+        Assert.Equal("off", c.Night.Torch);
+        Assert.Equal(5, c.Night.TorchMin);
+        Assert.Equal("01:00", c.Night.Start);
+        Assert.Equal(9000, c.Lan.Port);
+        Assert.Equal(5, Load("""{ "night": { "torchMin": "15" } }""").Night.TorchMin);
+        Assert.Equal(5, Load("""{ "night": { "torchMin": 2.5 } }""").Night.TorchMin);
+        Assert.Equal(1, Load("""{ "night": { "torchMin": 1.0 } }""").Night.TorchMin);
+        Assert.Equal(15, Load("""{ "night": { "torchMin": 1.5e1 } }""").Night.TorchMin);
+        Assert.Equal(5, Load("""{ "night": { "torchMin": 1e300 } }""").Night.TorchMin);
+    }
+
+    [Fact]
     public void DisplayFinishSoundVolumeDefaultsAndRange()
     {
         var defaults = Load("{}").Display;
@@ -293,6 +364,20 @@ public class ConfigTests
             Assert.Equal(41, display.FinishSoundVolume);
         }
         finally { File.Delete(path); }
+    }
+
+    [Theory]
+    [InlineData("true", true)]
+    [InlineData("false", false)]
+    [InlineData("null", false)]
+    [InlineData("1", false)]
+    [InlineData("\"true\"", false)]
+    public void NotificationSoundsAreOffUntilTurnedOn(string value, bool on)
+    {
+        Assert.False(Load("{}").Display.NotifySound);
+        Assert.Equal(on, Load($$"""{ "display": { "notifySound": {{value}} } }""").Display.NotifySound);
+        var rules = Load($$"""{ "rules": [ { "when": "always", "then": "notify" }, { "when": "always", "then": "notify", "sound": {{value}} } ] }""").Rules;
+        Assert.Equal([false, on], rules.Select(r => r.Sound));
     }
 
     [Fact]
@@ -565,6 +650,63 @@ public class ConfigTests
     public void ALocalNameThatCannotBeFoundHasNoAlternatives() =>
         Assert.Empty(HaAddress.Alternatives("http://nowhere.local:8123", _ => []));
 
+    [Fact]
+    public void ALocalNameThatIsNotFoundOnceKeepsTheAddressesFoundBefore()
+    {
+        var host = $"ha-{Guid.NewGuid():N}.local";
+        var t0 = new DateTime(2026, 11, 29, 12, 0, 0, DateTimeKind.Utc);
+        var answer = new[] { System.Net.IPAddress.Parse("192.168.1.10") };
+        Task<System.Net.IPAddress[]> Dns(string _) => Task.FromResult(answer);
+        Assert.Equal(["192.168.1.10"], HaAddress.Lookup(host, Dns, t0));
+        // ten minutes on, Windows answers with IPv6 only (or nothing): the phone keeps the address it has
+        answer = [System.Net.IPAddress.Parse("fe80::1")];
+        Assert.Equal(["192.168.1.10"], HaAddress.Lookup(host, Dns, t0.AddMinutes(11)));
+        // and the name is looked up again a minute later, with what it has now
+        answer = [System.Net.IPAddress.Parse("192.168.1.20")];
+        Assert.Equal(["192.168.1.10"], HaAddress.Lookup(host, Dns, t0.AddMinutes(11.5)));
+        Assert.Equal(["192.168.1.20"], HaAddress.Lookup(host, Dns, t0.AddMinutes(12.1)));
+    }
+
+    [Fact]
+    public void AnAddressNotFoundAgainIsKeptForSixHoursAtMost()
+    {
+        var host = $"ha-{Guid.NewGuid():N}.local";
+        var t0 = new DateTime(2026, 11, 29, 12, 0, 0, DateTimeKind.Utc);
+        var answer = new[] { System.Net.IPAddress.Parse("192.168.1.10") };
+        Task<System.Net.IPAddress[]> Dns(string _) => Task.FromResult(answer);
+        Assert.Equal(["192.168.1.10"], HaAddress.Lookup(host, Dns, t0));
+        // from now on every lookup fails: the address found at t0 is kept, but not past six hours from then,
+        // as DHCP may have given it to another device by that time
+        answer = [];
+        for (var m = 1.5; m < 6 * 60; m += 1.5) Assert.Equal(["192.168.1.10"], HaAddress.Lookup(host, Dns, t0.AddMinutes(m)));
+        // a failed lookup just before the limit leaves a cache entry that must not outlive the limit either
+        var host2 = $"ha-{Guid.NewGuid():N}.local";
+        answer = [System.Net.IPAddress.Parse("192.168.1.11")];
+        HaAddress.Lookup(host2, Dns, t0);
+        answer = [];
+        Assert.Equal(["192.168.1.11"], HaAddress.Lookup(host2, Dns, t0.AddMinutes(359.5)));
+        Assert.Empty(HaAddress.Lookup(host2, Dns, t0.AddMinutes(360.25)));
+        Assert.Empty(HaAddress.Lookup(host, Dns, t0.AddHours(6).AddMinutes(1)));
+        Assert.Empty(HaAddress.Lookup(host, Dns, t0.AddDays(7)));
+        // found again, it is kept again from then
+        answer = [System.Net.IPAddress.Parse("192.168.1.10")];
+        Assert.Equal(["192.168.1.10"], HaAddress.Lookup(host, Dns, t0.AddDays(7).AddMinutes(2)));
+    }
+
+    [Fact]
+    public void ALocalNameNeverFoundIsLookedUpAgainAfterAMinute()
+    {
+        var host = $"ha-{Guid.NewGuid():N}.local";
+        var t0 = new DateTime(2026, 11, 29, 12, 0, 0, DateTimeKind.Utc);
+        var calls = 0;
+        Task<System.Net.IPAddress[]> Dns(string _) { calls++; return Task.FromResult(Array.Empty<System.Net.IPAddress>()); }
+        Assert.Empty(HaAddress.Lookup(host, Dns, t0));
+        Assert.Empty(HaAddress.Lookup(host, Dns, t0.AddSeconds(30)));
+        Assert.Equal(1, calls);
+        Assert.Empty(HaAddress.Lookup(host, Dns, t0.AddMinutes(1.5)));
+        Assert.Equal(2, calls);
+    }
+
     // The dashboard widget signs in with Home Assistant's own sign-in: the phone gets the server's address, never the token.
     [Fact]
     public void TheDashboardWidgetNeverGetsTheToken()
@@ -653,6 +795,10 @@ public class LanTests
     [InlineData("/api/steam/launch", true)]
     [InlineData("/api/steam/library/x", false)]
     [InlineData("/api/steam/games", false)]
+    [InlineData("/api/slack", true)]
+    [InlineData("/api/slack/refresh", true)]
+    [InlineData("/api/slack/x", false)]
+    [InlineData("/api/slack/scopes", false)]
     [InlineData("/api/lyrics", true)]
     [InlineData("/api/lyrics/search", false)]
     [InlineData("/api/llamaswap", true)]
@@ -989,6 +1135,43 @@ public class PageBarConfigTests
             File.Delete(path + ".bak");
         }
     }
+}
+
+public class DisplayThemeConfigTests
+{
+    private static DisplayConfig SavedDisplay(string input)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"phonebox-display-{Guid.NewGuid():N}.json");
+        try
+        {
+            File.WriteAllText(path, "{}");
+            var store = new ConfigStore(path);
+            Assert.Null(store.Save(input));
+            return store.Get().Display;
+        }
+        finally
+        {
+            File.Delete(path);
+            File.Delete(path + ".bak");
+        }
+    }
+
+    [Theory]
+    [InlineData("""{"display":{"theme":"white"}}""", "white")]
+    [InlineData("""{"display":{"theme":"graphite"}}""", "graphite")]
+    [InlineData("""{"display":{"theme":"unknown"}}""", "default")]
+    public void NormalizesThemeOnSave(string input, string expected) =>
+        Assert.Equal(expected, SavedDisplay(input).Theme);
+
+    [Theory]
+    [InlineData("""{"display":{"eInk":true}}""", true)]
+    [InlineData("""{"display":{"eInk":false}}""", false)]
+    [InlineData("""{"display":{"eInk":"true"}}""", false)]
+    [InlineData("""{"display":{"eInk":1}}""", false)]
+    [InlineData("""{"display":{"eInk":null}}""", false)]
+    [InlineData("{}", false)]
+    public void EInkRequiresAnExplicitBooleanTrue(string input, bool expected) =>
+        Assert.Equal(expected, SavedDisplay(input).EInk);
 }
 
 /// <summary>The shared "Tracked AI services" list (#351) that widgets without their own Providers list follow.</summary>

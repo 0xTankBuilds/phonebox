@@ -54,6 +54,10 @@ preview data and catalog entries do not replace those checks.
 4. Add a template or individual widgets under **Pages**, enable needed control permissions, then Save. Template
    creation does not install external applications or create executable bindings automatically.
 
+Turn on **Show media sources** in the Media remote widget options to put a source picker in its header.
+It shares the standalone **Media sources** selection. Tapping a badge selects a player. Playback continues in its current state. The picker hides for a pinned player or when fewer than two players are available.
+The Control Deck lists only one current player on Linux and macOS, so the picker currently appears only on Windows.
+
 Audio profiles capture endpoint volumes/mutes, per-application volumes/mutes and all Windows default-device roles.
 Application levels match active application names rather than temporary session IDs; closed applications are skipped.
 Applications with several sessions receive the captured application level. Explicit input/output overrides apply after
@@ -154,6 +158,10 @@ APIs are available. Do not interpret cross-platform compilation as native featur
 
 Listening is an explicit desktop opt-in and a user-started phone action. It streams default-output loopback PCM to the
 phone (on Linux the default output's monitor through `parec`, on PipeWire only, as 16-bit stereo; silence is not sent), stops when its widget leaves view, and allows at most two listeners. The agent streams only to a phone that shows a Listen to PC audio widget on an enabled page, and a slow phone gets the newest audio (old packets are dropped) rather than a growing delay. On Linux the opt-in is its own switch (`controls.linuxListening`, off by default), and KDE Plasma's tray shows the capture as microphone use. Enabling it does not reroute other apps.
+On Windows, **Settings › Control Deck › Output to listen to** can pick another playback device, for example a virtual
+cable (VB-Cable's `CABLE Input`) that applications play into, so their sound reaches the phone without the PC's
+speakers. If the chosen output is not there when listening starts, nothing is sent: the agent does not fall back to
+another one. If it goes away while listening, the phone hears silence until listening stops.
 Listening and all control requests retain existing USB/LAN authentication boundaries. Spotify sign-in and private task
 output are not exposed over LAN. Long control POSTs have a thirty-second phone timeout; after a submitted command
 loses its response, the app reports an unknown result rather than retrying a possibly non-idempotent action over Wi-Fi.
