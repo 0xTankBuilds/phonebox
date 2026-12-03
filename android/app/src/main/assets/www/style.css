@@ -2006,7 +2006,8 @@ body.shifted #night > * { transform: translate(var(--night-x, 0), var(--night-y,
 body::after { content: ""; position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 85; background: #000; opacity: 0; pointer-events: none; transition: opacity 1.5s ease; }
 body.dimmed::after { opacity: .65; pointer-events: auto; }
 body.waking::after { opacity: 0; pointer-events: auto; transition: opacity .2s ease; }
-#nClock { font-size: 34vh; font-weight: 200; letter-spacing: -0.04em; line-height: 1; }
+/* by height, and by width for the characters shown (--n, set with the text): a 5-character time gets 26vw (#1207) */
+#nClock { font-size: 34vh; font-size: min(34vh, calc(130vw / var(--n, 5))); font-weight: 200; letter-spacing: -0.04em; line-height: 1; white-space: nowrap; }
 #nDate { font-size: 16px; margin-top: 6px; text-transform: capitalize; }
 /* AOD (#859): one weather line under the night clock, and the way out a tap shows for a few seconds */
 #nWx { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: 20px; }
