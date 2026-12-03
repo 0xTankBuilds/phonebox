@@ -765,7 +765,7 @@ W.codexbar = W.quotas;
 
 W.sessions = {
   needs: ['work', 'tick'],
-  create(box) {
+  create(box, { o }) {
     // The WorkBuddy light lives in this widget's own header and only exists while WorkBuddy sessions and task
     // progress are both shared. A grey dot would say "nothing to report", not "this is turned off".
     // Nothing is judged before the first work frame, so the dot is hidden until one arrives: a green dot on a phone
@@ -777,7 +777,8 @@ W.sessions = {
     let painted = null;
     const sum = h('span', 'w-sum');
     const head = h('div', 'w-head', h('span', 's-label', t('w.sessions')), light, sum);
-    const list = h('div', 's-list', h('div', 'empty', t('sess.waitingData')));
+    // Grid (the default): as many sessions side by side as fit; List: one per row, with room for the whole title (#1147)
+    const list = h('div', 's-list' + (o.layout === 'list' ? ' s-rows' : ''), h('div', 'empty', t('sess.waitingData')));
     box.append(head, list);
     box.style.setProperty('--c', '#d97757');
     const tokens = (n) => n == null ? '—' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : String(n);

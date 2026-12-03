@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- AI sessions widget: a **Layout** option, Grid (as before) or List, one session per row with room for the whole title
+  (#1147, request by [Mabuti](https://github.com/Mabuti)).
 - Notifications can chime: a **Sound when a notification arrives** option (off by default) next to the finish and
   approval sounds, with the same chime and volume, plus `sound` in `POST /api/notify` and a **Sound** box on `notify`
   rules for single notifications. Quiet on the night screen and while the panel is paused; notifications that arrive
