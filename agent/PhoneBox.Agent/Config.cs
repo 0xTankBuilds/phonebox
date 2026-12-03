@@ -297,6 +297,9 @@ public sealed class DisplayConfig
     /// <summary>Play a chime when a permission prompt appears on the phone, at the finish sound's volume.</summary>
     [JsonConverter(typeof(OptInBoolJsonConverter))]
     public bool ApprovalSound { get; set; }
+    /// <summary>Play a chime when a notification arrives, at the finish sound's volume. A notification's own "sound" wins.</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
+    public bool NotifySound { get; set; }
     /// <summary>Sound volume (% of the phone's media volume).</summary>
     public int FinishSoundVolume { get; set; } = 70;
     /// <summary>The phone's volume keys switch pages.</summary>
@@ -745,6 +748,9 @@ public sealed class RuleConfig
     /// </summary>
     public string? Op { get; set; }
     public string? Arg { get; set; }
+    /// <summary>Notify action: chime even when <see cref="DisplayConfig.NotifySound"/> is off; false follows that option.</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
+    public bool Sound { get; set; }
 
     public static readonly string[] Triggers = ["session-waiting", "session-busy", "media-playing", "process-running", "app-in-front", "mic-in-use", "camera-in-use", "obs-live", "calendar-event", "calendar-soon",
         "cpu-above", "cpu-temp-above", "phone-battery-temp-above", "idle", "time", "push", "quota-above", "review-requested", "ci-failed", "battery-low", "ping-high", "always"];

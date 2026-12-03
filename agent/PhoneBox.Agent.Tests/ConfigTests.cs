@@ -366,6 +366,20 @@ public class ConfigTests
         finally { File.Delete(path); }
     }
 
+    [Theory]
+    [InlineData("true", true)]
+    [InlineData("false", false)]
+    [InlineData("null", false)]
+    [InlineData("1", false)]
+    [InlineData("\"true\"", false)]
+    public void NotificationSoundsAreOffUntilTurnedOn(string value, bool on)
+    {
+        Assert.False(Load("{}").Display.NotifySound);
+        Assert.Equal(on, Load($$"""{ "display": { "notifySound": {{value}} } }""").Display.NotifySound);
+        var rules = Load($$"""{ "rules": [ { "when": "always", "then": "notify" }, { "when": "always", "then": "notify", "sound": {{value}} } ] }""").Rules;
+        Assert.Equal([false, on], rules.Select(r => r.Sound));
+    }
+
     [Fact]
     public void TemplatesExpandIntoWidgets()
     {
