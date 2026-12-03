@@ -518,6 +518,23 @@ public static class UnixProc
         return null;
     }
 
+    /// <summary>
+    /// The .icns file of a macOS app bundle: the one Info.plist names in CFBundleIconFile ("Arena", or "Arena.icns"),
+    /// as Finder shows it; only without that, the shortest name in Resources. A bundle can hold other apps' or document
+    /// icons too: Resolume Arena has Wire.icns next to its own Arena.icns (#1218).
+    /// </summary>
+    internal static string? BundleIcns(string resources, string? iconFile, Func<string, bool> exists, Func<IEnumerable<string>> all)
+    {
+        if (!string.IsNullOrWhiteSpace(iconFile))
+        {
+            var file = Path.GetFileName(iconFile.Trim()); // a name inside Resources, never a path out of it
+            if (!file.EndsWith(".icns", StringComparison.OrdinalIgnoreCase)) file += ".icns";
+            var named = Path.Combine(resources, file);
+            if (file.Length > ".icns".Length && exists(named)) return named;
+        }
+        return all().OrderBy(f => f.Length).ThenBy(f => f, StringComparer.Ordinal).FirstOrDefault();
+    }
+
     /// <summary>A PNG icon for the process, if one can be found (Linux icon themes, macOS app bundles).</summary>
     public static byte[]? Icon(string name, string? path)
     {
@@ -534,11 +551,19 @@ public static class UnixProc
             {
                 var app = path[..(path.IndexOf(".app/") + 4)];
                 var res = Path.Combine(app, "Contents", "Resources");
-                var icns = Directory.Exists(res) ? Directory.EnumerateFiles(res, "*.icns").OrderBy(f => f.Length).FirstOrDefault() : null;
+                if (!Directory.Exists(res)) return null;
+                var plist = Path.Combine(app, "Contents", "Info.plist");
+                var named = File.Exists(plist) ? Sh.Run("/usr/bin/plutil", "-extract", "CFBundleIconFile", "raw", "-o", "-", plist)?.Trim() : null;
+                var icns = BundleIcns(res, named, File.Exists, () => Directory.EnumerateFiles(res, "*.icns"));
                 if (icns is null) return null;
-                var png = Path.Combine(Path.GetTempPath(), $"phonebox-icon-{name.GetHashCode():x}.png");
-                Sh.Run("sips", "-s", "format", "png", "--resampleWidth", "64", icns, "--out", png);
-                return File.Exists(png) ? File.ReadAllBytes(png) : null;
+                // a name of its own for each read, so two apps (or two reads) never share or overwrite one file
+                var png = Path.Combine(Path.GetTempPath(), "phonebox-icon-" + Guid.NewGuid().ToString("N") + ".png");
+                try
+                {
+                    Sh.Run("sips", "-s", "format", "png", "--resampleWidth", "64", icns, "--out", png);
+                    return File.Exists(png) ? File.ReadAllBytes(png) : null;
+                }
+                finally { try { File.Delete(png); } catch { } }
             }
         }
         catch { }
