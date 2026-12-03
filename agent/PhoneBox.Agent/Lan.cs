@@ -183,7 +183,16 @@ public static class Lan
         path.StartsWithSegments("/api/push") || path.StartsWithSegments("/api/notify")
         || path.StartsWithSegments("/api/goto") || path.StartsWithSegments("/api/refresh")
         // Copilot CLI remote approval: the bridge registers, polls and cancels its request; only the phone decides
-        || path.StartsWithSegments(CopilotApprovals.Endpoint);
+        || IsCopilotBridge(path);
+
+    /// <summary>The Copilot bridge's own paths: register (the endpoint), read and cancel by id. The audit <c>/history</c> stays local.</summary>
+    private static bool IsCopilotBridge(PathString path)
+    {
+        if (path == CopilotApprovals.Endpoint) return true;
+        if (!path.StartsWithSegments(CopilotApprovals.Endpoint, out var rest)) return false;
+        var id = rest.Value![1..];
+        return id.Length > 0 && !id.Contains('/') && !id.Equals("history", StringComparison.OrdinalIgnoreCase);
+    }
 
     internal enum LanAccess { Denied, Phone, Webhook, PairingClaim }
 

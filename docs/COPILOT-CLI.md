@@ -147,7 +147,7 @@ new Copilot CLI session afterwards.
 |---|---|
 | Time to answer | 120 seconds (`PHONEBOX_APPROVAL_TIMEOUT`, 10 to 300). The agent keeps the clock, the card's countdown follows it |
 | No answer in time | **Denied** with the message "Approval timed out. Automatically rejected by PhoneBox." A timeout never approves |
-| `timeoutSec` | 135: 15 seconds more than the deadline, so the bridge can still print its denial. Copilot CLI ends a hook that runs past `timeoutSec` and then carries on with its normal prompt (a timeout is fail-open), so this is a safety margin, not a second deadline |
+| `timeoutSec` | 135 for the default 120 seconds. If you change `PHONEBOX_APPROVAL_TIMEOUT`, set `timeoutSec` to it plus 15: 15 seconds more than the deadline, so the bridge can still print its denial. Copilot CLI ends a hook that runs past `timeoutSec` and then carries on with its normal prompt (a timeout is fail-open), so this is a safety margin, not a second deadline |
 | Scope | Every request the hook sees. Copilot CLI answers `read` and `hook` requests itself, before the hook runs. A request to leave the sandbox is marked on the card, and Copilot CLI still asks you for it in its own prompt whatever the phone says |
 | Several sessions | Supported: every request has its own id and card, bound to its session |
 

@@ -198,6 +198,14 @@ class ApproveTests(unittest.TestCase):
         self.assertEqual(result["message"], bridge.TIMEOUT_MESSAGE)
         self.assertTrue(any(c[0] == "DELETE" for c in FakeAgent.log))
 
+    def test_an_approval_after_the_deadline_is_a_timeout(self):
+        req = bridge.build_request(EVENT, bridge.make_redactor(), 120)
+        late = (200, {"request_id": req["request_id"], "status": "approved", "decision": "approved"})
+        with mock.patch.object(bridge, "call", return_value=late):
+            self.assertEqual(bridge.wait_for_decision(None, req, bridge.time.monotonic() + 60, 0.2), {"behavior": "allow"})
+            with self.assertRaises(bridge.Expired):
+                bridge.wait_for_decision(None, req, bridge.time.monotonic() - 1, 0.2)
+
 
 class RedactionTests(unittest.TestCase):
     def redact(self, text):
@@ -211,6 +219,13 @@ class RedactionTests(unittest.TestCase):
                 self.assertIn("[redacted]", out)
                 self.assertNotIn("abc123", out)
                 self.assertNotIn("pw123", out)
+
+    def test_secrets_in_json_content_are_hidden(self):
+        req = bridge.build_request({"toolName": "create", "toolInput": {"path": "/c.json", "file_text": '{"password": "hunter2", "api_key":"abc123"}'}},
+                                   bridge.make_redactor(), 120)
+        text = req["tool_args"]["file_text"]
+        self.assertNotIn("hunter2", text)
+        self.assertNotIn("abc123", text)
 
     def test_sensitive_argument_names_are_hidden(self):
         redact = bridge.make_redactor()

@@ -20,6 +20,7 @@ public sealed class CopilotApprovals(ConfigStore cfg, ApprovalStore approvals, S
     public const string Endpoint = "/api/hooks/copilot/permission";
     public const string Source = "Copilot CLI";
     internal const int MaxPending = 20;
+    internal const int MaxEntries = 200;
     internal const int MaxBody = 64 * 1024;
     internal const int DefaultTimeoutSec = 120;
     private static readonly TimeSpan Retention = TimeSpan.FromHours(1);
@@ -45,6 +46,12 @@ public sealed class CopilotApprovals(ConfigStore cfg, ApprovalStore approvals, S
     }
 
     private readonly ConcurrentDictionary<string, Entry> _entries = new();
+    private readonly object _createGate = new();
+
+    private static (string Status, long DecidedAt) Snap(Entry e)
+    {
+        lock (e.Gate) return (e.Status, e.DecidedAt);
+    }
 
     private long Now() => _clock.GetUtcNow().ToUnixTimeMilliseconds();
 
@@ -68,11 +75,17 @@ public sealed class CopilotApprovals(ConfigStore cfg, ApprovalStore approvals, S
         else return (400, new { error = "tool_args must be an object" });
         var timeout = body.TryGetProperty("timeout_sec", out var ts) && ts.TryGetInt32(out var t) ? Math.Clamp(t, 10, 300) : DefaultTimeoutSec;
 
-        if (_entries.Values.Count(e => e.Status == "pending") >= MaxPending) return (429, new { error = "too many requests are waiting" });
         var now = Now();
         // the deadline is this agent's clock, never the bridge's
         var entry = new Entry(id, session, tool, now, now + timeout * 1000L);
-        if (!_entries.TryAdd(id, entry)) return (409, new { error = "this request_id is already used" });
+        // one gate for the duplicate check, the pending limit and the insert, so concurrent calls cannot pass the limit together
+        lock (_createGate)
+        {
+            if (_entries.ContainsKey(id)) return (409, new { error = "this request_id is already used" });
+            if (_entries.Values.Count(e => Snap(e).Status == "pending") >= MaxPending) return (429, new { error = "too many requests are waiting" });
+            EvictOldestFinished();
+            _entries.TryAdd(id, entry);
+        }
         entry.Run = Task.Run(() => RunAsync(entry, ToPermissionRequest(tool, args, cwd, session), timeout));
         return (200, Status(entry));
     }
@@ -94,10 +107,11 @@ public sealed class CopilotApprovals(ConfigStore cfg, ApprovalStore approvals, S
     }
 
     /// <summary>Finished requests, newest first, for the audit view. No arguments, paths or prompts.</summary>
-    public IReadOnlyList<object> History() => _entries.Values.Where(e => e.Status != "pending")
-        .OrderByDescending(e => e.DecidedAt).Take(50)
-        .Select(e => (object)new { request_id = e.Id, session_id = e.Session, tool_name = e.Tool, status = e.Status,
-            decision = e.Decision, reason = e.Reason, created_at = e.CreatedAt, decided_at = e.DecidedAt }).ToList();
+    public IReadOnlyList<object> History() => _entries.Values.Select(e => { lock (e.Gate) return (e, e.Status, e.Decision, e.Reason, e.DecidedAt); })
+        .Where(x => x.Status != "pending")
+        .OrderByDescending(x => x.DecidedAt).Take(50)
+        .Select(x => (object)new { request_id = x.e.Id, session_id = x.e.Session, tool_name = x.e.Tool, status = x.Status,
+            decision = x.Decision, reason = x.Reason, created_at = x.e.CreatedAt, decided_at = x.DecidedAt }).ToList();
 
     private object Status(Entry e)
     {
@@ -155,7 +169,20 @@ public sealed class CopilotApprovals(ConfigStore cfg, ApprovalStore approvals, S
     {
         var limit = Now() - (long)Retention.TotalMilliseconds;
         foreach (var e in _entries.Values)
-            if (e.Status != "pending" && e.DecidedAt < limit && _entries.TryRemove(e.Id, out _)) e.Cts.Dispose();
+        {
+            var (status, decidedAt) = Snap(e);
+            if (status != "pending" && decidedAt < limit && _entries.TryRemove(e.Id, out _)) e.Cts.Dispose();
+        }
+    }
+
+    /// <summary>Keeps the table under <see cref="MaxEntries"/> by dropping the oldest finished requests; pending ones stay.</summary>
+    private void EvictOldestFinished()
+    {
+        var excess = _entries.Count - (MaxEntries - 1);
+        if (excess <= 0) return;
+        foreach (var id in _entries.Values.Select(e => (e.Id, Snap(e))).Where(x => x.Item2.Status != "pending")
+                     .OrderBy(x => x.Item2.DecidedAt).Take(excess).Select(x => x.Id).ToList())
+            _entries.TryRemove(id, out _);
     }
 
     /// <summary>

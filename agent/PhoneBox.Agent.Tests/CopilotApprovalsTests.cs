@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging.Abstractions;
 using PhoneBox.Agent;
 using Xunit;
@@ -156,6 +157,116 @@ public sealed class CopilotApprovalsTests : IDisposable
         Assert.Contains(id, text);
         Assert.DoesNotContain("secret-value", text);
         Assert.DoesNotContain("/infra", text);
+    }
+
+    private sealed class Clock : TimeProvider
+    {
+        public long Now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        public override DateTimeOffset GetUtcNow() => DateTimeOffset.FromUnixTimeMilliseconds(Now);
+    }
+
+    private CopilotApprovals Make(string config, TimeProvider? clock = null, ApprovalStore? approvals = null)
+    {
+        var path = Path.Combine(_dir, Guid.NewGuid().ToString("N") + ".json");
+        File.WriteAllText(path, config);
+        return new CopilotApprovals(new ConfigStore(path), approvals ?? _approvals,
+            new SessionMonitor(NullLogger<SessionMonitor>.Instance), NullLogger<CopilotApprovals>.Instance, clock ?? TimeProvider.System);
+    }
+
+    private static async Task<JsonElement?> ReadAsync(Stream body, long? length)
+    {
+        var ctx = new DefaultHttpContext();
+        ctx.Request.Body = body;
+        ctx.Request.ContentLength = length;
+        return await CopilotApprovals.ReadBody(ctx.Request);
+    }
+
+    [Fact]
+    public async Task ABodyOverTheLimitIsRefusedEvenWithoutAContentLength()
+    {
+        var big = new MemoryStream(new byte[CopilotApprovals.MaxBody + 1].Select(_ => (byte)'1').ToArray());
+        Assert.Null(await ReadAsync(big, null));
+        Assert.Null(await ReadAsync(new MemoryStream("{}"u8.ToArray()), CopilotApprovals.MaxBody + 1));
+        Assert.NotNull(await ReadAsync(new MemoryStream("{}"u8.ToArray()), null));
+    }
+
+    [Fact]
+    public void TooManyWaitingRequestsAreRefusedAndARepeatedIdIsStillAConflict()
+    {
+        var first = Guid.NewGuid().ToString();
+        Assert.Equal(200, _copilot.Create(Body(first)).Status);
+        for (var i = 1; i < CopilotApprovals.MaxPending; i++) Assert.Equal(200, _copilot.Create(Body(Guid.NewGuid().ToString())).Status);
+        Assert.Equal(429, _copilot.Create(Body(Guid.NewGuid().ToString())).Status);
+        Assert.Equal(409, _copilot.Create(Body(first)).Status);
+    }
+
+    [Fact]
+    public async Task ConcurrentRequestsCannotPassTheLimit()
+    {
+        var bodies = Enumerable.Range(0, 60).Select(_ => Body(Guid.NewGuid().ToString())).ToList();
+        var results = await Task.WhenAll(bodies.Select(b => Task.Run(() => _copilot.Create(b).Status)));
+        Assert.Equal(CopilotApprovals.MaxPending, results.Count(r => r == 200));
+        Assert.Equal(60 - CopilotApprovals.MaxPending, results.Count(r => r == 429));
+    }
+
+    [Fact]
+    public async Task ADisabledSettingLetsCopilotAsk()
+    {
+        var copilot = Make("""{"claude":{"phoneApprovals":false}}""");
+        var id = Guid.NewGuid().ToString();
+        copilot.Create(Body(id));
+        for (var i = 0; i < 100 && Prop(copilot.Get(id, "s1")!, "status") == "pending"; i++) await Task.Delay(50);
+        Assert.Equal("skipped", Prop(copilot.Get(id, "s1")!, "status"));
+        Assert.Equal("disabled", Prop(copilot.Get(id, "s1")!, "reason"));
+        Assert.Empty(_approvals.Snapshot());
+    }
+
+    [Fact]
+    public async Task AComputerInUseLetsCopilotAskWhenOnlyWhenAway()
+    {
+        // Idle is the machine's real idle time: a PC left alone for a minute is "away" and the request goes to the phone
+        if (Idle.Seconds() >= 60) return;
+        var copilot = Make("""{"claude":{"phoneApprovals":true,"onlyWhenAway":true}}""");
+        var id = Guid.NewGuid().ToString();
+        copilot.Create(Body(id));
+        for (var i = 0; i < 100 && Prop(copilot.Get(id, "s1")!, "status") == "pending"; i++) await Task.Delay(50);
+        Assert.Equal("skipped", Prop(copilot.Get(id, "s1")!, "status"));
+        Assert.Equal("computer_in_use", Prop(copilot.Get(id, "s1")!, "reason"));
+    }
+
+    [Fact]
+    public async Task NoAnswerInTimeEndsAsExpired()
+    {
+        // the card's deadline is 10 s out; the approval store's clock runs 9.9 s ahead so the wait is short
+        var ahead = new Clock { Now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + 9_900 };
+        var push = new PushStore(NullLogger<PushStore>.Instance, Path.Combine(_dir, "expiry-push.json"));
+        var copilot = Make("""{"claude":{"phoneApprovals":true,"onlyWhenAway":false}}""",
+            approvals: new ApprovalStore(push, NullLogger<ApprovalStore>.Instance, ahead));
+        var id = Guid.NewGuid().ToString();
+        copilot.Create(JsonDocument.Parse($$"""{"request_id":"{{id}}","session_id":"s1","tool_name":"bash","tool_args":{"command":"ls"},"timeout_sec":10}""").RootElement.Clone());
+        for (var i = 0; i < 100 && Prop(copilot.Get(id, "s1")!, "status") == "pending"; i++) await Task.Delay(50);
+        Assert.Equal("expired", Prop(copilot.Get(id, "s1")!, "status"));
+        Assert.Equal("timeout", Prop(copilot.Get(id, "s1")!, "reason"));
+        Assert.Equal("", Prop(copilot.Get(id, "s1")!, "decision"));
+    }
+
+    [Fact]
+    public async Task FinishedRequestsAreForgottenAfterTheRetentionPeriod()
+    {
+        Interlocked.Exchange(ref ApprovalStore.PhoneLastSeen, 0);
+        var clock = new Clock();
+        var copilot = Make("""{"claude":{"phoneApprovals":true,"onlyWhenAway":false}}""", clock);
+        var id = Guid.NewGuid().ToString();
+        copilot.Create(Body(id));
+        for (var i = 0; i < 100 && Prop(copilot.Get(id, "s1")!, "status") == "pending"; i++) await Task.Delay(50);
+        Assert.Equal("skipped", Prop(copilot.Get(id, "s1")!, "status"));
+
+        clock.Now += 59 * 60_000;
+        copilot.Create(Body(Guid.NewGuid().ToString()));
+        Assert.NotNull(copilot.Get(id, "s1"));
+        clock.Now += 2 * 60_000;
+        copilot.Create(Body(Guid.NewGuid().ToString()));
+        Assert.Null(copilot.Get(id, "s1"));
     }
 
     [Theory]

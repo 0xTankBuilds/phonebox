@@ -2,11 +2,11 @@
 
 ## 1. Overview
 
-This document describes the implementation of **Remote Approval**, an extension of the existing PhoneBox integration for GitHub Copilot CLI.
+This document describes the **proposed** design of **Remote Approval**, an extension of the existing PhoneBox integration for GitHub Copilot CLI. Parts of it, such as the persistence requirements in section 9, are not implemented yet.
 
-The current integration allows users to monitor Copilot CLI activity through PhoneBox notifications and widgets.
+The current integration allows users to monitor Copilot CLI activity through PhoneBox notifications and widgets, and to respond to Copilot CLI permission requests from the phone. Its approval store is in memory only: requests do not persist across an agent restart, and the bridge denies a request the agent no longer knows.
 
-Remote Approval extends this functionality by allowing users to approve or reject Copilot CLI permission requests directly from their smartphone.
+Remote Approval, as designed here, lets users approve or reject Copilot CLI permission requests directly from their smartphone.
 
 The integration will support:
 
@@ -294,6 +294,7 @@ Possible results:
 | expired | Return `deny` |
 | request not found | Return `deny` |
 | connection failure | Return `deny` |
+| skipped (no phone, disabled or computer in use) | No decision: `wait_for_decision` returns `None`, `main` prints nothing and Copilot CLI prompts the user |
 | invalid response | Return `deny` |
 
 ### 5.3 Timeout behavior
