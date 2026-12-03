@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 0.10.9 — 2026-12-03
+
+- **GitHub stars** widget (AI & code): the star counts of up to 8 public repositories you list in its options, with
+  the change today and over the last 7 days. The agent asks `api.github.com` only while the widget is on an enabled
+  page, each repository at most every 20 minutes, and waits for GitHub's reset when the hourly limit runs out; a
+  private, mistyped or missing repository shows as not found. One count per day is kept on the computer for the
+  changes (#1133).
+- Simplified Chinese: standard hardware terms in the GPU cards and charts (功耗, 显存, 共享内存), the moon phases, and
+  the gaps in widget options, audio and OBS controls filled; the driver version and "then {title} at {time}" in Next
+  Up are now translated in every language (#1138, [DaliBerr](https://github.com/DaliBerr)).
 - Android **Wake the PC**: on phones that refuse to bind a socket to the Wi-Fi network (HyperOS, for one), the magic
   packet now leaves from the phone's own address on that network instead of not at all, and a failed send is written to
   the log (tag `PhoneBox`) instead of being silent (#1135, report and diagnosis by
