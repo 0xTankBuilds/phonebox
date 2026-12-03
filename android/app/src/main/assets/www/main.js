@@ -91,7 +91,7 @@ export const FALLBACK_PAGES = [{
 export const DEFAULT_CFG = {
   weather: { city: 'Tallinn', lat: 59.437, lon: 24.745, unit: 'celsius', model: '' },
   night: { enabled: true, start: '00:30', end: '07:30', brightness: 0.02 },
-  display: { showSeconds: true, idleReturnSec: 90, vibrate: true, finishToast: true, finishToastSec: 3, finishSound: false, approvalSound: false, notifySound: false, finishSoundVolume: 70, volumeKeys: true, nightWhenUnreachable: false, unreachableNightDelayMin: 5, pageBar: 'dots', pageBarSide: 'bottom' },
+  display: { showSeconds: true, idleReturnSec: 90, vibrate: true, finishToast: true, finishToastSec: 3, finishSound: false, approvalSound: false, notifySound: false, finishSoundVolume: 70, volumeKeys: true, nightWhenUnreachable: false, unreachableNightDelayMin: 5, controlsSide: 'none', pageBar: 'dots', pageBarSide: 'bottom' },
   opencode: { alwaysCountdownSec: 10 },
   pages: FALLBACK_PAGES,
   shortcuts: [],
@@ -2866,7 +2866,10 @@ let dotsHoldTimer = 0, dotsHoldStart = null, heldDots = false;
 // ---- the page bar: the dots shown as buttons with each page's icon and name (Settings › Display › Page navigation)
 /** dots (default), auto (a bar while the dots are being used), bar (always, with its own space) or hidden (none). */
 export const pageBarMode = () => (['auto', 'bar', 'hidden'].includes(cfg.display?.pageBar) ? cfg.display.pageBar : 'dots');
-const pageBarSide = () => (['left', 'right'].includes(cfg.display?.pageBarSide) ? cfg.display.pageBarSide : 'bottom');
+/** The edge the dots and the Allow / Deny buttons are stacked on: left, right, or '' (bottom or top). */
+const controlsSide = () => (['left', 'right'].includes(cfg.display?.controlsSide) ? cfg.display.controlsSide : '');
+/** Left or right when chosen; otherwise the bar goes where the controls are, so it stays within reach. */
+const pageBarSide = () => (['left', 'right'].includes(cfg.display?.pageBarSide) ? cfg.display.pageBarSide : controlsSide() || 'bottom');
 let pageBarKey = '', pageBarTimer = 0, pageBarOpen = false;
 /** In "auto" mode, opens the bar and closes it again 5 s after the last touch on it. */
 function showPageBar() {
@@ -2881,10 +2884,10 @@ function showPageBar() {
   pageBarTimer = setTimeout(close, 5000);
 }
 export function applyPageBar() {
-  const mode = pageBarMode(), side = pageBarSide();
+  const mode = pageBarMode(), side = pageBarSide(), edge = controlsSide();
   const docked = mode === 'bar' && pages.length > 1;
   const shown = docked || (mode === 'auto' && pageBarOpen);
-  const key = `${mode}|${side}|${docked}|${shown}`;
+  const key = `${mode}|${side}|${docked}|${shown}|${edge}`;
   if (key === pageBarKey) return;
   const [wasMode, wasSide, wasDocked] = pageBarKey.split('|');
   const reflow = (wasDocked === 'true') !== docked || (docked && (wasMode !== mode || wasSide !== side));
@@ -2894,6 +2897,9 @@ export function applyPageBar() {
   b.toggle('dots-hidden', mode === 'hidden'); // swipes, the volume keys and a long press on an empty spot still work (#475)
   b.toggle('pagebar-left', side === 'left');
   b.toggle('pagebar-right', side === 'right');
+  b.toggle('controls-left', edge === 'left');
+  b.toggle('controls-right', edge === 'right');
+  $('dots').classList.toggle('dots-vertical', !!edge && !shown);
   $('dots').classList.toggle('pagebar', shown);
   $('dots').classList.toggle('pb-vertical', shown && side !== 'bottom');
   // a docked bar changes the size of the pages: keep the current one in place
@@ -2909,8 +2915,8 @@ export function fitPageBar() {
   const cut = [...d.querySelectorAll('.dot-nm')].some((n) => n.scrollWidth > n.clientWidth);
   if (cut || d.scrollWidth > d.clientWidth) d.classList.add('pb-tight');
 }
-/** Whether the dots show as a page bar down the left or right edge (slides then go up and down). */
-const barVertical = () => $('dots').classList.contains('pagebar') && $('dots').classList.contains('pb-vertical');
+/** Whether the dots, or their page bar, go down the left or right edge (slides then go up and down). */
+const barVertical = () => $('dots').classList.contains('pb-vertical') || $('dots').classList.contains('dots-vertical');
 /** Where a pointer is along the bar, and across it. */
 const along = (e) => (barVertical() ? e.clientY : e.clientX);
 const across = (e) => (barVertical() ? e.clientX : e.clientY);
@@ -3567,7 +3573,7 @@ export function tick() {
     else { navQueue.push({ kind: 'home', at: Date.now(), priority: -1 }); pump(); }
   }
   applyBurnIn();
-  document.body.classList.toggle('controls-top', cfg.display?.controlsTop === true);
+  document.body.classList.toggle('controls-top', cfg.display?.controlsTop === true && !controlsSide());
   applyPageBar();
   if (!nightOn) { emit('tick'); updatePhotoBg(); }
   // AOD can stay up for hours: a timer or Pomodoro set before it must still go off (alarmWake lights the screen)

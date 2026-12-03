@@ -67,6 +67,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
 .check { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; user-select: none; margin-inline-end: 14px; }
 .check input { accent-color: var(--accent); width: 16px; height: 16px; }
+.check:has(input:disabled) { opacity: .55; cursor: default; }
 .ha-row { padding: 8px 0; border-bottom: 1px solid var(--line, rgba(255,255,255,.08)); }
 .ha-row input[type=text] { min-width: 0; }
 .klipper-printer input[type=password] { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; outline: none; }
@@ -949,7 +950,10 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <label class="check"><input type="checkbox" data-bind="display.nightWhenUnreachable"> <span data-i18n="s.display.nightWhenUnreachable">Show the night screen when the computer is unreachable</span></label>
         <div class="field" style="max-width:420px"><label data-i18n="s.display.unreachableNightDelay">Minutes before the night screen comes on</label><input type="number" min="1" max="30" data-bind="display.unreachableNightDelayMin" data-type="int"></div>
         <label class="check"><input type="checkbox" data-bind="display.proximityWake"> <span data-i18n="s.display.proximityWake">A hand near the phone wakes the night screen</span></label>
-        <label class="check"><input type="checkbox" data-bind="display.controlsTop"> <span data-i18n="s.display.controlsTop">Page dots and the Allow / Deny buttons at the top of the screen</span></label>
+        <label class="check"><input type="checkbox" id="controlsTopOpt" data-bind="display.controlsTop"> <span data-i18n="s.display.controlsTop">Page dots and the Allow / Deny buttons at the top of the screen</span></label>
+        <div class="field" style="max-width:420px"><label for="controlsSide" data-i18n="s.display.controlsSide">Page dots and the Allow / Deny buttons on a side of the screen</label>
+          <select id="controlsSide" aria-describedby="controlsSideHint" data-bind="display.controlsSide"><option value="none" data-i18n="s.display.controlsSide.none">No</option><option value="left" data-i18n="s.display.pageBarSide.left">Left</option><option value="right" data-i18n="s.display.pageBarSide.right">Right</option></select>
+          <span class="hint" id="controlsSideHint" data-i18n="s.display.controlsSideHint">Left or Right wins over the top option above. A page bar set to Bottom goes to the same side.</span></div>
         <div class="row" style="gap:16px;margin-top:8px;align-items:flex-end;flex-wrap:wrap">
           <div class="field" style="margin:0"><label data-i18n="s.display.pageBar">Page navigation</label>
             <select data-bind="display.pageBar"><option value="dots" data-i18n="s.display.pageBar.dots">Dots</option><option value="auto" data-i18n="s.display.pageBar.auto">Page bar when you touch the dots</option><option value="bar" data-i18n="s.display.pageBar.bar">Page bar, always shown</option><option value="hidden" data-i18n="s.display.pageBar.hidden">Hidden</option></select></div>
@@ -4036,6 +4040,12 @@ function renderCharge() {
     $(id).replaceChildren(h('option', { value: '' }, t('s.r.pickShortcut')), ...(cfg.shortcuts || []).map((s) => h('option', { value: s.id, selected: s.id === cfg.charge[key] }, plain(`${s.icon || ''} ${s.label}`) || s.id)));
 }
 // typed answers are offered only while the phone answers Claude Code's questions at all (the agent checks both too)
+// a side wins over "at the top" (the panel stacks the controls down that edge), so the top switch is greyed out
+// while a side is chosen rather than left looking as if it still applied
+function renderControlsSide() {
+  const top = $('controlsTopOpt');
+  if (top) top.disabled = (cfg.display?.controlsSide || 'none') !== 'none';
+}
 function renderClaudeAnswers() {
   $('claudeTypedAnswers').hidden = !cfg.claude?.answerQuestions;
 }
@@ -5051,6 +5061,7 @@ function bindForm() {
       if (p === 'lan.enabled') renderLanStatus();
       if (p === 'bridge.notifications') renderBridge();
       if (p === 'claude.answerQuestions') renderClaudeAnswers();
+      if (p === 'display.controlsSide') renderControlsSide();
       if (p === 'photos.source' || p === 'photos.immichUrl' || p === 'photos.immichKey') renderPhotoSource();
       changed();
     };
@@ -5064,6 +5075,7 @@ function bindForm() {
   renderClaudeDirs();
   renderBridge();
   renderClaudeAnswers();
+  renderControlsSide();
   renderPhotoSource();
   $('nbv').textContent = Math.round(cfg.night.brightness * 100) + '%';
 }

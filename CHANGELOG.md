@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Page dots and the Allow / Deny buttons can go down the left or right edge of the screen (Settings › General ›
+  **Page dots and the Allow / Deny buttons on a side of the screen**), for a phone on a stand whose bottom edge is hard
+  to reach. Off by default; a side wins over "at the top", which settings then grey out (#1116, #1182,
+  [Varucard](https://github.com/Varucard)).
 - GitHub widget: a **List the unread notifications** option (off by default) lists the newest unread notifications
   under the bell, with what they are about, why they came (translated) and how long ago; a tap on a pull request opens
   it on the phone. Their titles reach the phone only while a widget has the option on; without it the phone still gets

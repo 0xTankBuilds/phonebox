@@ -2259,6 +2259,45 @@ body.controls-top .page { padding-top: 17px; padding-bottom: 10px; }
 /* the header stays first; the buttons come right after it, above the request */
 body.controls-top .ap-head { order: -2; }
 body.controls-top .ap-foot { order: -1; margin-bottom: 4px; }
+/* Settings › Display › controls on a side (#1116): the same controls stacked down the left or right edge */
+#dots.dots-vertical {
+  flex-direction: column; top: 50%; bottom: auto; transform: translateY(-50%); padding: 4px 0;
+  left: env(safe-area-inset-left); right: auto; max-width: none; max-height: calc(100vh - 8px);
+}
+body.controls-right #dots.dots-vertical { left: auto; right: env(safe-area-inset-right); }
+/* 24 px each while they fit; on a short screen the dots share what the two buttons leave, so nothing is cut off */
+#dots.dots-vertical .dot { width: 24px; height: 24px; flex: 0 1 24px; min-height: 0; }
+#dots.dots-vertical .page-all, #dots.dots-vertical .page-pause { flex: none; }
+#dots.dots-vertical i.on { width: 6px; height: 16px; max-height: 80%; }
+#dots.dots-vertical i { transition: height .25s, background .25s, transform .15s; }
+#dots.dots-vertical .page-all { margin: 4px 0 2px; }
+#dots.dots-vertical .page-pause { margin: 0; }
+#dots.dots-vertical .page-pause::before { top: 0; right: -2px; bottom: -4px; left: -2px; }
+/* the space the dots need moves from the bottom to that side (a docked page bar has its own strip) */
+body.controls-left:not(.pagebar-docked):not(.dots-hidden) .page { padding-left: max(26px, calc(env(safe-area-inset-left) + 26px)); padding-bottom: 10px; }
+body.controls-right:not(.pagebar-docked):not(.dots-hidden) .page { padding-right: max(26px, calc(env(safe-area-inset-right) + 26px)); padding-bottom: 10px; }
+/* the prompt's buttons get a column of their own beside the request */
+body.controls-left .ap-card, body.controls-right .ap-card { --ap-col: clamp(88px, 24vw, 160px); position: relative; }
+body.controls-left .ap-card { padding-left: calc(var(--ap-col) + 30px); }
+body.controls-right .ap-card { padding-right: calc(var(--ap-col) + 30px); }
+body.controls-left .ap-foot, body.controls-right .ap-foot {
+  position: absolute; top: 14px; bottom: 14px; left: 18px; width: var(--ap-col);
+  flex-direction: column; justify-content: center; align-items: stretch;
+}
+body.controls-right .ap-foot { left: auto; right: 18px; }
+body.controls-left .ap-foot .ap-time, body.controls-right .ap-foot .ap-time { flex: none; text-align: center; }
+body.controls-left .ap-foot .ap-btn, body.controls-right .ap-foot .ap-btn,
+body.controls-left #approval.with-always .ap-btn, body.controls-right #approval.with-always .ap-btn {
+  flex: none; min-width: 0; padding: 14px 6px; overflow-wrap: anywhere;
+}
+/* too short for a column of up to three buttons: the prompt keeps its usual row along the bottom */
+@media (max-height: 300px) {
+  body.controls-left .ap-card, body.controls-right .ap-card { padding: 14px 18px; }
+  body.controls-left .ap-foot, body.controls-right .ap-foot { position: static; width: auto; flex-direction: row; align-items: center; }
+  body.controls-left .ap-foot .ap-time, body.controls-right .ap-foot .ap-time { flex: 1; text-align: start; }
+  body.controls-left .ap-foot .ap-btn, body.controls-right .ap-foot .ap-btn,
+  body.controls-left #approval.with-always .ap-btn, body.controls-right #approval.with-always .ap-btn { flex: 1; padding: 14px 8px; }
+}
 
 /* Spectrum bars (widgets/spectrum.js) */
 .w-spectrum { padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; position: relative; }
