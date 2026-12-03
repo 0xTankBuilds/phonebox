@@ -563,6 +563,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.display.finishSound": "세션이 끝날 때 소리 재생",
       "s.display.approvalSound": "권한 요청이 나타날 때 소리 재생",
       "s.display.notifySound": "알림이 도착할 때 소리 재생",
+      "s.display.finishToastSec": "완료 메시지 표시 시간(초)",
+      "s.display.finishToastSec.tap": "탭할 때까지",
       "s.r.sound": "소리",
       "s.r.soundHint": "화면 설정에서 알림 소리가 꺼져 있어도 소리를 재생합니다",
       "s.display.finishSoundVolume": "사운드 볼륨(휴대폰 미디어 볼륨의 %)",

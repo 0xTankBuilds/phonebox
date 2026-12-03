@@ -563,6 +563,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.display.finishSound": "जब सत्र समाप्त हो तो ध्वनि बजाएँ",
       "s.display.approvalSound": "अनुमति अनुरोध आने पर ध्वनि बजाएँ",
       "s.display.notifySound": "सूचना आने पर ध्वनि बजाएँ",
+      "s.display.finishToastSec": "समाप्ति संदेश कितनी देर दिखे (सेकंड)",
+      "s.display.finishToastSec.tap": "टैप करने तक",
       "s.r.sound": "ध्वनि",
       "s.r.soundHint": "डिस्प्ले सेटिंग्स में सूचनाओं की ध्वनि बंद होने पर भी ध्वनि बजती है",
       "s.display.finishSoundVolume": "ध्वनि आवाज़ (फोन के मीडिया आवाज़ का%)",

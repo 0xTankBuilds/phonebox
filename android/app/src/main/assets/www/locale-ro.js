@@ -559,6 +559,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.display.finishSound": "Sunet când o sesiune se termină",
       "s.display.approvalSound": "Sunet când apare o solicitare de permisiune",
       "s.display.notifySound": "Sunet când sosește o notificare",
+      "s.display.finishToastSec": "Cât timp rămâne mesajul de încheiere (secunde)",
+      "s.display.finishToastSec.tap": "Până la atingere",
       "s.r.sound": "Sunet",
       "s.r.soundHint": "Redă sunetul chiar dacă sunetul notificărilor este oprit în setările de afișare",
       "s.display.finishSoundVolume": "Volumul sunetului (% din volumul media al telefonului)",

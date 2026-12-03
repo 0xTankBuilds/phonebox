@@ -563,6 +563,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.display.finishSound": "เสียงเมื่อวาระงานสิ้นสุด",
       "s.display.approvalSound": "เสียงเมื่อมีคำขออนุญาต",
       "s.display.notifySound": "เสียงเมื่อมีการแจ้งเตือนเข้ามา",
+      "s.display.finishToastSec": "ข้อความเสร็จสิ้นแสดงนานเท่าใด (วินาที)",
+      "s.display.finishToastSec.tap": "จนกว่าจะแตะ",
       "s.r.sound": "เสียง",
       "s.r.soundHint": "เล่นเสียงแม้ปิดเสียงการแจ้งเตือนไว้ในการตั้งค่าการแสดงผล",
       "s.display.finishSoundVolume": "ระดับเสียง (% ของระดับเสียงของโทรศัพท์)",

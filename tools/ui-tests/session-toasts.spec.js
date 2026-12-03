@@ -58,6 +58,50 @@ test('the finished toast can be turned off, and the needs-input toast still show
   expect(r.text).toContain('permission prompt');
 });
 
+// #1164: the finished toast stays as long as Settings › Display says (3 s by default, up to 30 s, or until tapped). The
+// needs-input toast keeps its own timing.
+const toastOn = (page) => page.evaluate(() => document.getElementById('toast').classList.contains('on'));
+
+test('the finished toast clears after about 3 s by default', async ({ page }) => {
+  await page.clock.install();
+  await load(page, {});
+  expect((await run(page, 'busy', 'idle')).on).toBe(true);
+  await page.clock.runFor(2_800);
+  expect(await toastOn(page), 'EXPECTED: still up just before 3 s').toBe(true);
+  await page.clock.runFor(400);
+  expect(await toastOn(page)).toBe(false);
+});
+
+test('the finished toast stays as many seconds as chosen', async ({ page }) => {
+  await page.clock.install();
+  await load(page, { finishToastSec: 10 });
+  expect((await run(page, 'busy', 'idle')).on).toBe(true);
+  await page.clock.runFor(5_000);
+  expect(await toastOn(page), 'EXPECTED: a 10 s toast still up at 5 s').toBe(true);
+  await page.clock.runFor(5_200);
+  expect(await toastOn(page)).toBe(false);
+});
+
+test('"Until tapped" keeps the finished toast up until a tap dismisses it', async ({ page }) => {
+  await page.clock.install();
+  await load(page, { finishToastSec: 0 });
+  expect((await run(page, 'busy', 'idle')).on).toBe(true);
+  await page.clock.runFor(60_000);
+  expect(await toastOn(page), 'EXPECTED: still up after a minute').toBe(true);
+  await expect(page.locator('#toast')).toHaveAttribute('role', 'button');
+  await page.locator('#toast').click();
+  expect(await toastOn(page)).toBe(false);
+  await expect(page.locator('#toast')).not.toHaveAttribute('tabindex');
+});
+
+test('the needs-input toast keeps its own timing whatever the finished toast is set to', async ({ page }) => {
+  await page.clock.install();
+  await load(page, { finishToastSec: 0 });
+  expect((await run(page, 'busy', 'waiting')).on).toBe(true);
+  await page.clock.runFor(3_000);
+  expect(await toastOn(page)).toBe(false);
+});
+
 test('a finish plays one chime when finishSound is enabled, and multiple finishes in one update play only one chime', async ({ page }) => {
   await load(page, { finishSound: true, finishSoundVolume: 70 });
   await run(page, 'busy', 'idle');
@@ -222,4 +266,12 @@ test('a WorkBuddy feed that goes quiet stays quiet', async ({ page }) => {
   await load(page, { finishSound: true });
   expect((await runWorkBuddy(page, 'busy', 'unknown')).on).toBe(false);
   expect(await tones(page)).toEqual([]);
+});
+
+test('a completed WorkBuddy turn follows the finished toast time too', async ({ page }) => {
+  await page.clock.install();
+  await load(page, { finishToastSec: 0 });
+  expect((await runWorkBuddy(page, 'busy', 'completed')).on).toBe(true);
+  await page.clock.runFor(60_000);
+  expect(await toastOn(page), 'EXPECTED: still up after a minute').toBe(true);
 });

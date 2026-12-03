@@ -292,6 +292,9 @@ public sealed class DisplayConfig
     public bool Vibrate { get; set; } = true;
     /// <summary>Show a message when a session finishes. The "needs input" message always shows.</summary>
     public bool FinishToast { get; set; } = true;
+    /// <summary>How long that message stays, in seconds (3-30); 0 keeps it until it is tapped (#1164).</summary>
+    [JsonConverter(typeof(FinishToastSecJsonConverter))]
+    public int FinishToastSec { get; set; } = 3;
     /// <summary>Play a chime when a session finishes.</summary>
     public bool FinishSound { get; set; }
     /// <summary>Play a chime when a permission prompt appears on the phone, at the finish sound's volume.</summary>
@@ -1165,6 +1168,7 @@ public sealed partial class ConfigStore(string path)
         c.Display.MinDwellSec = Math.Clamp(c.Display.MinDwellSec, 0, 600);
         c.Display.HoldMaxMin = Math.Clamp(c.Display.HoldMaxMin, 0, 1440);
         c.Display.RotationSec = Math.Clamp(c.Display.RotationSec, 5, 3600);
+        c.Display.FinishToastSec = FinishToastSecJsonConverter.Snap(c.Display.FinishToastSec);
         c.Display.FinishSoundVolume = Math.Clamp(c.Display.FinishSoundVolume, 10, 100);
         c.Display.Standby = c.Display.Standby?.Trim().ToLowerInvariant() switch { "power" => "power", "data" => "data", _ => "off" };
         c.Display.StandbyGraceSec = Math.Clamp(c.Display.StandbyGraceSec, 3, 600);
@@ -1625,6 +1629,32 @@ public sealed partial class ConfigStore(string path)
 
     [GeneratedRegex("^[a-z0-9]{6,32}$")]
     private static partial Regex CameraId();
+}
+
+/// <summary>
+/// How long the finished-session message stays (#1164). A hand-edited value that is not a number (null, a string)
+/// must not make the whole settings file unreadable, so it reads as the default; a number is snapped up to the next
+/// choice Settings offers, so the select never shows blank.
+/// </summary>
+internal sealed class FinishToastSecJsonConverter : JsonConverter<int>
+{
+    internal const int Default = 3;
+    internal static readonly int[] Choices = [3, 5, 10, 20, 30];
+
+    public override bool HandleNull => true;
+
+    /// <summary>0 stays 0 (until tapped); anything else becomes the smallest choice at or above it, at most 30.</summary>
+    internal static int Snap(double value) => value == 0 ? 0 : Choices.FirstOrDefault(c => c >= value, Choices[^1]);
+
+    public override int Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.Number && reader.TryGetDouble(out var d) && double.IsFinite(d))
+            return Snap(d);
+        reader.Skip();
+        return Default;
+    }
+
+    public override void Write(Utf8JsonWriter writer, int value, JsonSerializerOptions options) => writer.WriteNumberValue(value);
 }
 
 /// <summary>

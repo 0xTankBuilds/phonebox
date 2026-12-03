@@ -563,6 +563,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.display.finishSound": "工作階段結束時播放提示音",
       "s.display.approvalSound": "出現權限請求時播放提示音",
       "s.display.notifySound": "收到通知時播放提示音",
+      "s.display.finishToastSec": "工作階段結束提示顯示多久（秒）",
+      "s.display.finishToastSec.tap": "直到點按",
       "s.r.sound": "提示音",
       "s.r.soundHint": "即使顯示設定中的通知提示音已關閉，也會播放",
       "s.display.finishSoundVolume": "音量(佔手機媒體音量的百分比)",

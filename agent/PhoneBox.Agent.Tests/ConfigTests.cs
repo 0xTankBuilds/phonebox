@@ -380,6 +380,27 @@ public class ConfigTests
         Assert.Equal([false, on], rules.Select(r => r.Sound));
     }
 
+    // #1164: how long the finished-session message stays; 0 keeps it until it is tapped
+    [Theory]
+    [InlineData("10", 10)]
+    [InlineData("0", 0)]
+    [InlineData("1", 3)]
+    [InlineData("-5", 3)]
+    [InlineData("300", 30)]
+    [InlineData("7", 10)]
+    [InlineData("4.4", 5)]
+    [InlineData("3.25", 5)]
+    [InlineData("0.25", 3)]
+    [InlineData("-0.25", 3)]
+    [InlineData("null", 3)]
+    [InlineData("\"ten\"", 3)]
+    [InlineData("true", 3)]
+    public void FinishToastTimeIsClampedAndZeroMeansUntilTapped(string value, int expected)
+    {
+        Assert.Equal(3, Load("{}").Display.FinishToastSec);
+        Assert.Equal(expected, Load($$"""{ "display": { "finishToastSec": {{value}} } }""").Display.FinishToastSec);
+    }
+
     [Fact]
     public void TemplatesExpandIntoWidgets()
     {

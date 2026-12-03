@@ -563,6 +563,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.display.finishSound": "セッションが終了したときに音を鳴らす",
       "s.display.approvalSound": "許可の確認が表示されたときに音を鳴らす",
       "s.display.notifySound": "通知が届いたときに音を鳴らす",
+      "s.display.finishToastSec": "終了メッセージの表示時間（秒）",
+      "s.display.finishToastSec.tap": "タップするまで",
       "s.r.sound": "音",
       "s.r.soundHint": "表示設定で通知の音がオフでも音を鳴らします",
       "s.display.finishSoundVolume": "音量 (携帯電話のメディア音量の %)",

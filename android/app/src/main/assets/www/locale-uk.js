@@ -563,6 +563,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.display.finishSound": "Звук, коли сеанс завершується",
       "s.display.approvalSound": "Звук, коли з’являється запит на дозвіл",
       "s.display.notifySound": "Звук, коли надходить сповіщення",
+      "s.display.finishToastSec": "Скільки тримається повідомлення про завершення (секунди)",
+      "s.display.finishToastSec.tap": "До натискання",
       "s.r.sound": "Звук",
       "s.r.soundHint": "Звучить, навіть якщо звук сповіщень вимкнено в налаштуваннях екрана",
       "s.display.finishSoundVolume": "Гучність звуку (% від гучності мультимедіа телефону)",

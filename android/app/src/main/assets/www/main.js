@@ -91,7 +91,7 @@ export const FALLBACK_PAGES = [{
 export const DEFAULT_CFG = {
   weather: { city: 'Tallinn', lat: 59.437, lon: 24.745, unit: 'celsius', model: '' },
   night: { enabled: true, start: '00:30', end: '07:30', brightness: 0.02 },
-  display: { showSeconds: true, idleReturnSec: 90, vibrate: true, finishToast: true, finishSound: false, approvalSound: false, notifySound: false, finishSoundVolume: 70, volumeKeys: true, nightWhenUnreachable: false, unreachableNightDelayMin: 5, pageBar: 'dots', pageBarSide: 'bottom' },
+  display: { showSeconds: true, idleReturnSec: 90, vibrate: true, finishToast: true, finishToastSec: 3, finishSound: false, approvalSound: false, notifySound: false, finishSoundVolume: 70, volumeKeys: true, nightWhenUnreachable: false, unreachableNightDelayMin: 5, pageBar: 'dots', pageBarSide: 'bottom' },
   opencode: { alwaysCountdownSec: 10 },
   pages: FALLBACK_PAGES,
   shortcuts: [],
@@ -536,8 +536,12 @@ function toastInert(t) {
   if (document.activeElement === t) t.blur();
 }
 
+// `seconds` is how long the toast stays up (at least 1). Infinity keeps it until it is tapped or another toast replaces
+// it (the finished toast's "Until tapped", #1164): such a toast takes taps even without an `onTap`, and a tap on it with
+// nothing to open dismisses it. Any finite value keeps the timer every other caller has always had.
 export function toast(msg, kind = '', title = '', seconds = 2.6, onTap = null) {
   const t = $('toast');
+  const sticky = seconds === Infinity;
   if (foldSummary) foldSummary();
   const ic = { ok: 'check', err: 'err', warn: 'warn' }[kind] || 'info';
   // A tappable toast draws its line as a row so the chevron sits beside the text instead of under it; a plain toast
@@ -546,14 +550,15 @@ export function toast(msg, kind = '', title = '', seconds = 2.6, onTap = null) {
     ? h('span', 'tmsg-row', icon(ic, 'm'), h('span', 'tmsg', msg), icon('chevron-down', 'tchev'))
     : h('span', null, icon(ic, 'm'), msg);
   t.replaceChildren(...(title ? [h('b', null, rich(title)), msgSpan] : [msgSpan]));
-  t.className = 'toast on ' + kind + (onTap ? ' tap' : '');
+  t.className = 'toast on ' + kind + (onTap || sticky ? ' tap' : '');
   // assigned rather than added, so the callers that pass no handler cannot inherit one from the toast before them;
   // a plain toast also stays pointer-events: none, so its taps fall through to the panel as they always did.
   // The same applies to everything that makes the element reachable: a toast with something to open becomes a
   // focusable button that answers Enter and Space, and a plain one gives those attributes back, because a div that
   // is focusable but does nothing is worse for a keyboard or switch user than one that is skipped.
-  t.onclick = onTap || null;
-  if (onTap) {
+  const dismiss = () => { clearTimeout(toastTimer); t.className = 'toast ' + kind; toastInert(t); };
+  t.onclick = onTap || (sticky ? dismiss : null);
+  if (onTap || sticky) {
     t.tabIndex = 0;
     t.setAttribute('role', 'button');
     t.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); t.click(); } };
@@ -561,7 +566,15 @@ export function toast(msg, kind = '', title = '', seconds = 2.6, onTap = null) {
     toastInert(t);
   }
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { t.className = 'toast ' + kind; toastInert(t); }, Math.max(1, seconds) * 1000);
+  if (!sticky) toastTimer = setTimeout(dismiss, Math.max(1, seconds) * 1000);
+}
+
+// How long a finished-session toast stays (#1164): Settings › Display, 3 to 30 seconds, or 0 for "until tapped".
+// Only the finished toasts follow it: a session that needs input, a failure or a notification keeps its own timing.
+function finishToastSeconds() {
+  const s = Number(cfg.display?.finishToastSec);
+  if (s === 0) return Infinity;
+  return Number.isFinite(s) ? Math.min(30, Math.max(3, s)) : 3;
 }
 
 /**
@@ -1276,7 +1289,7 @@ export function notifyTransitions(sessions, changes = null) {
         toast(s.waitingFor || t('panel.needsInput'), 'err', s.name);
       } else if (s.status === 'idle' && (before === 'busy' || before === 'shell')) {
         buzz('0,70,110,70');
-        if (cfg.display?.finishToast !== false) toast(t('panel.sessionFinished', { name: s.name }), 'ok');
+        if (cfg.display?.finishToast !== false) toast(t('panel.sessionFinished', { name: s.name }), 'ok', '', finishToastSeconds());
         finished++;
       }
       // WorkBuddy has no idle: its busy turn ends as completed, stopped or failed. A failed turn
@@ -1302,7 +1315,7 @@ export function notifyTransitions(sessions, changes = null) {
           // the names the agent sent ride along unwrapped in the greeting: the tap is offered only when there is
           // something to open, and the file list is a second reading of the same record, not a second toast
           const files = (c?.names || []).filter((f) => f && f.name);
-          toast(line, 'ok', '', 2.6, files.length ? () => toastChanges(line, files, c.files) : null);
+          toast(line, 'ok', '', finishToastSeconds(), files.length ? () => toastChanges(line, files, c.files) : null);
         }
         finished++;
       }

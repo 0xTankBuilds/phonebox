@@ -193,6 +193,11 @@ people who proposed or prototyped something are credited in the [changelog](../C
 
 Agreed in principle, not being built in-house. Say so on the issue before starting.
 
+- **Tap the finished toast to bring the session's window forward** ([#1164](https://github.com/ersinkoc/phonebox/issues/1164)):
+  tapping "Session finished" brings the window that holds that session to the front on the computer: the VS Code
+  window for an extension session, the terminal for a CLI session, falling back to the editor or terminal app when
+  the exact window cannot be found. Needs a window lookup per OS (Windows, macOS, Linux); the panel sends only the
+  session id, and the agent picks the window. (How long the toast stays shipped separately.)
 - **Open a YouTube video on the phone** ([#1130](https://github.com/ersinkoc/phonebox/issues/1130)): a bridge call
   `openYouTubeVideo(key, videoId)` in the Android app on the pattern of #825: an 11-character id checked against a
   fixed pattern, the address built by the app, `ACTION_VIEW` only on a tap; plain text in desktop panels, the
