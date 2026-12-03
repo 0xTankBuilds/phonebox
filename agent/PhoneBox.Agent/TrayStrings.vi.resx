@@ -13,22 +13,22 @@
         <value>System.Resources.ResXResourceWriter, System.Windows.Forms</value>
     </resheader>
     <data xml:space="preserve" name="settings">
-        <value>Thiết lập...</value>
+        <value>Cài đặt…</value>
     </data>
     <data xml:space="preserve" name="openPanel">
-        <value>Mở thanh trên điện thoại</value>
+        <value>Mở bảng điều khiển trên điện thoại</value>
     </data>
     <data xml:space="preserve" name="editConfig">
         <value>Sửa config.json</value>
     </data>
     <data xml:space="preserve" name="openLog">
-        <value>Mở bản ghi</value>
+        <value>Mở nhật ký</value>
     </data>
     <data xml:space="preserve" name="autostart">
-        <value>Bắt đầu với Windows .</value>
+        <value>Khởi động cùng Windows</value>
     </data>
     <data xml:space="preserve" name="quit">
-        <value>Rời khỏi</value>
+        <value>Thoát</value>
     </data>
     <data xml:space="preserve" name="connected">
         <value>Điện thoại đã kết nối ({0})</value>
@@ -37,13 +37,13 @@
         <value>Không có điện thoại được kết nối</value>
     </data>
     <data xml:space="preserve" name="tooltipConnected">
-        <value>PhoneBox — điện thoại kết nối</value>
+        <value>PhoneBox — điện thoại đã kết nối</value>
     </data>
     <data xml:space="preserve" name="tooltipWaiting">
         <value>PhoneBox — chờ điện thoại</value>
     </data>
     <data xml:space="preserve" name="autostartError">
-        <value>Không thể thay đổi phím tắt khởi động: {0}</value>
+        <value>Không thể thay đổi lối tắt khởi động: {0}</value>
     </data>
     <data xml:space="preserve" name="portTaken">
         <value>PhoneBox không thể khởi động: cổng {0} đang được {1} sử dụng. Hãy đóng chương trình đó rồi khởi động lại PhoneBox.</value>
