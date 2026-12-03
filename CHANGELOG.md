@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Swiping past the first or last page on an older Android WebView (Android 10 on MIUI 12, for one) no longer stops with
+  "Cannot read property 'then' of undefined" and leaves the panel blank: the wrap animation no longer needs
+  `Animation.finished`, which WebViews before Chrome 84 don't have (#1151, report by
+  [hehua908790540](https://github.com/hehua908790540)).
 - AI sessions widget: a **Layout** option, Grid (as before) or List, one session per row with room for the whole title
   (#1147, request by [Mabuti](https://github.com/Mabuti)).
 - Notifications can chime: a **Sound when a notification arrives** option (off by default) next to the finish and

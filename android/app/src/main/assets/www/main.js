@@ -3089,9 +3089,20 @@ function wrapTo(i, dir) {
     const back = pager.animate([{ transform: at(dir), opacity: 0 }, { transform: 'none', opacity: 1 }],
       { duration: 180, easing: 'ease-out' });
     out.cancel();
-    back.finished.catch(() => {}).finally(() => { wrapping = false; });
+    whenDone(back, () => { wrapping = false; });
   };
-  out.finished.then(swap, swap);
+  whenDone(out, swap);
+}
+
+// Runs [then] once [animation] has finished or been cancelled. Older WebViews (Chrome before 84, such as Android 10 on
+// MIUI 12, #1151) have Element.animate but no Animation.finished promise; reading .then of it threw, the page change
+// stopped half way and the panel stayed blank.
+function whenDone(animation, then) {
+  let ran = false;
+  const once = () => { if (!ran) { ran = true; then(); } };
+  if (animation.finished && typeof animation.finished.then === 'function') { animation.finished.then(once, once); return; }
+  animation.onfinish = once;
+  animation.oncancel = once;
 }
 
 pager.addEventListener('touchend', (e) => {
