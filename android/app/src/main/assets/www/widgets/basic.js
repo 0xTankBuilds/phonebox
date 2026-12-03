@@ -186,6 +186,57 @@ W.media = {
         emit('tick');
       } catch (_) {}
     }));
+    // Several players on the computer (Chrome and Spotify, ...): swipe the cover and title sideways, or tap the "1 / 2"
+    // next to the app name, to show the next one. The swipe stays on the widget: it does not turn the page.
+    const top = q('.m-top'), appRow = q('.m-app');
+    const counter = h('span', 'm-players');
+    counter.style.cssText = 'margin-left:6px;opacity:.7;font-weight:600;cursor:pointer;padding:0 4px';
+    appRow.append(counter);
+    top.style.touchAction = 'pan-y';
+    // the card follows the finger, slides out on release and the next player's card slides in from the other side
+    const EASE = 'cubic-bezier(.22,.8,.3,1)';
+    const setTop = (x, alpha, ms) => {
+      top.style.transition = ms ? `transform ${ms}ms ${EASE}, opacity ${ms}ms ${EASE}` : 'none';
+      top.style.transform = x ? `translateX(${x}px)` : '';
+      top.style.opacity = alpha === 1 ? '' : String(alpha);
+    };
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    let switching = false;
+    const selectPlayer = async (step) => {
+      if (switching || !media || media.phone || !(media.players > 1)) { setTop(0, 1, 220); return; }
+      switching = true;
+      haptic();
+      const w = Math.max(120, top.getBoundingClientRect().width);
+      setTop(-step * w, 0, 180);
+      const asked = api('/media/select?step=' + step, 'POST').catch(() => null);
+      await wait(180);
+      const res = await asked;
+      if (res && typeof res === 'object' && 'media' in res) setMediaState(res.media);
+      invalidateDeckState();
+      emit('tick');
+      setTop(step * w * 0.6, 0, 0);
+      void top.offsetWidth; // start the slide-in from the other side
+      setTop(0, 1, 260);
+      await wait(260);
+      switching = false;
+    };
+    counter.addEventListener('click', (e) => { e.stopPropagation(); selectPlayer(1); });
+    let swipe = null;
+    top.addEventListener('pointerdown', (e) => { if (!switching) swipe = { x: e.clientX, y: e.clientY, id: e.pointerId, dragging: false }; });
+    top.addEventListener('pointermove', (e) => {
+      if (!swipe || swipe.id !== e.pointerId || !(media?.players > 1) || media?.phone) return;
+      const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
+      if (!swipe.dragging && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) swipe.dragging = true;
+      if (swipe.dragging) setTop(dx, Math.max(.35, 1 - Math.abs(dx) / 300), 0);
+    });
+    top.addEventListener('pointerup', (e) => {
+      if (!swipe || swipe.id !== e.pointerId) return;
+      const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
+      swipe = null;
+      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5) selectPlayer(dx < 0 ? 1 : -1);
+      else setTop(0, 1, 220); // not far enough: spring back
+    });
+    top.addEventListener('pointercancel', () => { swipe = null; setTop(0, 1, 220); });
     // both the computer and the phone play: a two-sided switch shows which one the widget follows
     q('.m-swap').addEventListener('click', () => { haptic(); setMediaChoice(swapPhone ? 'mac' : 'phone'); });
     // The position bar is a slider. Holding it (touch, mouse) or moving it with the arrow keys shows a bubble with the time
@@ -338,6 +389,7 @@ W.media = {
           endScrub(false);
           box.classList.remove('playing');
           q('.m-app-name').textContent = tp('Media');
+          counter.textContent = '';
           sourceIcon.replaceChildren();
           q('.m-title').textContent = t('w.nothingPlaying');
           q('.m-artist').textContent = t('w.pressToResume');
@@ -349,6 +401,7 @@ W.media = {
         }
         box.classList.toggle('playing', m.playing);
         q('.m-app-name').textContent = m.app || tp('Media');
+        counter.textContent = !m.phone && m.players > 1 ? `‹ ${(m.playerIndex || 0) + 1} / ${m.players} ›` : '';
         sourceIcon.innerHTML = sourceIcons[m.app] || '';
         q('.m-title').textContent = m.title || tp('Unknown track');
         q('.m-artist').textContent = [m.artist, m.album].filter(Boolean).join(' · ') || '—';

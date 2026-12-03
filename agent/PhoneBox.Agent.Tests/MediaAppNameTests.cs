@@ -9,6 +9,7 @@ public sealed class MediaAppNameTests
     [InlineData("AppleInc.AppleMusicWin_nzyj5cx40ttqa!App", "Apple Music")]
     [InlineData("SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify", "Spotify")]
     [InlineData("Chrome", "Chrome")]
+    [InlineData("Claude_pzs8sxrjxfjjc", "Claude")]
     [InlineData("Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic", "Media Player")]
     [InlineData("org.videolan.vlc", "VLC")]
     [InlineData("SomeCompany.SomePlayer!App", "SomeCompany")]

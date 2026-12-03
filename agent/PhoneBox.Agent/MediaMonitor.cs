@@ -11,6 +11,8 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
     private readonly SemaphoreSlim _pollGate = new(1, 1);
     private GlobalSystemMediaTransportControlsSession? _observed;
     private long _revision;
+    // the player picked by a swipe on Now Playing (its app id); null: Windows' current one
+    private volatile string? _selected;
 
     public AlbumArt? Art => _art.Current;
     public MediaSnapshot? Snapshot() => _snap;
@@ -72,9 +74,36 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
         }
     }
 
+    /// <summary>The player Now playing follows: the one picked by a swipe while it is still there, else Windows' current one.</summary>
+    private GlobalSystemMediaTransportControlsSession? Shown()
+    {
+        if (_mgr is null) return null;
+        if (_selected is { } id)
+        {
+            var picked = _mgr.GetSessions().FirstOrDefault(x => x.SourceAppUserModelId == id);
+            if (picked is not null) return picked;
+            _selected = null; // the picked player closed: back to Windows' choice
+        }
+        return _mgr.GetCurrentSession();
+    }
+
+    /// <summary>Shows the next (step 1) or previous (step -1) player that has a media session, in Windows' order.</summary>
+    public async Task<bool> Select(int step)
+    {
+        if (_mgr is null) return false;
+        var all = _mgr.GetSessions().ToList();
+        if (all.Count < 2) return false;
+        var now = Shown();
+        var i = Math.Max(0, all.FindIndex(x => x.SourceAppUserModelId == now?.SourceAppUserModelId));
+        _selected = all[((i + Math.Sign(step == 0 ? 1 : step)) % all.Count + all.Count) % all.Count].SourceAppUserModelId;
+        Interlocked.Increment(ref _revision);
+        try { await Poll(); } catch { }
+        return true;
+    }
+
     private async Task PollCore(CancellationToken ct)
     {
-        var s = _mgr!.GetCurrentSession();
+        var s = Shown();
         Observe(s);
         if (s is null) { _snap = null; _art.Clear(); return; }
         var revision = Interlocked.Read(ref _revision);
@@ -100,6 +129,7 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (Exception ex) { log.LogDebug("cover art: {Msg}", ex.Message); }
 
+        var players = _mgr!.GetSessions().ToList(); // for the "1 / 2" on Now playing and its swipe
         var sampledAt = System.Diagnostics.Stopwatch.GetTimestamp();
         var rate = MediaTimeline.NormalizePlaybackRate(pb.PlaybackRate);
         var elapsedMs = tl.LastUpdatedTime.Year > 2000
@@ -118,12 +148,16 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
             DurMs: durMs,
             ArtId: Art is null ? 0 : _art.Id,
             CanSeek: pb.Controls.IsPlaybackPositionEnabled,
-            PlaybackRate: rate) { SampledAt = sampledAt, SourceId = s.SourceAppUserModelId };
+            PlaybackRate: rate)
+        {
+            SampledAt = sampledAt, SourceId = s.SourceAppUserModelId,
+            Players = players.Count, PlayerIndex = Math.Max(0, players.FindIndex(x => x.SourceAppUserModelId == s.SourceAppUserModelId)),
+        };
     }
 
     public async Task<bool> Control(string action, long? ms)
     {
-        var s = _mgr?.GetCurrentSession();
+        var s = Shown();
         if (s is null)
         {
             // No session: send the media key instead (wakes up Spotify, for example).
@@ -144,7 +178,7 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
 
     public async Task<bool> PauseAsync()
     {
-        var s = _mgr?.GetCurrentSession();
+        var s = Shown();
         if (s is null || s.GetPlaybackInfo().PlaybackStatus != GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing)
             return false;
         var ok = await s.TryPauseAsync();
