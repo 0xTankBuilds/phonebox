@@ -1157,9 +1157,15 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
             <label class="check"><input type="checkbox" id="cb_codex"> Codex</label>
             <label class="check"><input type="checkbox" id="cb_antigravity"> Antigravity</label>
             <label class="check"><input type="checkbox" id="cb_grok"> Grok</label>
+            <label class="check"><input type="checkbox" id="cb_ollama"> Ollama</label>
           </div>
           <span class="hint" data-i18n="s.quotas.sharedHint">Clock, AI quotas and CodexBar widgets follow this list unless a widget has its own Providers list. The Quota ring picker offers only these (plus Cursor), and a ring keeps the provider it already shows.</span>
           <span class="hint" data-i18n="s.quotas.grokHint">Grok uses the Grok CLI sign-in on this computer (grok login). PhoneBox reads that token without refreshing it, and asks Grok only while an enabled page shows Grok quotas.</span>
+          <span class="hint" data-i18n="s.quotas.ollamaHint">Ollama (off by default) needs an API key: create one at ollama.com/settings/keys and paste it below, or set the OLLAMA_API_KEY environment variable. The key is write-only: this page never shows it again. PhoneBox asks ollama.com only while an enabled page shows Ollama quotas, and never sends the key to the phone or the log.</span>
+        </div>
+        <div class="grid2" style="margin-top:8px">
+          <div class="field"><label for="ollamaKey" data-i18n="s.quotas.ollamaKey">Ollama API key</label><input id="ollamaKey" type="password" autocomplete="new-password" spellcheck="false">
+            <button class="btn sm" id="ollamaKeyRemove" data-i18n="s.quotas.ollamaRemoveKey" hidden>Remove the saved key</button></div>
         </div>
         <div class="field" style="margin-top:10px">
           <label class="check"><input type="checkbox" data-bind="codexBar.rotate"> <span data-i18n="s.quotas.rotate">Rotate providers automatically</span></label>
@@ -1713,8 +1719,11 @@ function deckCols() {
 // A Clock or AI quotas widget without a Providers list of its own follows the shared one in AI quotas › Tracked AI
 // services (#351): new widgets and templates are saved without one, and the panel and the agent read it the same way.
 const FOLLOWS_SHARED = new Set(['clock', 'quotas', 'codexbar']);
-const ALL_PROVIDERS = ['claude', 'codex', 'antigravity', 'grok'];
-const sharedProviders = () => Array.isArray(cfg.codexBar?.providers) ? cfg.codexBar.providers : ALL_PROVIDERS;
+// The providers ticked when nothing is saved yet. Ollama is known but not among them: it needs an API key and asks an
+// online service, so it is off until someone ticks it (Config.cs keeps the same default).
+const DEFAULT_PROVIDERS = ['claude', 'codex', 'antigravity', 'grok'];
+const ALL_PROVIDERS = [...DEFAULT_PROVIDERS, 'ollama'];
+const sharedProviders = () => Array.isArray(cfg.codexBar?.providers) ? cfg.codexBar.providers : DEFAULT_PROVIDERS;
 const followsShared = (w) => FOLLOWS_SHARED.has(w.type) && !Array.isArray(w.options?.providers);
 function optVal(w, o) {
   if (o.key === 'providers' && followsShared(w)) return sharedProviders();
@@ -3474,11 +3483,30 @@ function renderSlack() {
 $('slackToken').oninput = () => {
   if ($('slackToken').value) cfg.slack.token = $('slackToken').value;
   // emptied again: the stored one stays, unless it was removed first (Remove is hidden then) and stays removed
-  else if (cfg.slack.tokenSet && $('slackTokenRemove').hidden) cfg.slack.token = '';
+  else if (cfg.slack.tokenSet && cfg.slack.removing) cfg.slack.token = '';
   else delete cfg.slack.token;
   changed();
 };
-$('slackTokenRemove').onclick = () => { cfg.slack.token = ''; $('slackToken').value = ''; renderSlack(); changed(); };
+$('slackTokenRemove').onclick = () => { markRemoving(cfg.slack); cfg.slack.token = ''; $('slackToken').value = ''; renderSlack(); changed(); };
+// Remove was pressed for this section's saved secret: kept on the object but never saved (not enumerable), and gone with
+// it when the settings are loaded again. A redraw that shows Remove again (typing a new key, then something else
+// redrawing the form) must not turn an emptied field back into "keep the stored one".
+function markRemoving(section) { Object.defineProperty(section, 'removing', { value: true, writable: true, configurable: true, enumerable: false }); }
+// Ollama: the API key is write-only like the Slack token ("apiKeySet" instead); "Remove" sends an empty one
+function renderOllamaKey() {
+  const saved = !!cfg.ollama.apiKeySet && cfg.ollama.apiKey !== '';
+  $('ollamaKey').value = typeof cfg.ollama.apiKey === 'string' ? cfg.ollama.apiKey : '';
+  $('ollamaKey').placeholder = saved ? '••••••••' : '';
+  $('ollamaKeyRemove').hidden = !saved;
+}
+$('ollamaKey').oninput = () => {
+  if ($('ollamaKey').value) cfg.ollama.apiKey = $('ollamaKey').value;
+  // emptied again: the stored one stays, unless it was removed first, and then it stays removed
+  else if (cfg.ollama.apiKeySet && cfg.ollama.removing) cfg.ollama.apiKey = '';
+  else delete cfg.ollama.apiKey;
+  changed();
+};
+$('ollamaKeyRemove').onclick = () => { markRemoving(cfg.ollama); cfg.ollama.apiKey = ''; $('ollamaKey').value = ''; renderOllamaKey(); changed(); };
 // a token with scopes outside the manifest: the agent lists them in /api/slack/scopes (local only) once it has asked Slack about the token
 async function renderSlackScopes() {
   if (document.hidden || !cfg?.slack) return;
@@ -5200,6 +5228,7 @@ function bindForm() {
   renderKlipper();
   renderBambu();
   renderSlack();
+  renderOllamaKey();
   renderSlackScopes();
   renderClaudeDirs();
   renderBridge();
@@ -5214,13 +5243,13 @@ function bindCodexBar() {
   cfg.codexBar ??= { providers: ['claude', 'codex', 'antigravity', 'grok'], rotate: true, pageSize: 2, rotateInterval: 8 };
   if (cfg.codexBar.rotate === undefined) cfg.codexBar.rotate = true;
   const provs = Array.isArray(cfg.codexBar.providers) ? cfg.codexBar.providers : ['claude', 'codex', 'antigravity', 'grok'];
-  ['claude', 'codex', 'antigravity', 'grok'].forEach((id) => {
+  ALL_PROVIDERS.forEach((id) => {
     const el = $('cb_' + id);
     if (!el) return;
     el.checked = provs.includes(id);
     el.onchange = () => {
       const cur = Array.isArray(cfg.codexBar.providers) ? cfg.codexBar.providers : [];
-      const next = ['claude', 'codex', 'antigravity', 'grok'].filter((x) => x === id ? el.checked : cur.includes(x));
+      const next = ALL_PROVIDERS.filter((x) => x === id ? el.checked : cur.includes(x));
       if (!next.length) { el.checked = true; toast(t('s.js.keepOneAi'), true); return; }
       cfg.codexBar.providers = next;
       changed();
@@ -5366,6 +5395,7 @@ function fillDefaults() {
   cfg.charge ??= { enabled: false, min: 50, max: 80, method: 'ha' };
   cfg.steam ??= { enabled: false };
   cfg.slack ??= { enabled: false };
+  cfg.ollama ??= {};
   cfg.klipper ??= { enabled: false, printers: [] };
   cfg.bambu ??= { enabled: false, printers: [] };
   cfg.stocks ??= [];

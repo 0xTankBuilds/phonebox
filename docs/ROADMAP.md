@@ -42,10 +42,6 @@ people who proposed or prototyped something are credited in the [changelog](../C
   documentation is linked: off by default, an Install / Remove hook button with a backup, failing open to
   Antigravity's own prompt, for commands, writes, MCP calls and tools that fetch URLs (read-only tools pass through), and
   no Always allow at first.
-- **Ollama Cloud on the AI quotas card** ([#1231](https://github.com/ersinkoc/phonebox/issues/1231)): a fifth local
-  provider on the Grok provider's pattern, reading `ollama.com/api/balance` with a key from `OLLAMA_API_KEY` or
-  Settings (never sent to the phone), only while a page shows it. Current plans as one Monthly limit with the dollars
-  left in the subtitle; legacy plans as Session and Weekly.
 - **Lyrics translation through a LibreTranslate server you configure** ([#1206](https://github.com/ersinkoc/phonebox/issues/1206)):
   the Synced lyrics widget translates the current song on a tap, through a LibreTranslate URL (and optional key) set
   in the agent's settings. Off while no URL is set; only the lyric lines and the target language are sent, https or

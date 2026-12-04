@@ -64,6 +64,8 @@ export function quotaText(s) {
   if ((m = /^(\d+(?:\.\d+)?)-hour$/.exec(s))) return tpv('{n}-hour', { n: m[1] });
   if ((m = /^(\d+)-day$/.exec(s))) return tpv('{n}-day', { n: m[1] });
   if ((m = /^Credits: (.*)$/.exec(s))) return tpv('Credits: {n}', { n: m[1] === 'unlimited' ? tp('unlimited') : m[1] });
+  if ((m = /^\$(\d+(?:\.\d+)?) left$/.exec(s))) return tpv('${n} left', { n: m[1] });
+  if ((m = /^Purchased \$(\d+(?:\.\d+)?)$/.exec(s))) return tpv('Purchased ${n}', { n: m[1] });
   return s;
 }
 export let LOCALE = I18n ? I18n.getLocale() : 'en-GB';
@@ -908,6 +910,7 @@ export function phoneBattery() {
 export function quotaProviders() { return D.quotas?.providers || []; }
 // An extra account's card is `claude@<label>`: a widget set to `claude` shows every Claude account, or it names one.
 export const quotaWanted = (want, id) => want.includes(id) || want.includes(String(id).split('@')[0]);
+// The default shared list. Ollama stays out of it: it is off until ticked (the agent's default list leaves it out too).
 export const ALL_PROVIDERS = ['claude', 'codex', 'antigravity', 'grok'];
 /**
  * The providers a widget shows (#351): its own Providers list, or else the shared one in Settings › AI quotas ("Tracked
@@ -1238,6 +1241,7 @@ export const Q_STYLE = {
   codex: { color: '#e5e7eb', light: '#161616', logo: '◎' },
   cursor: { color: '#67e8f9', light: '#176473', logo: '◆' },
   grok: { color: '#f8fafc', light: '#333333', logo: '✶' },
+  ollama: { color: '#a5b4fc', light: '#4338ca', logo: '◉' },
 };
 
 export function fmtReset(ts) {

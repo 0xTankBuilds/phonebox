@@ -33,6 +33,7 @@ public sealed record QuotaProvider(string Id, string Name, string Plan, IReadOnl
 ///  - Antigravity: a running local server, or the signed-in agy CLI's structured /usage command.
 ///  - Grok: cli-chat-proxy.grok.com with the bearer from ~/.grok/auth.json (GROK_HOME overrides that folder).
 ///    The token is only read and never refreshed; the Grok CLI refreshes it itself.
+///  - Ollama: ollama.com/api/balance with the API key in OLLAMA_API_KEY, only while a page shows Ollama quotas.
 /// </summary>
 public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonitor> log) : BackgroundService
 {
@@ -256,11 +257,13 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
     private volatile QuotaOverview? _overview;
 
     /// <summary>Seeds quota state in unit tests without running background loops.</summary>
-    internal void SetStateForTest(QuotaProvider? claude = null, IReadOnlyList<QuotaProvider>? external = null, QuotaProvider? grok = null)
+    internal void SetStateForTest(QuotaProvider? claude = null, IReadOnlyList<QuotaProvider>? external = null, QuotaProvider? grok = null,
+        QuotaProvider? ollama = null)
     {
         _claude = claude;
         if (external is not null) _external = external;
         if (grok is not null) _grok = grok;
+        if (ollama is not null) _ollama = ollama;
     }
 
     public IReadOnlyList<QuotaProvider> Snapshot() => Snapshot(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
@@ -280,17 +283,19 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
     internal IReadOnlyList<QuotaProvider> Snapshot(long now)
     {
         var external = _external;
-        var core = new[] { "claude", "codex", "antigravity", "grok" }
+        var core = new[] { "claude", "codex", "antigravity", "grok", "ollama" }
             .Select(id => id switch
             {
                 "codex" => CodexSnapshot(now, external.FirstOrDefault(p => p.Id == id)),
                 "claude" => CodexBar.Select(_claude, external.FirstOrDefault(p => p.Id == id), now),
                 "grok" => GrokSelect(_grok, external.FirstOrDefault(p => p.Id == id), now),
+                // the same rule as Grok: a purchased-only reading (a balance, no limits) is a good reading
+                "ollama" => GrokSelect(_ollama, external.FirstOrDefault(p => p.Id == id), now),
                 _ => CodexBar.Select(_antigravity, external.FirstOrDefault(p => p.Id == id), now),
             })
             .OfType<QuotaProvider>();
         var extra = external
-            .Where(p => p.Id is not ("claude" or "codex" or "antigravity" or "grok"))
+            .Where(p => p.Id is not ("claude" or "codex" or "antigravity" or "grok" or "ollama"))
             .Select(p => CodexBar.Select(null, p, now))
             .OfType<QuotaProvider>();
         return core.Concat(_extraClaudeView).Concat(extra).Select(p => Rolled(p, now)).ToList();
@@ -519,7 +524,7 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
                 catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
                 catch (Exception ex)
                 {
-                    log.LogWarning("antigravity quota: {Msg}", ex.Message); // never end the loop for Claude, Codex and Grok
+                    log.LogWarning("antigravity quota: {Msg}", ex.Message); // never end the loop for Claude, Codex, Grok and Ollama
                     _nextAntigravity = Environment.TickCount64 + 30_000;
                 }
             }
@@ -530,10 +535,13 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
                 await ExtraClaudeTickAsync(config?.Get().Claude.ExtraCredentialDirs ?? [], DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), ct);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
-            catch (Exception ex) { log.LogWarning("claude quota: {Msg}", ex.Message); } // never end the loop for Codex, Antigravity and Grok
+            catch (Exception ex) { log.LogWarning("claude quota: {Msg}", ex.Message); } // never end the loop for Codex, Antigravity, Grok and Ollama
             try { await GrokTickAsync(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), ct); }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
             catch (Exception ex) { log.LogWarning("grok quota: {Msg}", ex.Message); }
+            try { await OllamaTickAsync(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), ct); }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
+            catch (Exception ex) { log.LogWarning("ollama quota: {Msg}", ex.Message); }
             // Zero when the CodexBar deadline has already passed (do not sleep another 30 s); otherwise min(30 s, remaining).
             var untilCodex = Math.Max(0L, _nextCodexBar - Environment.TickCount64);
             var wait = TimeSpan.FromMilliseconds(Math.Min(30_000L, untilCodex));

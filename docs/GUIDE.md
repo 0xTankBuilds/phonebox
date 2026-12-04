@@ -227,13 +227,13 @@ on a page rather than inside a stack.
 **CodexBar** is an optional source: install its `codexbar` CLI on the computer and the agent reads `usage --json`.
 The CodexBar template and quota widget can show every provider reported by the CLI, with configurable provider rotation.
 An optional cost overview shows the last 30 days of spend and tokens; it is off by default.
-Local Claude, Codex, Antigravity and Grok sources keep refreshing when CodexBar is absent, fails, or reports stale data. General settings
+Local Claude, Codex, Antigravity, Grok and Ollama sources keep refreshing when CodexBar is absent, fails, or reports stale data. General settings
 provide defaults; a widget's own options override them, including an empty provider selection.
 Install a compatible CLI from [CodexBar](https://github.com/steipete/CodexBar) if available for your system.
 PhoneBox uses native local sources when no compatible CLI is installed.
 
 **Which providers show** is set once in **Settings › General › AI quotas & CodexBar › Tracked AI services** (all on by
-default). A Clock status line, an AI quotas widget and a CodexBar widget follow it, including widgets added later and
+default except Ollama, which needs an API key). A Clock status line, an AI quotas widget and a CodexBar widget follow it, including widgets added later and
 pages made from a template. To give one widget its own list, untick **Follow my AI providers** in its settings and pick
 the providers there.
 The Quota ring's provider picker offers only the providers in this list, plus Cursor. A ring keeps the provider it
@@ -248,6 +248,18 @@ still show up in the Sessions widget.
 page shows Grok quotas (a Quotas, CodexBar or Quota ring widget, or a Clock status line, that includes Grok). It does
 not refresh the token, start `grok`, or send the token to the phone. The bar is the weekly or monthly included credits. A prepaid
 balance is shown in dollars only when the reply includes one. The included credits stay a percentage.
+
+**Ollama quotas** are off by default. Create an API key at [ollama.com/settings/keys](https://ollama.com/settings/keys),
+tick **Ollama** in **Settings › General › AI quotas & CodexBar** (or pick it in a widget) and paste the key in
+**Ollama API key** below it. The key is write-only: the page never shows it again, and **Remove the saved key** clears
+it. Without a saved key PhoneBox uses the `OLLAMA_API_KEY` environment variable (on Windows, `setx OLLAMA_API_KEY
+"<key>"` is enough: the agent also reads the variable saved for your user, without a restart, unless the agent itself
+started with `OLLAMA_API_KEY` set; then restart it after changing the key). PhoneBox asks
+[`ollama.com/api/balance`](https://docs.ollama.com/api/balance) every 3 minutes, only while an enabled page shows
+Ollama quotas. Current plans show the share of the month's included credits already used, with the reset at the end of
+the billing period, and the dollars left next to the name; legacy plans show their session and weekly limits. A purchased credit balance is shown in dollars
+when there is one. The key is never written to the log or sent to the phone. The local Ollama server
+has no quota and is not asked.
 
 **Codex live quotas** are off by default (normally PhoneBox reads Codex's local session logs without running `codex`).
 Turn on **Read live Codex quotas with the Codex CLI** in **Settings › General › AI quotas & CodexBar** to query

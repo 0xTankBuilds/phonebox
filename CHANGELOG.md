@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **AI quotas**: Ollama Cloud, a fifth provider. It reads `ollama.com/api/balance` with an API key saved in Settings ›
+  General › AI quotas & CodexBar (write-only, never sent to the phone) or, without one, `OLLAMA_API_KEY`, and asks only
+  while an enabled page shows Ollama: it is not ticked by default. Current plans show one **Monthly** limit with the
+  included dollars left; legacy plans show **Session** and **Weekly**. A PRIVACY row names the request (#1231, by
+  [bryan1993-HA](https://github.com/bryan1993-HA)).
 - Reply card (Reply from the phone when Claude Code finishes a turn): Claude's message fills the card and opens in
   full, with the text field and Done at the bottom. A card with a text field but no answer buttons no longer keeps the
   message to a quarter of the screen above an empty band (#1254, report by [tarmps](https://github.com/tarmps)).
