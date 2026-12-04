@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.10.12 — 2026-12-04
+
 - Macros: a `page:` step switches the phone to a page: its id, its number (1 = first), `next` or `prev`. An id or a
   number switches without the countdown and without the wait after a touch (the tap that ran the macro would otherwise
   hold it back), and still waits while page switching is paused or a sheet or permission prompt is open; `next` and
