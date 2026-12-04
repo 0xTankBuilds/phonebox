@@ -37,6 +37,10 @@ people who proposed or prototyped something are credited in the [changelog](../C
 
 ## Contributions in progress
 
+- **Ollama Cloud on the AI quotas card** ([#1231](https://github.com/ersinkoc/phonebox/issues/1231)): a fifth local
+  provider on the Grok provider's pattern, reading `ollama.com/api/balance` with a key from `OLLAMA_API_KEY` or
+  Settings (never sent to the phone), only while a page shows it. Current plans as one Monthly limit with the dollars
+  left in the subtitle; legacy plans as Session and Weekly.
 - **A tone for each sound** ([#1210](https://github.com/ersinkoc/phonebox/issues/1210)): a choice of four or five
   built-in tones, generated on the phone, for the finished, permission prompt and notification sounds, each defaulting
   to what it plays today; no `tone` field in `POST /api/notify` yet.
