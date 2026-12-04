@@ -37,6 +37,10 @@ people who proposed or prototyped something are credited in the [changelog](../C
 
 ## Contributions in progress
 
+- **Spotify browser widget** ([#1283](https://github.com/ersinkoc/phonebox/issues/1283)): first a fix for an idle
+  Spotify reading as disconnected and for `play-queued` losing the playlist context on a slow start; then playlists,
+  their tracks and Liked songs in their own widget. The new read scopes are asked only when that widget is used, reads
+  are paged and capped, play takes only URIs the agent handed out, and search comes later.
 - **Terminal theme** ([#1268](https://github.com/ersinkoc/phonebox/issues/1268)): a green-phosphor terminal look
   offered by its author. Status colours (errors, warnings, waiting sessions) keep a distinct hue, the flicker and
   scanlines stay light and stop with reduced motion and e-ink, and the bundled fonts carry their licences, with the
@@ -204,11 +208,19 @@ people who proposed or prototyped something are credited in the [changelog](../C
 
 ## Open for a contributor
 
+Agreed in principle, not being built in-house. Say so on the issue before starting.
+
+- **Kodi in Now playing** ([#1278](https://github.com/ersinkoc/phonebox/issues/1278)): Kodi's JSON-RPC API as a Now
+  playing source, since Kodi on Windows doesn't publish to the system media session. Off by default; address, port,
+  optional username and a write-only password in Settings; local addresses only; read-only, polled only while a media
+  widget is on screen; a PRIVACY row and tests against recorded answers.
+- **Home Assistant voice commands, tap to talk** ([#1271](https://github.com/ersinkoc/phonebox/issues/1271)): a
+  widget button that recognizes speech on the phone (Dictation's code) and has the agent send the text to Home
+  Assistant's conversation API with its own token; HA's reply on the card, spoken only if a widget option says so. No
+  wake word or audio streaming in this step.
 - **qBittorrent widget** ([#1243](https://github.com/ersinkoc/phonebox/issues/1243)): speeds, counts and a short
   torrent list through the Web API, read only while shown; pause and resume behind a switch, remove with a second tap
   and never deleting files unless that is switched on too. Address, user and password stay on the computer.
-Agreed in principle, not being built in-house. Say so on the issue before starting.
-
 - **Tap the finished toast to bring the session's window forward** ([#1164](https://github.com/ersinkoc/phonebox/issues/1164)):
   tapping "Session finished" brings the window that holds that session to the front on the computer: the VS Code
   window for an extension session, the terminal for a CLI session, falling back to the editor or terminal app when
