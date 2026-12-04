@@ -1007,7 +1007,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.wh.nothingPushed": "まだ何も押し付けてない",
       "s.k.newShortcut": "新しいショートカット",
       "s.k.noShortcuts": "まだショートカットはありません。「新しいショートカット」で追加してください。",
-      "s.k.macroHint": "キー:... キーを押す、テキスト:... タイプ、待つ:300ミリ秒待つ、ショートカット:id は他のショートカットを実行します。 if:running:spotify... else... endif は条件が成り立つときだけ中間ステップを実行します (running:program, muted, on:shortcut-id, push:key; ! in front turns it around)。クリップボード:... クリップボードにテキストを入力します。貼り付け:... テキストを貼り付けてコピーしたものを戻します。テキスト、クリップボードまたは貼り付けステップの {clipboard} はクリップボードの内容で置き換えられます。",
+      "s.k.macroHint": "キー:... キーを押す、テキスト:... タイプ、待つ:300ミリ秒待つ、ショートカット:id は他のショートカットを実行します。 if:running:spotify... else... endif は条件が成り立つときだけ中間ステップを実行します (running:program, muted, on:shortcut-id, push:key; ! in front turns it around)。クリップボード:... クリップボードにテキストを入力します。貼り付け:... テキストを貼り付けてコピーしたものを戻します。テキスト、クリップボードまたは貼り付けステップの {clipboard} はクリップボードの内容で置き換えられます。page:id はスマホを指定のページに切り替えます（id、番号、next または prev）。",
       "s.k.textHint": "クリップボードのテキスト（最初の10,000文字）に {clipboard} を置き換えます。",
       "s.k.clipboardWarn": "タイプされたテキストはシステムのタイプツールを通過します。Mac や Linux では、コピーしたパスワードがタイプ中にプロセスリストに表示されます。ターミナルに {clipboard} を入力すると、そこにコピーされたものを実行します。 paste: Windows クリップボード履歴やクラウドクリップボードからそのテキストを除外し、コピーしたテキストを戻します（コピーした画像やファイルは保存されません：クリップボードは空になります）。Mac では Universal Clipboard は他のデバイスと同期します。",
       "s.k.macosPermission": "macOSは、System Settings › Privacy & Security › Accessibility で PhoneBoxAgent を許可するよう一度だけ要求する。",

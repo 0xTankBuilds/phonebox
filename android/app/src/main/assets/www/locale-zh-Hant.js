@@ -1007,7 +1007,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.wh.nothingPushed": "還沒有推出任何東西 。",
       "s.k.newShortcut": "新快捷方式",
       "s.k.noShortcuts": "尚無快捷方式。按「新快捷方式」新增一個。",
-      "s.k.macroHint": "keys:… 按下按鍵，text:… 輸入文字，wait:300 等待（毫秒），shortcut:id 執行另一個快捷方式。if:running:spotify … else … endif 只在條件成立時執行中間的步驟（running:program、muted、on:shortcut-id、push:key；前面加 ! 表示反向條件）。clipboard:… 將文字放到剪貼簿，paste:… 透過剪貼簿貼上文字，之後還原原本複製的內容。text、clipboard 或 paste 步驟中的 {clipboard} 會換成剪貼簿的內容。",
+      "s.k.macroHint": "keys:… 按下按鍵，text:… 輸入文字，wait:300 等待（毫秒），shortcut:id 執行另一個快捷方式。if:running:spotify … else … endif 只在條件成立時執行中間的步驟（running:program、muted、on:shortcut-id、push:key；前面加 ! 表示反向條件）。clipboard:… 將文字放到剪貼簿，paste:… 透過剪貼簿貼上文字，之後還原原本複製的內容。text、clipboard 或 paste 步驟中的 {clipboard} 會換成剪貼簿的內容。page:id 讓手機切換到某個頁面（id、編號、next 或 prev）。",
       "s.k.textHint": "{clipboard} 會被剪貼板上的文本(前10,000個字元)取代。",
       "s.k.clipboardWarn": "輸入的文字會經過系統的輸入工具，因此在 Mac 或 Linux 上，複製的密碼可以在進程列表中顯示。 在終端中輸入 {clipboard} 會執行任何已複製的東西。 paste：將其文本從 Windows 剪貼板歷史和雲剪貼板中移除，然後重新放回被複製的文本（不保留複製的圖片或文件：剪貼板是空的）；在 Mac 上，通用剪貼板仍可同步到其他裝置。",
       "s.k.macosPermission": "macOS要求一次允許PhoneBoxAgent在系統設定 › 隱私與安全 › 輔助功能。",
