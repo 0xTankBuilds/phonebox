@@ -222,6 +222,105 @@ test('a notification that wakes the night screen stays silent', async ({ page })
   expect((await tones(page)).length).toBe(2);
 });
 
+// Each sound has its own tone (#1210): the one chosen in Settings › Display, or, for a missing or unknown choice, what
+// that sound has always played.
+const TONES = { beeps: [880, 880], rising: [660, 880, 1100], falling: [1100, 880, 660], dingdong: [988, 784], bell: [1047] };
+const SOUNDS = {
+  finish: { was: 'rising', play: (page) => run(page, 'busy', 'idle') },
+  approval: { was: 'beeps', play: async (page) => { await ask(page); await expect(page.locator('#approval')).toBeVisible(); } },
+  notify: { was: 'beeps', play: async (page) => { await notify(page); await expect(page.locator('#toast')).toContainText('live'); } },
+};
+
+for (const [sound, { was, play }] of Object.entries(SOUNDS)) {
+  for (const tone of Object.keys(TONES)) test(`the ${sound} sound plays the ${tone} tone when it is chosen`, async ({ page }) => {
+    // the other two sounds get another tone, so a sound reading the wrong setting would show
+    const other = tone === 'bell' ? 'falling' : 'bell';
+    await load(page, { finishSound: true, approvalSound: true, notifySound: true, finishSoundVolume: 50,
+      finishTone: other, approvalTone: other, notifyTone: other, [sound + 'Tone']: tone });
+    await play(page);
+    const t = await tones(page);
+    expect(t.map((x) => x.freq)).toEqual(TONES[tone]);
+    expect(t[0].peak).toBeCloseTo(0.2); // the volume applies to every tone
+  });
+
+  for (const [name, value] of [['no tone', undefined], ['an unknown tone', 'trumpet'], ['a tone that is not text', 3], ['an inherited name', 'constructor']])
+    test(`the ${sound} sound with ${name} set plays what it always played`, async ({ page }) => {
+      await load(page, { [sound + 'Sound']: true, [sound + 'Tone']: value });
+      await play(page);
+      expect((await tones(page)).map((x) => x.freq)).toEqual(TONES[was]);
+    });
+}
+
+test('the timers keep their tones: two beeps, or the rising notes when a sequence ends', async ({ page }) => {
+  await load(page, { finishTone: 'bell', approvalTone: 'bell', notifyTone: 'bell' });
+  const freqs = (arg) => page.evaluate(async (a) => { window.__tones = []; (await import('/panel/main.js')).chime(60, ...a); return window.__tones.map((x) => x.freq); }, arg);
+  expect(await freqs([])).toEqual(TONES.beeps);
+  expect(await freqs([false])).toEqual(TONES.beeps);
+  expect(await freqs([true])).toEqual(TONES.rising);
+});
+
+test('Settings: a tone can be chosen and played only while its sound is on, and Play uses the unsaved choice', async ({ page }) => {
+  await stubAudio(page);
+  await page.goto('/panel/style.css');
+  await page.evaluate(() => { localStorage.clear(); localStorage.setItem('pb-demo-config', JSON.stringify({ night: { enabled: false }, shortcuts: [], rules: [],
+    display: { notifySound: true, finishSoundVolume: 50 }, pages: [{ id: 'p', title: 'P', widgets: [] }] })); });
+  await page.goto('/settings/#general');
+  const tone = (sound) => page.locator(`#${sound}Tone`), playBtn = (sound) => page.locator(`#${sound}TonePlay`);
+  // nothing chosen yet: each select shows what the sound plays today
+  await expect(tone('finish')).toHaveValue('rising');
+  await expect(tone('approval')).toHaveValue('beeps');
+  await expect(tone('notify')).toHaveValue('beeps');
+  await expect(tone('finish')).toBeDisabled();
+  await expect(playBtn('finish')).toBeDisabled();
+  await expect(tone('approval')).toBeDisabled();
+  await expect(tone('notify')).toBeEnabled();
+  await expect(tone('notify').locator('option')).toHaveText(['Two beeps', 'Rising', 'Falling', 'Ding-dong', 'Soft bell']);
+  // the three selects offer exactly the tones tones.js can play
+  const offered = await page.evaluate(() => ['finish', 'approval', 'notify'].map((s) => [...document.querySelectorAll(`#${s}Tone option`)].map((o) => o.value)));
+  const names = await page.evaluate(() => [...PhoneBoxTones.names]);
+  expect(offered).toEqual([names, names, names]);
+
+  await playBtn('notify').click();
+  expect((await tones(page)).map((x) => x.freq)).toEqual(TONES.beeps);
+  await tone('notify').selectOption('dingdong');
+  await page.evaluate(() => { window.__tones = []; });
+  await playBtn('notify').click();
+  const t = await tones(page);
+  expect(t.map((x) => x.freq)).toEqual(TONES.dingdong);
+  expect(t[0].peak).toBeCloseTo(0.2);
+  expect(await page.evaluate(() => cfg.display.notifyTone)).toBe('dingdong');
+
+  await page.locator('[data-bind="display.finishSound"]').check();
+  await expect(tone('finish')).toBeEnabled();
+  await expect(playBtn('finish')).toBeEnabled();
+  await page.locator('[data-bind="display.notifySound"]').uncheck();
+  await expect(tone('notify')).toBeDisabled();
+  await expect(playBtn('notify')).toBeDisabled();
+  await expect(tone('notify')).toHaveValue('dingdong'); // turning the sound off keeps the choice
+});
+
+test('without Web Audio, each sound and Play stay quiet and the panel and settings page keep working', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(() => { window.AudioContext = undefined; window.webkitAudioContext = undefined; });
+  const config = { night: { enabled: false }, rules: [], shortcuts: [], pages: [{ id: 'p', title: 'P', widgets: [] }],
+    display: { finishSound: true, approvalSound: true, notifySound: true, finishTone: 'bell', approvalTone: 'dingdong', notifyTone: 'falling' } };
+  await page.addInitScript((c) => { localStorage.setItem('cfg', c); localStorage.setItem('pb-demo-config', c); }, JSON.stringify(config));
+  await page.goto('/panel/');
+  await page.evaluate(() => import('/panel/main.js'));
+  expect(await page.evaluate(() => typeof window.AudioContext)).toBe('undefined');
+  expect((await run(page, 'busy', 'idle')).text).toContain('Build finished');
+  await notify(page);
+  await expect(page.locator('#toast')).toContainText('live');
+  await ask(page);
+  await expect(page.locator('#approval')).toBeVisible();
+
+  await page.goto('/settings/#general');
+  for (const sound of ['finish', 'approval', 'notify']) await page.locator(`#${sound}TonePlay`).click();
+  await expect(page.locator('#notifyTone')).toHaveValue('falling');
+  expect(errors).toEqual([]);
+});
+
 test('the Sound box shows only on notify rules, and a tick is saved in the rule', async ({ page }) => {
   await page.goto('/panel/style.css');
   await page.evaluate(() => { localStorage.clear(); localStorage.setItem('pb-demo-config', JSON.stringify({ night: { enabled: false }, shortcuts: [], display: {}, pages: [{ id: 'p', title: 'P', widgets: [] }],

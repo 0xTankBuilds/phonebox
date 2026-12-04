@@ -317,6 +317,13 @@ public sealed class DisplayConfig
     /// <summary>Play a chime when a notification arrives, at the finish sound's volume. A notification's own "sound" wins.</summary>
     [JsonConverter(typeof(OptInBoolJsonConverter))]
     public bool NotifySound { get; set; }
+    /// <summary>The tone each of the three sounds plays, one of <see cref="SoundTone.Names"/> (#1210). The defaults are what they played before there was a choice.</summary>
+    [JsonConverter(typeof(LenientStringJsonConverter))]
+    public string FinishTone { get; set; } = SoundTone.Rising;
+    [JsonConverter(typeof(LenientStringJsonConverter))]
+    public string ApprovalTone { get; set; } = SoundTone.Beeps;
+    [JsonConverter(typeof(LenientStringJsonConverter))]
+    public string NotifyTone { get; set; } = SoundTone.Beeps;
     /// <summary>Sound volume (% of the phone's media volume).</summary>
     public int FinishSoundVolume { get; set; } = 70;
     /// <summary>The phone's volume keys switch pages.</summary>
@@ -1209,6 +1216,9 @@ public sealed partial class ConfigStore(string path)
         c.Display.RotationSec = Math.Clamp(c.Display.RotationSec, 5, 3600);
         c.Display.FinishToastSec = FinishToastSecJsonConverter.Snap(c.Display.FinishToastSec);
         c.Display.FinishSoundVolume = Math.Clamp(c.Display.FinishSoundVolume, 10, 100);
+        c.Display.FinishTone = SoundTone.Snap(c.Display.FinishTone, SoundTone.Rising);
+        c.Display.ApprovalTone = SoundTone.Snap(c.Display.ApprovalTone, SoundTone.Beeps);
+        c.Display.NotifyTone = SoundTone.Snap(c.Display.NotifyTone, SoundTone.Beeps);
         c.Display.Standby = c.Display.Standby?.Trim().ToLowerInvariant() switch { "power" => "power", "data" => "data", _ => "off" };
         c.Display.StandbyGraceSec = Math.Clamp(c.Display.StandbyGraceSec, 3, 600);
         c.Lan ??= new();
@@ -1695,6 +1705,19 @@ internal sealed class FinishToastSecJsonConverter : JsonConverter<int>
     }
 
     public override void Write(Utf8JsonWriter writer, int value, JsonSerializerOptions options) => writer.WriteNumberValue(value);
+}
+
+/// <summary>
+/// The tones a sound can play (#1210); the panel makes them (tones.js), the agent only keeps the name. A hand-edited
+/// name the panel doesn't know becomes that sound's default, so the select in Settings never shows blank.
+/// </summary>
+internal static class SoundTone
+{
+    internal const string Beeps = "beeps", Rising = "rising";
+    internal static readonly string[] Names = [Beeps, Rising, "falling", "dingdong", "bell"];
+
+    internal static string Snap(string? value, string fallback) =>
+        Names.FirstOrDefault(n => n.Equals(value?.Trim(), StringComparison.OrdinalIgnoreCase)) ?? fallback;
 }
 
 /// <summary>

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Settings › General › Display: each of the three sounds (a session finishes, a permission prompt appears, a
+  notification arrives) has its own tone, chosen next to its switch from Two beeps, Rising, Falling, Ding-dong and Soft
+  bell, with a **Play** button to hear the choice before saving. A select is enabled only while its sound is on. The
+  tones are made on the phone with Web Audio, with no sound files. A sound left alone keeps the tone it played before
+  (Rising when a session finishes, Two beeps for the other two), and a missing or unknown tone in the config falls back
+  to it. The volume, the quiet night screen and paused panel, and one chime for notifications that arrive together are
+  unchanged; `POST /api/notify` takes no tone (#1210, #1229, by [Varucard](https://github.com/Varucard)).
 - Linux: cover art of local files played in Audacious shows on the phone. Audacious writes the art to
   `~/.cache/audacious/temp-XXXXXX` without an extension; that name is now accepted in that folder only, and the bytes
   must still be an image (#1230, report by [Chainsawcraft](https://github.com/Chainsawcraft)).

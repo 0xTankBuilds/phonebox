@@ -41,9 +41,6 @@ people who proposed or prototyped something are credited in the [changelog](../C
   provider on the Grok provider's pattern, reading `ollama.com/api/balance` with a key from `OLLAMA_API_KEY` or
   Settings (never sent to the phone), only while a page shows it. Current plans as one Monthly limit with the dollars
   left in the subtitle; legacy plans as Session and Weekly.
-- **A tone for each sound** ([#1210](https://github.com/ersinkoc/phonebox/issues/1210)): a choice of four or five
-  built-in tones, generated on the phone, for the finished, permission prompt and notification sounds, each defaulting
-  to what it plays today; no `tone` field in `POST /api/notify` yet.
 - **Lyrics translation through a LibreTranslate server you configure** ([#1206](https://github.com/ersinkoc/phonebox/issues/1206)):
   the Synced lyrics widget translates the current song on a tap, through a LibreTranslate URL (and optional key) set
   in the agent's settings. Off while no URL is set; only the lyric lines and the target language are sent, https or

@@ -424,6 +424,39 @@ public class ConfigTests
         Assert.True(c.WorkBuddy.PhoneApprovals);
     }
 
+    // #1210: a tone for each sound; a missing, unknown or non-text value is that sound's own default
+    [Theory]
+    [InlineData("\"bell\"", "bell")]
+    [InlineData("\" Falling \"", "falling")]
+    [InlineData("\"DINGDONG\"", "dingdong")]
+    [InlineData("\"trumpet\"", null)]
+    [InlineData("\"\"", null)]
+    [InlineData("null", null)]
+    [InlineData("3", null)]
+    [InlineData("true", null)]
+    [InlineData("[\"bell\"]", null)]
+    public void SoundTonesSnapToAKnownToneOrTheSoundsOwnDefault(string value, string? expected)
+    {
+        var defaults = Load("{}").Display;
+        Assert.Equal(("rising", "beeps", "beeps"), (defaults.FinishTone, defaults.ApprovalTone, defaults.NotifyTone));
+        var d = Load($$"""{ "display": { "finishTone": {{value}}, "approvalTone": {{value}}, "notifyTone": {{value}} } }""").Display;
+        Assert.Equal((expected ?? "rising", expected ?? "beeps", expected ?? "beeps"), (d.FinishTone, d.ApprovalTone, d.NotifyTone));
+    }
+
+    [Fact]
+    public void SavingAnUnknownToneKeepsTheDefaultAndPreservesOtherSettings()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"phonebox-cfg-{Guid.NewGuid():N}.json");
+        try
+        {
+            var store = new ConfigStore(path);
+            Assert.Null(store.Save("""{ "display": { "finishTone": 7, "approvalTone": "bell", "notifyTone": "nope", "finishSoundVolume": 41 } }"""));
+            var d = store.Get().Display;
+            Assert.Equal(("rising", "bell", "beeps", 41), (d.FinishTone, d.ApprovalTone, d.NotifyTone, d.FinishSoundVolume));
+        }
+        finally { File.Delete(path); }
+    }
+
     // #1164: how long the finished-session message stays; 0 keeps it until it is tapped
     [Theory]
     [InlineData("10", 10)]
