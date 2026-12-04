@@ -1521,6 +1521,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Import & verify radio stations (radio-browser.info)": "Імпорт та перевірка радіостанцій (radio- browser. info)",
       "Import popular stations by country from the public radio-browser.info directory (CC0), or check configured radio stream URLs.": "Імпорт популярних станцій за країнами з загального каталогу radio- browser. info (CC0) або перевірка налаштованих адрес URL потоків радіостанцій.",
       "Include cost overview card": "Включити картку огляду вартості",
+      "Show Codex's latest local session": "Показувати останній локальний сеанс Codex",
       "Include the panel phone": "Включити панель телефону",
       "Indicator dots": "Індикаторні точки",
       "Show humidity": "Показувати вологість",

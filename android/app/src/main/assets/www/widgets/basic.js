@@ -583,6 +583,9 @@ W.quotas = {
 
     const isOverviewEnabled = () => o.showOverview === true;
 
+    // on unless the widget turns it off: older layouts have no such option
+    const isSessionDetailsEnabled = () => o.sessionDetails !== false;
+
     const getItems = () => {
       const want = getProviders();
       const items = quotaProviders().filter((p) => quotaWanted(want, p.id));
@@ -686,7 +689,7 @@ W.quotas = {
         }
         if (!p.limits.length) rings.appendChild(h('div', 'q-reset', tp('No data')));
         card.append(rings);
-        if (p.id === 'codex' && p.codex) {
+        if (p.id === 'codex' && p.codex && isSessionDetailsEnabled()) {
           const c = p.codex;
           const details = h('div', 'q-details');
           if (c.model) details.append(h('div', 'q-detail', h('span', null, tp('Latest local session')), h('strong', null, c.model + (c.effort ? ` · ${c.effort}` : ''))));

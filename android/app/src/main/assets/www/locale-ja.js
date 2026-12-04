@@ -1521,6 +1521,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Import & verify radio stations (radio-browser.info)": "ラジオ局をインポートし、確認します (radio-browser.info)",
       "Import popular stations by country from the public radio-browser.info directory (CC0), or check configured radio stream URLs.": "公開されている radio-browser.info ディレクトリ (CC0) から国別の人気局をインポートするか、設定されたラジオストリーム URL をチェックします。",
       "Include cost overview card": "コスト概要カードを含む",
+      "Show Codex's latest local session": "Codex の最後のローカルセッションを表示",
       "Include the panel phone": "パネル電話を含める",
       "Indicator dots": "指示点",
       "Show humidity": "湿度を表示",

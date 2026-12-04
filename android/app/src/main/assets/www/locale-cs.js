@@ -1521,6 +1521,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Import & verify radio stations (radio-browser.info)": "Import a ověření rozhlasových stanic (radio-browser.info)",
       "Import popular stations by country from the public radio-browser.info directory (CC0), or check configured radio stream URLs.": "Import populárních stanic podle země z veřejného adresáře radio-browser.info (CC0), nebo zkontrolujte nakonfigurované URL rádia streamu.",
       "Include cost overview card": "Zahrnout kartu přehledu nákladů",
+      "Show Codex's latest local session": "Zobrazit poslední lokální relaci Codexu",
       "Include the panel phone": "Zahrnout panelový telefon",
       "Indicator dots": "Indikátorové tečky",
       "Show humidity": "Zobrazit vlhkost",

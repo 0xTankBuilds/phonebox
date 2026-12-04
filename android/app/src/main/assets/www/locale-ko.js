@@ -1521,6 +1521,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Import & verify radio stations (radio-browser.info)": "가져오기 및 라디오 방송국 확인 (radio-browser.info)",
       "Import popular stations by country from the public radio-browser.info directory (CC0), or check configured radio stream URLs.": "공공 radio-browser.info 디렉토리 (CC0)에서 국가별 인기 방송국 가져오기 또는 구성된 라디오 스트림 URL을 확인하십시오.",
       "Include cost overview card": "비용 개요 카드 포함",
+      "Show Codex's latest local session": "Codex의 마지막 로컬 세션 표시",
       "Include the panel phone": "패널 전화기 포함",
       "Indicator dots": "표시자 점",
       "Show humidity": "습도 표시",
