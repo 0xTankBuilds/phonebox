@@ -1106,6 +1106,13 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <label class="check"><input type="checkbox" data-bind="workBuddy.onlyWhenAway"> <span data-i18n="s.claude.onlyWhenAway">Only when I am away from the PC (no keyboard or mouse for a minute)</span></label>
         <div class="field" style="max-width:260px;margin-top:12px"><label for="workBuddyTimeout" data-i18n="s.claude.timeout">Seconds to answer before the terminal takes over</label><input id="workBuddyTimeout" type="number" min="10" max="3600" data-bind="workBuddy.timeoutSec" data-type="int"></div>
         <p class="hint" data-i18n="s.claude.timeoutReinstall">Each hook keeps the seconds it was installed with: after changing them, remove the hook and install it again.</p>
+        <label class="check"><input type="checkbox" data-bind="workBuddy.alwaysAllow"> <span data-i18n="s.workbuddy.alwaysAllow">Offer Always allow on the phone for requests that only read files on this computer (reading, listing and searching them). The workspace and tool are remembered on this computer, and later requests that match are allowed without a card.</span></label>
+        <div class="field" style="max-width:260px"><label for="workBuddyAlwaysCountdown" data-i18n="s.opencode.countdown">Seconds before Allow always can be pressed (0 = at once)</label><input id="workBuddyAlwaysCountdown" type="number" min="0" max="60" data-bind="workBuddy.alwaysCountdownSec" data-type="int"></div>
+        <div id="workBuddyAlways" style="margin:4px 0 14px">
+          <div class="row" style="margin-bottom:4px"><b data-i18n="s.workbuddy.alwaysList">Allowed always (workspace and tool)</b><button class="btn sm" id="workBuddyAlwaysClear" hidden data-i18n="s.workbuddy.alwaysForgetAll">Forget all</button></div>
+          <p class="hint" id="workBuddyAlwaysNone" style="margin:0" data-i18n="s.workbuddy.alwaysNone">Nothing is remembered.</p>
+          <div id="workBuddyAlwaysList"></div>
+        </div>
         <label class="check"><input type="checkbox" data-bind="workBuddy.sessions"> <span data-i18n="s.workbuddy.sessions">Show WorkBuddy sessions</span></label>
         <label class="check"><input type="checkbox" data-bind="workBuddy.showProgress"> <span data-i18n="s.workbuddy.showProgress">Show task progress and what the last turn changed</span></label>
         <label class="check"><input type="checkbox" data-bind="workBuddy.shareSessionTitles"> <span data-i18n="s.workbuddy.shareSessionTitles">Show step and file names (they are read from your chat)</span></label>
@@ -5193,6 +5200,7 @@ function renderLanStatus() {
 }
 
 async function loadInfo() {
+  loadWorkBuddyAlways();
   try {
     const i = await (await fetch('/api/info')).json();
     $('ver').textContent = 'v' + i.version;
@@ -5298,7 +5306,7 @@ function fillDefaults() {
   cfg.klipper ??= { enabled: false, printers: [] };
   cfg.bambu ??= { enabled: false, printers: [] };
   cfg.stocks ??= [];
-  cfg.workBuddy = { sessions: false, phoneApprovals: false, onlyWhenAway: false, timeoutSec: 90, showProgress: false, shareSessionTitles: false, progressDetail: 'off', showUsage: false, ...cfg.workBuddy };
+  cfg.workBuddy = { sessions: false, phoneApprovals: false, onlyWhenAway: false, timeoutSec: 90, alwaysAllow: false, alwaysCountdownSec: 10, showProgress: false, shareSessionTitles: false, progressDetail: 'off', showUsage: false, ...cfg.workBuddy };
   // Pi and Gentle Shell ask through the same hook; the switches are what tells the two prompts apart
   cfg.pi = { sessions: false, shareSessionTitles: false, phoneApprovals: false, ...cfg.pi };
   cfg.gentleShell = { sessions: false, shareSessionTitles: false, phoneApprovals: false, ...cfg.gentleShell };
@@ -5541,6 +5549,41 @@ for (const name of ['codex', 'claude', 'cursor', 'workbuddy', 'pi']) $(`${name}H
     : toast(j.error || t('s.approvals.hookError'), true);
   loadInfo();
 };
+// ---------------------------------------------------------------- WorkBuddy's Allow always (Settings › General)
+// What the phone's Always allow remembered, workspace and tool, with Forget per row and Forget all. Read and cleared
+// through /api/workbuddy/always, which only this page reaches (never the phone). Shown with the switch off too, so what
+// was remembered can still be forgotten.
+// numbered like the wallpaper refresh: an older reload that answers late never puts a forgotten row back
+let workBuddyAlwaysLoad = 0;
+async function loadWorkBuddyAlways() {
+  const mine = ++workBuddyAlwaysLoad;
+  let entries = [];
+  try {
+    const r = await fetch('/api/workbuddy/always', { cache: 'no-store' });
+    if (!r.ok) throw new Error(String(r.status));
+    entries = (await r.json()).entries || [];
+    if (mine !== workBuddyAlwaysLoad) return;
+  } catch (_) {
+    if (mine !== workBuddyAlwaysLoad) return;
+    // the last list stays, and "Nothing is remembered" is never claimed on a failed read
+    $('workBuddyAlwaysNone').hidden = true;
+    toast(t('s.workbuddy.alwaysError'), true);
+    return;
+  }
+  $('workBuddyAlwaysNone').hidden = entries.length > 0;
+  $('workBuddyAlwaysClear').hidden = entries.length === 0;
+  $('workBuddyAlwaysList').replaceChildren(...entries.map((e) => h('div', { class: 'row wb-always', style: 'margin:2px 0;gap:8px' },
+    h('b', { title: e.path }, e.name || e.path), h('code', {}, e.tool), h('span', { class: 'hint', style: 'flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }, e.path),
+    h('button', { class: 'btn sm', 'data-i18n': 's.workbuddy.alwaysForget', onclick: () => forgetWorkBuddyAlways(e.key) }, t('s.workbuddy.alwaysForget')))));
+}
+async function forgetWorkBuddyAlways(key) {
+  // no key forgets them all
+  const r = await fetch('/api/workbuddy/always' + (key == null ? '' : '?key=' + encodeURIComponent(key)), { method: 'DELETE' }).catch(() => null);
+  if (!r?.ok) toast(t('s.workbuddy.alwaysError'), true);
+  loadWorkBuddyAlways();
+}
+$('workBuddyAlwaysClear').onclick = () => forgetWorkBuddyAlways(null);
+
 // ---------------------------------------------------------------- wallpaper (Settings › Display)
 // Uploaded and removed on its own, like a shortcut icon: the agent bumps the settings version, which tells the phones.
 // Each refresh is numbered: an older one that answers late (the first load racing an upload) must not undo a newer one.

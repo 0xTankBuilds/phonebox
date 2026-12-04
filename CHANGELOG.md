@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- WorkBuddy: **Always allow** on the approval card, behind a switch that is off by default (Settings › General ›
+  WorkBuddy). With it on, a request that only reads files on this computer (reading, listing or searching them) gets a
+  third button after a countdown; a tap is remembered per workspace and tool in `~/.workbuddy/phonebox-always.json`, and
+  the next matching request is allowed without a card, with a line in the agent's log naming the tool and the folder.
+  Web fetches and searches, commands, writes, MCP tools and questions always ask, and the agent refuses an Always for
+  them, before the countdown or with the switch off. The settings section lists what was remembered, with Forget and
+  Forget all. Claude Code's card keeps two buttons (#1220, by [elong365](https://github.com/elong365)).
 - **Settings › Phone connection › Wi-Fi ADB** (Android 11 or later): pair with the phone's *Wireless debugging* by its
   six-digit code and connect adb to it, so the app updater installs over Wi-Fi without the cable. Addresses must be an
   IP address on this network (or Tailscale) and a port; the code goes to adb on standard input and is never saved or

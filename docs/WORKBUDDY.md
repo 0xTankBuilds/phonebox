@@ -52,3 +52,13 @@ runs.
 Permission prompts are a separate, opt-in feature: with **Ask on the phone** and **Allow WorkBuddy approvals on the
 phone** on, the phone can allow or deny them, and the installer adds a `PermissionRequest` hook to
 `~/.workbuddy/settings.json`. See [AI agent permission prompts](GUIDE.md#ai-agent-permission-prompts).
+
+**Always allow** is a further opt-in on top of those (Settings › General › WorkBuddy › *Offer Always allow on the
+phone for requests that only read files on this computer*, off by default). With it on, the card of a request that
+only reads files here (never a web fetch or search, a command, a file write, an MCP tool or a question) offers a
+third button, which arms after
+its countdown. A tap allows the request and remembers its workspace and tool in `~/.workbuddy/phonebox-always.json`,
+the one file under `~/.workbuddy` PhoneBox writes besides the hook; later requests for that tool in that workspace are
+allowed without a card. The file holds the workspace path, the tool name and the time, at most 256 pairs. The
+settings section lists them under **Allowed always**, with **Forget** for one and **Forget all**, which deletes the
+file. Turning the switch off stops applying the list and remembering anything new, without deleting it.

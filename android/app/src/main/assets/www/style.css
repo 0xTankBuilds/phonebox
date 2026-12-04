@@ -1953,6 +1953,8 @@ body[data-theme="white"] .gs-star { color: #8a5a00; }
 .ap-logo.opencode { color: #a78bfa; }
 .ap-logo.codex { color: #67e8f9; }
 .ap-logo.claude { color: #d97757; }
+.ap-logo.workbuddy { color: #34d399; }
+.ap-logo.agent { color: #a78bfa; }
 .ap-sep { color: var(--dim); }
 .ap-context { min-width: 0; display: flex; align-items: baseline; gap: 7px; font-size: 12px; color: var(--muted); }
 #apProject { flex: 0 1 auto; min-width: 0; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-size: 13px; font-weight: 650; }

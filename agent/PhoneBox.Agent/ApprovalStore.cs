@@ -67,6 +67,18 @@ public sealed class ApprovalStore(PushStore events, ILogger<ApprovalStore> log)
     public void Skipped(string source, string reason) =>
         log.LogInformation("{Source} permission prompt left to the computer: {Reason}", source, reason);
 
+    /// <summary>The audit line for a request allowed without a card because the phone allowed it always before
+    /// (WorkBuddy's Allow always): the tool and the workspace's folder name, never what the request would do.</summary>
+    public void AllowedAlways(string source, string tool, string folder) =>
+        log.LogInformation("{Source} permission prompt allowed without a card: {Tool} in {Folder} was allowed always from the phone", source, tool, folder);
+
+    /// <summary>The audit line for a new Allow always: the tool and the workspace's folder name only.</summary>
+    public void NotRemembered(string source, string tool, string folder) =>
+        log.LogInformation("{Source} permission prompt allowed once: Allow always for {Tool} in {Folder} could not be saved", source, tool, folder);
+
+    public void RememberedAlways(string source, string tool, string folder) =>
+        log.LogInformation("{Source} Allow always remembered: {Tool} in {Folder}", source, tool, folder);
+
     public async Task<string?> AskAsync(Approval a, CancellationToken aborted)
     {
         if (!PhoneConnected)

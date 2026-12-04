@@ -338,6 +338,35 @@ public class ConfigTests
         Assert.Equal(50, Load("""{ "display": { "finishSoundVolume": 50 } }""").Display.FinishSoundVolume);
     }
 
+    /// <summary>WorkBuddy's Allow always is a security switch: only a JSON true turns it on, and any other value reads
+    /// as off instead of failing the file (which would keep a previous true in force).</summary>
+    [Theory]
+    [InlineData("true", true)]
+    [InlineData("false", false)]
+    [InlineData("0", false)]
+    [InlineData("1", false)]
+    [InlineData("\"no\"", false)]
+    [InlineData("\"true\"", false)]
+    [InlineData("null", false)]
+    [InlineData("[true]", false)]
+    [InlineData("""{"on":true}""", false)]
+    public void WorkBuddyAlwaysAllowIsOnOnlyForTrue(string value, bool expected)
+    {
+        Assert.False(Load("{}").WorkBuddy.AlwaysAllow);
+        var path = Path.Combine(Path.GetTempPath(), $"phonebox-cfg-{Guid.NewGuid():N}.json");
+        try
+        {
+            var store = new ConfigStore(path);
+            Assert.Null(store.Save("""{ "workBuddy": { "alwaysAllow": true, "timeoutSec": 40 } }"""));
+            Assert.True(store.Get().WorkBuddy.AlwaysAllow);
+            // a later hand edit to any other value turns it off, and the rest of the file still counts
+            Assert.Null(store.Save($$"""{ "workBuddy": { "alwaysAllow": {{value}}, "timeoutSec": 41 } }"""));
+            Assert.Equal(expected, store.Get().WorkBuddy.AlwaysAllow);
+            Assert.Equal(41, store.Get().WorkBuddy.TimeoutSec);
+        }
+        finally { File.Delete(path); }
+    }
+
     [Fact]
     public void DisplayApprovalSoundIsOffUntilTurnedOn()
     {
@@ -378,6 +407,21 @@ public class ConfigTests
         Assert.Equal(on, Load($$"""{ "display": { "notifySound": {{value}} } }""").Display.NotifySound);
         var rules = Load($$"""{ "rules": [ { "when": "always", "then": "notify" }, { "when": "always", "then": "notify", "sound": {{value}} } ] }""").Rules;
         Assert.Equal([false, on], rules.Select(r => r.Sound));
+    }
+
+    // #1220: a hand-edited Always allow countdown that is not a number keeps the rest of the file (and its switches) loading
+    [Theory]
+    [InlineData("null", 10)]
+    [InlineData("\"5\"", 10)]
+    [InlineData("{}", 10)]
+    [InlineData("4.6", 5)]
+    [InlineData("-3", 0)]
+    [InlineData("600", 60)]
+    public void WorkBuddyAlwaysCountdownThatIsNotANumberReadsAsTen(string value, int expected)
+    {
+        var c = Load($$"""{ "workBuddy": { "phoneApprovals": true, "alwaysCountdownSec": {{value}} } }""");
+        Assert.Equal(expected, c.WorkBuddy.AlwaysCountdownSec);
+        Assert.True(c.WorkBuddy.PhoneApprovals);
     }
 
     // #1164: how long the finished-session message stays; 0 keeps it until it is tapped

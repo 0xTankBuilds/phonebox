@@ -323,6 +323,15 @@ prompt details (session ID, workspace, working directory, tool, action details a
 agent. The paired phone receives the prompt and replies over USB or pinned TLS over Wi-Fi. Turn off **Ask on
 the phone** in WorkBuddy's settings section, disable the widget's approval option or remove the hook to stop it.
 
+WorkBuddy's **Always allow** is off by default (Settings › General › WorkBuddy › *Offer Always allow on the phone for
+requests that only read files on this computer*). With it on, the card of a request that only reads files here
+(reading, listing or searching them; never fetching or searching the web) gets a third button, and a tap on it is remembered on this computer in `~/.workbuddy/phonebox-always.json`: the workspace path, the
+tool name and when it was allowed, for at most 256 pairs, never what the request would read. The next request for the
+same tool in the same workspace is allowed without reaching the phone; the agent's log names the tool and the workspace
+folder. The list is shown under the switch, only on the settings page on this computer (the phone can neither read nor
+clear it), with **Forget** for one pair and **Forget all**, which deletes the file; deleting the file by hand does the
+same. While the switch is off the remembered pairs are not applied and nothing new is remembered.
+
 WorkBuddy task progress and change summaries read two more folders on this computer, and are off by default. Two
 switches guard them, and both start off:
 
