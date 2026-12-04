@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Spotify: a refused request shows Spotify's own reason ("Premium required", for one), and an HTTP 403 says what
+  usually causes it: since February 2026 a Spotify app in Development Mode needs an owner with Premium, and
+  each account that connects listed under User Management in its dashboard (#1238, report by [Siddh-9595X](https://github.com/Siddh-9595X)).
 - **Microphone selection** and **Output selection** widgets: **Devices to show** narrows the list to the devices you
   tick in the widget editor, from a checklist of the computer's devices; none ticked shows every device as before. A
   ticked device that is not connected is skipped and stays ticked in the editor, marked unavailable; when none of them

@@ -162,7 +162,8 @@ public sealed class SpotifyControl : IDisposable
                 lock (_gate) if (Interlocked.Read(ref _generation) == generation) Interlocked.Exchange(ref _retryAt, until);
                 throw new IOException("Spotify is rate limited; try again later");
             }
-            if (!response.IsSuccessStatusCode) throw new IOException($"Spotify returned HTTP {(int)response.StatusCode}; check account permissions and the active player");
+            if (!response.IsSuccessStatusCode)
+                throw new IOException(Refusal((int)response.StatusCode, await ReadSafely(response, ct)));
             if (response.StatusCode == HttpStatusCode.NoContent) return null;
             var text = await response.Content.ReadAsStringAsync(ct);
             return string.IsNullOrWhiteSpace(text) ? null : JsonNode.Parse(text);
@@ -222,6 +223,40 @@ public sealed class SpotifyControl : IDisposable
     /// What the phone gets for a track or an episode: its URI (to play it by id), name, artist or show, and a small cover
     /// from Spotify's own image server, the smallest one at least 64 px wide. Nothing else from Spotify's answer is passed on.
     /// </summary>
+    /// <summary>
+    /// The message for a refused request: Spotify's own reason ("Premium required", "User not registered in the Developer
+    /// Dashboard"), cut to a short single line, and for 403 what usually causes it (#1238): since February 2026 an app in
+    /// Development Mode works only for Premium accounts, listed under User Management in the app's dashboard.
+    /// </summary>
+    internal static string Refusal(int status, string? body)
+    {
+        string? reason = null;
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(body) && JsonNode.Parse(body)?["error"] is { } error)
+                reason = error is JsonValue ? error.GetValue<string>() : error["message"]?.GetValue<string>();
+        }
+        catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException) { }
+        if (reason is not null)
+        {
+            // one line: a line or paragraph separator becomes a space, other control characters go
+            reason = new string(reason.Select(c => c is '\u2028' or '\u2029' ? ' ' : c).Where(c => !char.IsControl(c)).ToArray()).Trim();
+            if (reason.Length > 120) reason = reason[..(char.IsHighSurrogate(reason[119]) ? 119 : 120)] + "…"; // never half an emoji
+            if (reason.Length == 0) reason = null;
+        }
+        var head = $"Spotify returned HTTP {status}" + (reason is null ? "" : $" ({reason})");
+        return head + (status == 403
+            ? "; in Development Mode the app's owner needs Spotify Premium, and the account you connect must be listed under User Management in the app's Developer Dashboard"
+            : "; check account permissions and the active player");
+    }
+
+    private static async Task<string?> ReadSafely(HttpResponseMessage response, CancellationToken ct)
+    {
+        try { var text = await response.Content.ReadAsStringAsync(ct); return text.Length > 4096 ? text[..4096] : text; }
+        // an unknown charset throws InvalidOperationException: the status alone still says what happened
+        catch (Exception e) when (e is HttpRequestException or IOException or InvalidOperationException) { return null; }
+    }
+
     internal static JsonObject? TrackOf(JsonNode? item)
     {
         if (item is null) return null;

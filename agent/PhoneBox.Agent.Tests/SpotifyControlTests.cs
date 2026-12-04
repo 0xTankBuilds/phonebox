@@ -187,6 +187,35 @@ public sealed class SpotifyControlTests
         Assert.Equal(1,calls);
     }
 
+    // #1238: a refusal says Spotify's own reason, and for 403 what usually causes it
+    [Theory]
+    [InlineData(403, "{\"error\":{\"status\":403,\"message\":\"Premium required\"}}", "HTTP 403 (Premium required)", "owner needs Spotify Premium")]
+    [InlineData(403, "User not registered in the Developer Dashboard", "HTTP 403;", "User Management")]
+    [InlineData(404, "{\"error\":{\"status\":404,\"message\":\"Player command failed: No active device found\"}}", "(Player command failed: No active device found)", "active player")]
+    [InlineData(400, "{\"error\":\"invalid_request\"}", "HTTP 400 (invalid_request)", "active player")]
+    [InlineData(500, null, "HTTP 500;", "active player")]
+    public void ARefusalNamesSpotifysReason(int status, string? body, string has, string hint)
+    {
+        var message = SpotifyControl.Refusal(status, body);
+        Assert.Contains(has, message);
+        Assert.Contains(hint, message);
+    }
+
+    [Fact]
+    public void ALongOrMultilineReasonIsCutToOneShortLine()
+    {
+        // a JSON "\n" in the message: Spotify's text must not reach the screen as two lines
+        var message = SpotifyControl.Refusal(403, "{\"error\":{\"message\":\"line\\nbreak " + new string('x', 300) + "\"}}");
+        Assert.DoesNotContain('\n', message);
+        // JSON "\u2028" (line separator) is not a control character but would break the line all the same
+        Assert.Contains("(Premium required)", SpotifyControl.Refusal(403, "{\"error\":{\"message\":\"Premium\\u2028required\"}}"));
+        // cut at 120 characters, but never between the two halves of an emoji
+        var emoji = SpotifyControl.Refusal(403, "{\"error\":{\"message\":\"" + new string('x', 119) + "\\ud83c\\udfb5 more\"}}");
+        Assert.DoesNotContain("x\ud83c…", emoji);
+        Assert.Contains(new string('x', 119) + "…", emoji);
+        Assert.Contains("…", message);
+    }
+
     [Theory]
     [InlineData("spotify:track:1234567890123456789012",true)]
     [InlineData("https://example.com/",false)]
