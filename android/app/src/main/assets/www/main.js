@@ -2511,7 +2511,7 @@ export const homeIndex = () => { const id = cfg.homePage || cfg.display?.homePag
 // A rule that holds its page "while active" keeps it (no idle return, up to display.holdMaxMin); when the rule ends the
 // panel goes back to the page it came from, unless you moved on yourself in the meantime.
 export let ruleHold = null;   // { rule, name, page, from, at, priority }
-export let navQueue = [];     // { kind: 'goto' | 'back' | 'home', rule, name, detail, page, hold, priority, countdown, at }
+export let navQueue = [];     // { kind: 'goto' | 'back' | 'home', rule, name, detail, page, hold, priority, countdown, now, at }
 let navCount = null;          // { req, until, total }
 let navTimer = 0;
 let lastAutoSwitch = 0;
@@ -2531,7 +2531,7 @@ export function requestPage(d) {
     if (back && ruleHold?.rule === rule && curPage === ruleHold.page) { ruleHold.at = Date.now(); return pump(); }
   }
   navQueue.push({ kind: 'goto', rule, name: d.name || null, detail: d.detail || '', page, hold: !!(d.hold && rule),
-    priority: d.priority ?? 5, countdown: d.countdown, at: Date.now() });
+    priority: d.priority ?? 5, countdown: d.countdown, now: !!d.now, at: Date.now() });
   soon();
 }
 
@@ -2621,7 +2621,9 @@ function nextRequest() {
   const ending = hold && navQueue.some((r) => r.kind === 'back' && r.rule === hold.rule);
   const blocked = (r) => r.kind === 'goto' && hold && !ending && r.priority < hold.priority;
   const order = { goto: 0, back: 1, home: 2 };
-  return navQueue.filter((r) => !blocked(r)).sort((a, b) => order[a.kind] - order[b.kind] || b.priority - a.priority || a.at - b.at)[0] || null;
+  // a macro's page: step (now) goes before requests that are still waiting for you to finish
+  return navQueue.filter((r) => !blocked(r)).sort((a, b) => order[a.kind] - order[b.kind] || !!b.now - !!a.now
+    || b.priority - a.priority || a.at - b.at)[0] || null;
 }
 
 /** Why a request has to wait, or '' when it may go. */
@@ -2629,9 +2631,11 @@ function waitReason(req) {
   if (!$('approval').hidden) return 'after the permission prompt';
   if (req.kind === 'home') return '';
   if (pagePaused) return t('panel.pagePausedWait');
+  if (sheet || !$('overview').hidden) return 'waits until you are done';
+  // a macro's page: step was asked for on purpose, often by a tap on this panel: no touch grace, no dwell (#1248)
+  if (req.now) return '';
   const grace = (dsp().touchGraceSec ?? 20) * 1000;
   if (Date.now() - lastUserTouch < grace) return 'waits until you are done';
-  if (sheet || !$('overview').hidden) return 'waits until you are done';
   const dwell = (dsp().minDwellSec ?? 15) * 1000 - (Date.now() - lastAutoSwitch);
   if (dwell > 0) return `in ${Math.ceil(dwell / 1000)} s`;
   return '';
