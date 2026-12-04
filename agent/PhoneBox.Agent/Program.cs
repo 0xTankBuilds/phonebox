@@ -1354,7 +1354,8 @@ app.MapGet("/api/phones", (ConfigStore cfg) =>
         via = s?.Via,
         webView = s?.WebView,
         viewport = s?.Viewport,
-        webviewProblem = s is null ? null : WebViewDoctor.Diagnose(s.WebView, s.Model),
+        chromium = s?.Engine,
+        webviewProblem = s is null ? null : WebViewDoctor.Diagnose(s.WebView, s.Model, s.Engine),
         name = c.Phones.FirstOrDefault(p => p.Id == id)?.Name,
         pages = c.Phones.FirstOrDefault(p => p.Id == id)?.Pages,
     }).OrderByDescending(p => p.lastSeen ?? 0));
