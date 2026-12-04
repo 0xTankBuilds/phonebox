@@ -568,6 +568,7 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
     // like an extension; exactly those names are let through. The bytes must still be an image (SniffImageMime).
     private static bool HasAllowedArtExtension(string path) =>
         IsChromiumTempName(Path.GetFileName(path))
+        || IsAudaciousTemp(path, AudaciousCacheDir())
         || Path.GetExtension(path).ToLowerInvariant() is ".png" or ".jpg" or ".jpeg" or ".webp" or ".gif";
 
     internal static bool IsChromiumTempName(string name)
@@ -576,6 +577,32 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
             if (name.StartsWith(brand, StringComparison.Ordinal))
                 return name.Length == brand.Length + 6 && name.AsSpan(brand.Length).IndexOfAnyExcept(TempNameChars) < 0;
         return false;
+    }
+
+    /// <summary>
+    /// Audacious writes a track's embedded art to "temp-XXXXXX" in its own cache folder ($XDG_CACHE_HOME/audacious,
+    /// normally ~/.cache/audacious), with no extension (#1230). That name is let through only in that very folder.
+    /// </summary>
+    internal static bool IsAudaciousTemp(string path, string? cacheDir)
+    {
+        if (string.IsNullOrEmpty(cacheDir)) return false;
+        var name = Path.GetFileName(path);
+        if (name.Length != "temp-".Length + 6 || !name.StartsWith("temp-", StringComparison.Ordinal)
+            || name.AsSpan("temp-".Length).IndexOfAnyExcept(TempNameChars) >= 0) return false;
+        var dir = Path.GetDirectoryName(Path.GetFullPath(path));
+        if (!string.Equals(dir, Path.TrimEndingDirectorySeparator(Path.GetFullPath(cacheDir)), StringComparison.Ordinal)) return false;
+        // Audacious writes a plain file there: a link of that name could point anywhere, so it is not followed
+        try { return new FileInfo(path).LinkTarget is null; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+    }
+
+    private static string? AudaciousCacheDir()
+    {
+        var xdg = Environment.GetEnvironmentVariable("XDG_CACHE_HOME");
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var cache = !string.IsNullOrEmpty(xdg) && Path.IsPathFullyQualified(xdg) ? xdg
+            : string.IsNullOrEmpty(home) ? null : Path.Combine(home, ".cache");
+        return cache is null ? null : Path.Combine(cache, "audacious");
     }
 
     private static readonly string[] ChromiumTempPrefixes = [".org.chromium.Chromium.", ".com.google.Chrome.", "..com.vivaldi.Vivaldi."];

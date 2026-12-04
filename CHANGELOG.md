@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Linux: cover art of local files played in Audacious shows on the phone. Audacious writes the art to
+  `~/.cache/audacious/temp-XXXXXX` without an extension; that name is now accepted in that folder only, and the bytes
+  must still be an image (#1230, report by [Chainsawcraft](https://github.com/Chainsawcraft)).
+
 ## 0.10.11 — 2026-12-04
 
 **New widget:** Apps (this device), in the Personal category: the panel phone's own apps, with search and tap to

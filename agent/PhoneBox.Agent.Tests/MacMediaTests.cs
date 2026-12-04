@@ -258,6 +258,44 @@ public sealed class MacMediaTests
     [InlineData("com.vivaldi.Vivaldi.FC2g9A", false)]
     public void ChromiumTempArtNames(string name, bool allowed) => Assert.Equal(allowed, MediaMonitor.IsChromiumTempName(name));
 
+    // #1230: Audacious's extensionless art file, only in its own cache folder
+    [Fact]
+    public void AudaciousTempArtIsNotFollowedThroughALink()
+    {
+        var cache = Directory.CreateTempSubdirectory("pb-aud-").FullName;
+        try
+        {
+            var outside = Path.Combine(Path.GetTempPath(), "pb-outside-" + Guid.NewGuid().ToString("N"));
+            File.WriteAllBytes(outside, [0x89, 0x50, 0x4e, 0x47]);
+            var link = Path.Combine(cache, "temp-AB12CD");
+            try { File.CreateSymbolicLink(link, outside); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { File.Delete(outside); return; } // no link rights here
+            Assert.False(MediaMonitor.IsAudaciousTemp(link, cache));
+            var plain = Path.Combine(cache, "temp-EF34GH");
+            File.WriteAllBytes(plain, [0x89, 0x50, 0x4e, 0x47]);
+            Assert.True(MediaMonitor.IsAudaciousTemp(plain, cache));
+            File.Delete(outside);
+        }
+        finally { Directory.Delete(cache, recursive: true); }
+    }
+
+    [Theory]
+    [InlineData("temp-GKGPZ3", "", true)]
+    [InlineData("temp-GKGPZ", "", false)]
+    [InlineData("temp-GKGP-3", "", false)]
+    [InlineData("temp-GKGPZ3", "elsewhere", false)]
+    [InlineData("temp-GKGPZ3", "nested", false)]
+    [InlineData("other-GKGPZ3", "", false)]
+    public void AudaciousTempArtOnlyInItsCacheFolder(string name, string where, bool allowed)
+    {
+        var cache = Path.Combine(Path.GetTempPath(), "pb-cache", "audacious");
+        var dir = where switch { "elsewhere" => Path.Combine(Path.GetTempPath(), "pb-cache", "other"), "nested" => Path.Combine(cache, "sub"), _ => cache };
+        Assert.Equal(allowed, MediaMonitor.IsAudaciousTemp(Path.Combine(dir, name), cache));
+        // a path that walks out of the folder and back in still counts as that folder only when it ends there
+        Assert.False(MediaMonitor.IsAudaciousTemp(Path.Combine(cache, "..", "other", name), cache));
+        Assert.False(MediaMonitor.IsAudaciousTemp(Path.Combine(cache, name), null));
+    }
+
     [Fact]
     public async Task LoadArtRejectsNonImagesAndLoopbackAndSystemMediaHonorsSmallSeeks()
     {
