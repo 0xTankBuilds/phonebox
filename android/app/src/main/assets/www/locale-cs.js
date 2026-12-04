@@ -1423,6 +1423,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Device (blank = automatic)": "Zařízení (prázdné = automatické)",
       "Device batteries": "Baterie pro zařízení",
       "Device labels (name = label, one per line)": "Štítky zařízení (název = štítek, jeden na řádek)",
+      "Devices to show (empty = all)": "Zařízení k zobrazení (prázdné = všechna)",
       "Device volume": "Objem zařízení",
       "Dictation": "Diktát",
       "Synced lyrics": "Synchronizovaný text písně",

@@ -1423,6 +1423,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Device (blank = automatic)": "อุปกรณ์ (ว่าง=อัตโนมัติ)",
       "Device batteries": "แบตเตอรี่อุปกรณ์",
       "Device labels (name = label, one per line)": "แท็กอุปกรณ์ (ชื่อ=แท็ก, หนึ่งในแต่ละบรรทัด)",
+      "Devices to show (empty = all)": "อุปกรณ์ที่จะแสดง (ว่าง = ทั้งหมด)",
       "Device volume": "ระดับเสียงของอุปกรณ์",
       "Dictation": "การอ่านคำพูด",
       "Synced lyrics": "เนื้อเพลงซิงก์",

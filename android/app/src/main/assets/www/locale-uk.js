@@ -1423,6 +1423,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Device (blank = automatic)": "Пристрій (порожній = автоматичний)",
       "Device batteries": "Батареї пристроїв",
       "Device labels (name = label, one per line)": "Мітки пристроїв (назва = мітка, по одній на рядок)",
+      "Devices to show (empty = all)": "Пристрої для показу (порожньо = всі)",
       "Device volume": "Гучність пристрою",
       "Dictation": "Диктування",
       "Synced lyrics": "Синхронний текст пісні",

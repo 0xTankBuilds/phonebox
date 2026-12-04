@@ -11465,6 +11465,7 @@
       'Development servers': 'Διακομιστές ανάπτυξης',
       'Device (blank = automatic)': 'Συσκευή (κενό = αυτόματα)',
       'Device labels (name = label, one per line)': 'Ετικέτες συσκευών (όνομα = ετικέτα, μία ανά γραμμή)',
+      'Devices to show (empty = all)': 'Συσκευές που θα εμφανίζονται (κενό = όλες)',
       'Device batteries': 'Μπαταρίες συσκευών',
       'Device volume': 'Ένταση συσκευής',
       'Discord controls': 'Χειριστήρια Discord',
@@ -12189,6 +12190,7 @@
       'Development servers': 'Máy chủ phát triển',
       'Device (blank = automatic)': 'Thiết bị (trống = tự động)',
       'Device labels (name = label, one per line)': 'Nhãn thiết bị (tên = nhãn, mỗi dòng một mục)',
+      'Devices to show (empty = all)': 'Thiết bị để hiển thị (trống = tất cả)',
       'Device batteries': 'Pin thiết bị',
       'Device volume': 'Âm lượng thiết bị',
       'Discord controls': 'Điều khiển Discord',
@@ -13472,6 +13474,7 @@
       'Claude Code / Codex / Cursor / OpenCode sessions: working, waiting, idle.': 'Sessões do Claude Code / Codex / Cursor / OpenCode: trabalhando, esperando, ociosa.',
       'Claude Code / Codex / Grok / Cursor / OpenCode / Antigravity sessions: working, waiting, idle.': 'Sessões do Claude Code / Codex / Grok / Cursor / OpenCode / Antigravity: trabalhando, esperando, ociosa.',
       'Device labels (name = label, one per line)': 'Rótulos de dispositivo (nome = rótulo, um por linha)',
+      'Devices to show (empty = all)': 'Dispositivos para exibir (vazio = todos)',
       'Cursor': 'Cursor',
       'Grok': 'Grok',
       'Play a sound when a step ends': 'Tocar um som quando uma etapa terminar',
@@ -14278,6 +14281,37 @@
   for (const [lang, showSources] of Object.entries(MEDIA_REMOTE_CATALOG)) {
     if (!CATALOG[lang]) CATALOG[lang] = {};
     Object.assign(CATALOG[lang], { 'Show media sources': showSources });
+  }
+
+  // Microphone and Output selection: every device ticked in "Devices to show" is disconnected (#1234)
+  const PICKED_DEVICES_PANEL = {
+    tr: "Seçilen cihazların hiçbiri bağlı değil",
+    de: "Keines der ausgewählten Geräte ist verbunden",
+    fr: "Aucun des appareils choisis n'est connecté",
+    es: "Ninguno de los dispositivos elegidos está conectado",
+    it: "Nessuno dei dispositivi scelti è collegato",
+    pt: "Nenhum dos dispositivos escolhidos está ligado",
+    "pt-BR": "Nenhum dos dispositivos escolhidos está conectado",
+    ro: "Niciunul dintre dispozitivele alese nu este conectat",
+    nl: "Geen van de gekozen apparaten is verbonden",
+    pl: "Żadne z wybranych urządzeń nie jest podłączone",
+    ru: "Ни одно из выбранных устройств не подключено",
+    el: "Καμία από τις επιλεγμένες συσκευές δεν είναι συνδεδεμένη",
+    vi: "Không thiết bị nào đã chọn đang được kết nối",
+    zh: "所选设备均未连接",
+    ja: "選んだデバイスはどれも接続されていません",
+    ko: "선택한 장치가 하나도 연결되어 있지 않음",
+    id: "Tidak ada perangkat pilihan yang terhubung",
+    th: "ไม่มีอุปกรณ์ที่เลือกไว้เชื่อมต่ออยู่",
+    uk: "Жоден із вибраних пристроїв не підключений",
+    hi: "चुने गए उपकरणों में से कोई भी कनेक्ट नहीं है",
+    cs: "Žádné z vybraných zařízení není připojeno",
+    ar: "لا يوجد جهاز متصل من الأجهزة المختارة",
+    "zh-Hant": "所選裝置都未連接",
+  };
+  for (const [lang, text] of Object.entries(PICKED_DEVICES_PANEL)) {
+    if (!PANEL[lang]) PANEL[lang] = {};
+    Object.assign(PANEL[lang], { 'None of the picked devices is connected': text });
   }
 
   const WATER_CATALOG = {

@@ -766,6 +766,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Device (blank = automatic)": "Aygıt (boş = otomatik)",
       "Device batteries": "Cihazın pilleri",
       "Device labels (name = label, one per line)": "Cihazın etiketleri (ad = etiket, satır başına bir)",
+      "Devices to show (empty = all)": "Gösterilecek cihazlar (boş = tümü)",
       "Device volume": "Cihazın sesi",
       "Dictation": "Diktat",
       "Synced lyrics": "Senkron şarkı sözleri",

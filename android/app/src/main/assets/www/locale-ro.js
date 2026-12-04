@@ -1418,6 +1418,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Device (blank = automatic)": "Dispozitiv (gol = automat)",
       "Device batteries": "Bateriile dispozitivelor",
       "Device labels (name = label, one per line)": "Etichete dispozitive (nume = etichetă, una pe linie)",
+      "Devices to show (empty = all)": "Dispozitive de afișat (gol = toate)",
       "Device volume": "Volumul dispozitivului",
       "Dictation": "Dictare",
       "Synced lyrics": "Versuri sincronizate",

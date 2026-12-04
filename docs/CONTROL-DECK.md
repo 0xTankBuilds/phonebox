@@ -156,6 +156,16 @@ actions use installed `ffplay`, `mpv`, `cvlc`/`vlc` (plus macOS `afplay` for loc
 `PATH`. Configured executable tasks, OSC and account integrations are portable when their corresponding programs and
 APIs are available. Do not interpret cross-platform compilation as native feature parity.
 
+**Devices to show** on the Microphone selection and Output selection widgets saves the ids of the ticked devices; none
+ticked shows every device. On Windows the id is the Core Audio endpoint id, which stays the same across restarts and
+when a USB device is unplugged and plugged in again, but changes when its driver is upgraded or the device is
+reinstalled. On Linux it is the `pactl` sink or source name, which the sound server builds from the card (its bus path,
+or a USB or Bluetooth device's serial or address) and its profile (`alsa_output.pci-0000_00_1f.3.analog-stereo`), so
+it survives restarts but changes when the card is switched to another profile (analog to HDMI, or a Bluetooth headset
+from music to headset mode). A ticked device that is not connected is skipped, and the widget editor keeps it
+ticked and marked unavailable; when none of the ticked devices is connected the widget says so. Tick the device again
+after a driver update.
+
 Listening is an explicit desktop opt-in and a user-started phone action. It streams default-output loopback PCM to the
 phone (on Linux the default output's monitor through `parec`, on PipeWire only, as 16-bit stereo; silence is not sent), stops when its widget leaves view, and allows at most two listeners. The agent streams only to a phone that shows a Listen to PC audio widget on an enabled page, and a slow phone gets the newest audio (old packets are dropped) rather than a growing delay. On Linux the opt-in is its own switch (`controls.linuxListening`, off by default), and KDE Plasma's tray shows the capture as microphone use. Enabling it does not reroute other apps.
 On Windows, **Settings › Control Deck › Output to listen to** can pick another playback device, for example a virtual

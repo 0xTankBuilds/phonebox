@@ -248,12 +248,18 @@ function chooser(box, options, which) {
       if (signature !== 'unavailable:' + text) { signature = 'unavailable:' + text; empty(list, text); }
       return;
     }
-    const items = which === 'media' ? data.media || [] : which === 'plans' ? data.powerPlans || [] : (data.audio?.devices || []).filter(d => d.direction === which);
+    let items = which === 'media' ? data.media || [] : which === 'plans' ? data.powerPlans || [] : (data.audio?.devices || []).filter(d => d.direction === which);
+    // Devices to show: the picked endpoint ids narrow the device list; empty or absent shows every device of its
+    // direction. A picked device that is not connected now is skipped, and when none of them is, the widget says so.
+    const want = (which === 'input' || which === 'output') && Array.isArray(options.devices) ? options.devices.filter(id => typeof id === 'string' && id) : [];
     const role = options.role || 'all';
     const roleIndex = {console:0,media:1,communications:2}[role];
     const chosen = which === 'media' ? selectedPlayer(data, options)?.id : roleIndex != null && ['input','output'].includes(which)
       ? data.audio?.defaults?.[which+':'+roleIndex] : items.find(d => d.default || d.state === 'Active')?.id;
-    const key = JSON.stringify([items.map(i => [i.id, i.name]), chosen, layout, [...labels]]); if (key === signature) return; signature = key;
+    // filtered after the default is found, so a hidden default device is not replaced by a shown one
+    if (want.length) items = items.filter(d => want.includes(d.id));
+    const key = JSON.stringify([items.map(i => [i.id, i.name]), chosen, layout, [...labels], want]); if (key === signature) return; signature = key;
+    if (!items.length && want.length) { empty(list, tp('None of the picked devices is connected')); return; }
     if (!items.length) { empty(list, which === 'media' ? tp('Start a media player on the computer') : tp('No compatible devices found')); return; }
     list.replaceChildren(...items.map(item => {
       const b = button(labels.get(item.name) || item.name, async () => {

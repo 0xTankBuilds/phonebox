@@ -1458,6 +1458,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Device (blank = automatic)": "جهاز (فارغ = آلي)",
       "Device batteries": "بطاريات الأجهزة",
       "Device labels (name = label, one per line)": "علامات الأجهزة (الاسم = علامة، واحدة لكل سطر)",
+      "Devices to show (empty = all)": "الأجهزة للعرض (فارغ = الكل)",
       "Device volume": "حجم الجهاز",
       "Dictation": "الإملاء",
       "Synced lyrics": "كلمات متزامنة",

@@ -2711,6 +2711,39 @@ function optionField(w, o, onValChange) {
       load();
       return field(h('div', { class: 'row', style: { gap: '8px' } }, select, h('button', { class: 'btn sm', onclick: load }, t('s.js.refresh'))));
     }
+    case 'device-list': {
+      // The audio devices of the option's direction (o.group): the ticked ones are the only ones the widget shows,
+      // and none ticked shows them all.
+      // A picked device that is not connected now stays in the list, ticked and marked unavailable, so saving does not
+      // drop it and it can still be unticked. Before the agent answers (or when it cannot), the saved ids are listed.
+      const cur = () => { const x = optVal(w, o); return Array.isArray(x) ? [...new Set(x.filter((id) => typeof id === 'string' && id))] : []; };
+      const list = h('div', { class: 'opts' });
+      // read the stored value on every change: the inspector is not rebuilt between two ticks
+      const row = (id, text) => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: cur().includes(id), onchange: (e) => {
+        const next = cur().filter((x) => x !== id);
+        if (e.target.checked) next.push(id);
+        set(o.key, next);
+      } }), text);
+      const render = (items) => {
+        const live = new Set((items || []).map((item) => item.id));
+        list.replaceChildren(...(items || []).map((item) => row(item.id, item.name || item.id)),
+          ...cur().filter((id) => !live.has(id)).map((id) => row(id, items ? t('s.js.unavailable') + ' ' + id : id)));
+      };
+      let seq = 0;
+      const load = async () => {
+        const mine = ++seq;
+        try {
+          const response = await fetch('/api/controls/state');
+          if (!response.ok || mine !== seq) return;
+          const data = await response.json();
+          if (mine !== seq) return;
+          render((data.audio?.devices || []).filter((d) => d && typeof d.id === 'string' && (!o.group || d.direction === o.group)));
+        } catch (_) { }
+      };
+      render(null);
+      load();
+      return field(h('div', { class: 'row', style: { gap: '8px', alignItems: 'flex-start' } }, list, h('button', { class: 'btn sm', onclick: load }, t('s.js.refresh'))));
+    }
     case 'number':
       return field(h('input', { type: 'number', min: o.min, max: o.max, step: o.step, value: v ?? '', style: { maxWidth: '140px' }, onchange: (e) => set(o.key, e.target.value === '' ? o.default : Number(e.target.value)) }));
     case 'textarea':

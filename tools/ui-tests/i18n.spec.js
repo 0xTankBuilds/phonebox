@@ -666,3 +666,23 @@ test('every MQTT widget string is translated and not copied English', async ({ p
   expect(problems, 'MQTT widget strings not properly translated:\n' + problems.join('\n')).toEqual([]);
 });
 
+
+// Devices to show on Microphone selection and Output selection (#1234): the option label (widgets.json) and the
+// chooser's message when no picked device is connected (tp), in every non-English dictionary.
+test('every Devices to show string is translated and not copied English', async ({ page }) => {
+  await page.goto('/panel/');
+  const problems = await page.evaluate(() => {
+    const I18n = window.PhoneBoxI18n;
+    return I18n.LANGUAGES.filter(({ code }) => code !== 'en').flatMap(({ code }) => {
+      const check = (dict, k) => {
+        const v = (dict || {})[k];
+        if (typeof v !== 'string' || !v.trim()) return [`${code}:${k} (missing)`];
+        if (v === k) return [`${code}:${k} (copied english)`];
+        return [];
+      };
+      return [...check(I18n.CATALOG[code], 'Devices to show (empty = all)'),
+        ...check(I18n.PANEL[code], 'None of the picked devices is connected')];
+    });
+  });
+  expect(problems, 'Devices to show strings not properly translated:\n' + problems.join('\n')).toEqual([]);
+});

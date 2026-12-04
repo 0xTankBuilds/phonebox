@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Microphone selection** and **Output selection** widgets: **Devices to show** narrows the list to the devices you
+  tick in the widget editor, from a checklist of the computer's devices; none ticked shows every device as before. A
+  ticked device that is not connected is skipped and stays ticked in the editor, marked unavailable; when none of them
+  is connected the widget says so (#1234, by [Nero-Dark](https://github.com/Nero-Dark)).
 - Settings › General › Display: each of the three sounds (a session finishes, a permission prompt appears, a
   notification arrives) has its own tone, chosen next to its switch from Two beeps, Rising, Falling, Ding-dong and Soft
   bell, with a **Play** button to hear the choice before saving. A select is enabled only while its sound is on. The
