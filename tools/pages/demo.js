@@ -458,8 +458,15 @@
           { repo: 'acme/web', title: 'Dark mode for the dashboard', type: 'PullRequest', reason: 'review_requested', number: 1288, updated: n - 4 * 60e3 },
           { repo: 'acme/api', title: 'Deploy failed on main', type: 'CheckSuite', reason: 'ci_activity', number: 0, updated: n - 20 * 60e3 },
           { repo: 'acme/cli', title: 'Crash when the config file is empty', type: 'Issue', reason: 'mention', number: 61, updated: n - 3 * 3600e3 }] },
-      // the same hook state and approval switch the settings page's demo shows (/api/workbuddy/hook, the defaults)
-      workbuddy: { installed: false, approvals: false, sessions: true },
+      // the same hook state and approval switch the settings page's demo shows (/api/workbuddy/hook, the defaults),
+      // plus the usage aggregates the details panel draws (showUsage on: today, this month, the busiest models)
+      workbuddy: { installed: false, approvals: false, sessions: true, usage: {
+        today: { calls: 876, tokens: 100371128, credit: 2.5 },
+        month: { calls: 12854, tokens: 1204823119, credit: 28.4 },
+        models: [
+          { name: 'glm-5.3-flash', calls: 22793, tokens: 3555574468, credit: 1.67 },
+          { name: 'claude-sonnet-4-5', calls: 6102, tokens: 402118773, credit: 12.4 },
+          { name: 'gpt-5.2-codex', calls: 3811, tokens: 187330412, credit: 9.9 }] } },
     };
   }
 

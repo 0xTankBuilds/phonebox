@@ -350,7 +350,19 @@ What each of the two folders is read for:
   write time moves, and a record over 4 MB is skipped unread.
 
 Both are per-chat facts about your own work, so both switches start off. `~/.workbuddy/models.json` is never opened: it
-holds API keys in plain text, and no part of PhoneBox reads it — not even the model names in it.
+holds API keys in plain text, and no part of PhoneBox reads it — not even the model names in it. The model names the
+usage card below shows come from the usage file, not from it.
+
+WorkBuddy usage totals are off by default too. They are turned on by Settings › General › WorkBuddy › *Show token and
+credit totals in the session details (today, this month, busiest models)*, and are read only while that switch and
+**Show WorkBuddy sessions** are both on; otherwise `~/.workbuddy/model-usage-transcripts.json` is not opened. With both
+on, the agent reads that file (one over 4 MB is skipped unread) and sends the phone, inside the WorkBuddy "work"
+frame: today's and this month's calls, tokens and credit (by the computer's local date), and the three most-called
+models, each with its name, calls, tokens and credit. Model names are sent and nothing else that names something: the
+file's per-project section, whose entries name folders on this computer, is parsed with the rest of the file but
+nothing in it is kept or sent, and a model name that looks like a local path is cut to its last part. The file holds no
+prompt or chat text. The parsed totals are kept in memory and read again only when the file's write time or size
+changes or the date turns; nothing is written to disk.
 
 ## Connections made by default
 

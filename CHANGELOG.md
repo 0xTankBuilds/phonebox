@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- AI sessions: a WorkBuddy chat's details panel can show what WorkBuddy's model calls cost — today's and this month's
+  tokens, credits and calls, and the three most-used models by name. Off by default: turn on **Show token and credit
+  totals in the session details** in Settings › General › WorkBuddy (it needs **Show WorkBuddy sessions** too). Only
+  the totals and model names leave the computer; the usage file's per-project paths never do, and while the switch is
+  off the file is not read (#1219, [elong365](https://github.com/elong365)).
 - macOS: a shortcut to an app bundle without its own picture shows that app's icon, the one `Info.plist` names, instead
   of whichever `.icns` file in the bundle had the shortest name (Resolume Arena showed its Wire icon); each icon is
   also converted in a temporary file of its own (#1218, report and cause by

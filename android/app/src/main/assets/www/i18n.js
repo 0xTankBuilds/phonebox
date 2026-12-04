@@ -15450,6 +15450,38 @@
     if (strings['s.workbuddy.showProgress'] && !strings['s.workbuddy.shareSessionTitles'])
       strings['s.workbuddy.shareSessionTitles'] = WORKBUDDY_TITLES_LABEL[lang] || WORKBUDDY_TITLES_LABEL.en;
   }
+  // The usage switch: what WorkBuddy's model calls cost, drawn in a WorkBuddy chat's details panel. Written out per
+  // language beside the two switches above it.
+  const WORKBUDDY_USAGE_LABEL = {
+    en: 'Show token and credit totals in the session details (today, this month, busiest models)',
+    tr: 'Oturum ayrıntılarında token ve kredi toplamlarını göster (bugün, bu ay, en çok kullanılan modeller)',
+    de: 'Token- und Credit-Summen in den Sitzungsdetails zeigen (heute, diesen Monat, meistgenutzte Modelle)',
+    fr: 'Afficher les totaux de jetons et de crédits dans les détails de session (aujourd’hui, ce mois-ci, modèles les plus utilisés)',
+    es: 'Mostrar los totales de tokens y créditos en los detalles de la sesión (hoy, este mes, modelos más usados)',
+    it: 'Mostra i totali di token e crediti nei dettagli della sessione (oggi, questo mese, modelli più usati)',
+    pt: 'Mostrar os totais de tokens e créditos nos detalhes da sessão (hoje, este mês, modelos mais usados)',
+    'pt-BR': 'Mostrar os totais de tokens e créditos nos detalhes da sessão (hoje, este mês, modelos mais usados)',
+    ro: 'Arată totalurile de tokeni și credite în detaliile sesiunii (azi, luna aceasta, modelele cele mai folosite)',
+    nl: 'Token- en credittotalen tonen in de sessiedetails (vandaag, deze maand, meest gebruikte modellen)',
+    pl: 'Pokaż sumy tokenów i kredytów w szczegółach sesji (dziś, w tym miesiącu, najczęściej używane modele)',
+    ru: 'Показывать итоги токенов и кредитов в деталях сеанса (сегодня, в этом месяце, самые используемые модели)',
+    el: 'Εμφάνιση συνόλων token και πιστώσεων στις λεπτομέρειες συνεδρίας (σήμερα, αυτόν τον μήνα, πιο χρησιμοποιούμενα μοντέλα)',
+    vi: 'Hiện tổng token và tín dụng trong chi tiết phiên (hôm nay, tháng này, các mô hình dùng nhiều nhất)',
+    zh: '在会话详情中显示 token 和额度合计（今天、本月、最常用的模型）',
+    ja: 'セッション詳細にトークンとクレジットの合計を表示（今日、今月、よく使うモデル）',
+    ko: '세션 세부 정보에 토큰 및 크레딧 합계 표시 (오늘, 이번 달, 가장 많이 쓴 모델)',
+    id: 'Tampilkan total token dan kredit di detail sesi (hari ini, bulan ini, model paling sering dipakai)',
+    th: 'แสดงยอดรวมโทเค็นและเครดิตในรายละเอียดเซสชัน (วันนี้ เดือนนี้ โมเดลที่ใช้มากที่สุด)',
+    uk: 'Показувати підсумки токенів і кредитів у деталях сеансу (сьогодні, цього місяця, найуживаніші моделі)',
+    hi: 'सत्र विवरण में टोकन और क्रेडिट का योग दिखाएँ (आज, इस महीने, सबसे अधिक उपयोग किए गए मॉडल)',
+    cs: 'Zobrazit součty tokenů a kreditů v podrobnostech relace (dnes, tento měsíc, nejpoužívanější modely)',
+    ar: 'إظهار مجاميع الرموز والرصيد في تفاصيل الجلسة (اليوم، هذا الشهر، النماذج الأكثر استخدامًا)',
+    'zh-Hant': '在工作階段詳細資料中顯示 token 與額度合計（今天、本月、最常用的模型）',
+  };
+  for (const [lang, strings] of Object.entries(STRINGS)) {
+    if (strings['s.workbuddy.showProgress'] && !strings['s.workbuddy.showUsage'])
+      strings['s.workbuddy.showUsage'] = WORKBUDDY_USAGE_LABEL[lang] || WORKBUDDY_USAGE_LABEL.en;
+  }
   const WORKBUDDY_APPROVAL_LABEL = {
     "tr": "WorkBuddy onaylarına telefonda izin ver",
     "de": "WorkBuddy-Freigaben am Telefon erlauben",

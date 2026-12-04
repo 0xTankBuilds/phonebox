@@ -930,11 +930,28 @@ public static class WorkFeed
             github = gh.Snapshot(),
             workbuddy = workbuddy is null ? null : new { installed = hookInstalled, approvals = workbuddy.PhoneApprovals, sessions = workbuddy.Sessions,
                 // how far the session row itself draws a chat's steps; the panel reads it from this frame
-                progressDetail = workbuddy.ProgressDetail.ToString().ToLowerInvariant() },
+                progressDetail = workbuddy.ProgressDetail.ToString().ToLowerInvariant(),
+                // WorkBuddy's own token and credit totals, read only while showUsage is on: with it off
+                // ~/.workbuddy/model-usage-transcripts.json is not read at all, and the
+                // block is null rather than an empty object — an empty object would read
+                // as "you used nothing today", which is a claim, not an absence. The card lives in a
+                // WorkBuddy row's details panel, so with the sessions switch off there is nowhere to
+                // draw it and the file is not read either; nor while this frame carries no WorkBuddy row,
+                // since then no panel is open on one.
+                usage = workbuddy is { Sessions: true, ShowUsage: true } && rows.Any(r => r.Tool == "workbuddy") ? Usage(homeDir) : null },
             progress = Progress(rows, workbuddy?.ShowProgress == true, workbuddy?.ShareSessionTitles == true, homeDir,
                 steps: workbuddy is { ProgressDetail: not WorkBuddyProgressDetail.Off }),
             changes = Changes(rows, workbuddy?.ShowProgress == true, workbuddy?.ShareSessionTitles == true, homeDir),
         };
+    }
+
+    /// <summary>WorkBuddy's usage totals for the frame, or null. A reader that throws here would take down
+    /// /api/work and every live stream for this phone, as a bad row would in <see cref="Changes"/>, so
+    /// anything the reader did not anticipate reads as "nothing to show".</summary>
+    private static WorkBuddyUsageSummary? Usage(string? homeDir)
+    {
+        try { return WorkBuddyUsage.Latest(homeDir); }
+        catch (Exception) { return null; }
     }
 
     /// <summary>
