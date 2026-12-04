@@ -37,6 +37,11 @@ people who proposed or prototyped something are credited in the [changelog](../C
 
 ## Contributions in progress
 
+- **Antigravity permission prompts on the phone** ([#1244](https://github.com/ersinkoc/phonebox/issues/1244),
+  [#215](https://github.com/ersinkoc/phonebox/issues/215)): through Antigravity's `PreToolUse` hook, once its
+  documentation is linked: off by default, an Install / Remove hook button with a backup, failing open to
+  Antigravity's own prompt, for commands, writes, MCP calls and tools that fetch URLs (read-only tools pass through), and
+  no Always allow at first.
 - **Ollama Cloud on the AI quotas card** ([#1231](https://github.com/ersinkoc/phonebox/issues/1231)): a fifth local
   provider on the Grok provider's pattern, reading `ollama.com/api/balance` with a key from `OLLAMA_API_KEY` or
   Settings (never sent to the phone), only while a page shows it. Current plans as one Monthly limit with the dollars
@@ -199,6 +204,9 @@ people who proposed or prototyped something are credited in the [changelog](../C
 
 ## Open for a contributor
 
+- **qBittorrent widget** ([#1243](https://github.com/ersinkoc/phonebox/issues/1243)): speeds, counts and a short
+  torrent list through the Web API, read only while shown; pause and resume behind a switch, remove with a second tap
+  and never deleting files unless that is switched on too. Address, user and password stay on the computer.
 Agreed in principle, not being built in-house. Say so on the issue before starting.
 
 - **Tap the finished toast to bring the session's window forward** ([#1164](https://github.com/ersinkoc/phonebox/issues/1164)):
@@ -322,6 +330,10 @@ Agreed in principle, not being built in-house. Say so on the issue before starti
 
 ## Waiting on someone else
 
+- **A browser as a panel client** ([#1242](https://github.com/ersinkoc/phonebox/issues/1242)): a Steam Deck, laptop
+  or tablet browser against a real agent. Needs a design first: today the app's proxy pins the agent's certificate and
+  holds the paired key out of the page's reach, and a browser has neither (a pairing step, short-lived per-browser
+  credentials, certificates on LAN or Tailscale addresses, revocation).
 - **Windows notifications on the phone** ([#975](https://github.com/ersinkoc/phonebox/issues/975)): the reverse of the
   phone bridge. Toasts from apps on an allow-list (empty by default, off by default) go to the paired phones like
   `/api/notify`, in memory only, never logged and not stored on the phone. Windows grants the notification listener to
