@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.10.11 — 2026-12-04
+
+**New widget:** Apps (this device), in the Personal category: the panel phone's own apps, with search and tap to
+open. Add it from the page editor's catalog.
+
 - WorkBuddy: **Always allow** on the approval card, behind a switch that is off by default (Settings › General ›
   WorkBuddy). With it on, a request that only reads files on this computer (reading, listing or searching them) gets a
   third button after a countdown; a tap is remembered per workspace and tool in `~/.workbuddy/phonebox-always.json`, and
