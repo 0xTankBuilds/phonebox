@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Wallpaper: a phone that starts before it can reach the computer (on Wi-Fi, often) shows the wallpaper once it can,
+  instead of a black background until the picture is changed. The panel loads the picture first, draws it once it
+  arrived, and tries again after 5 seconds, then later each time, up to every 5 minutes (#1266, report by
+  [xPach0](https://github.com/xPach0)).
 - **OctoPrint printer** widget (Web & data): printers run by OctoPrint, such as OctoPi on a Raspberry Pi, with the
   state, progress, time left and finish time, the file and the temperatures, on the Klipper printer card. Up to four
   printers in Settings › General › OctoPrint printers, on the local network only, each with an API key that never
