@@ -558,6 +558,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.display.theme.graphite": "Grafit",
       "s.display.theme.white": "Putih",
       "s.display.eInk": "Layar tinta elektronik",
+      "s.display.theme.instrument": "Instrumen",
       "s.display.accent": "Warna aksen",
       "s.display.artTint": "Warna latar belakang dengan ilustrasi album",
       "s.display.orientation": "Orientasi",
