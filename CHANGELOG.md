@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Reply card (Reply from the phone when Claude Code finishes a turn): Claude's message fills the card and opens in
+  full, with the text field and Done at the bottom. A card with a text field but no answer buttons no longer keeps the
+  message to a quarter of the screen above an empty band (#1254, report by [tarmps](https://github.com/tarmps)).
 - WebView check: a phone whose WebView comes from its maker (Huawei's `com.huawei.webview` 15.0.4.326, Xiaomi's
   `com.miui.webview`) is no longer reported as outdated from its own version number, which is not the Chromium version.
   The phone app now also sends the Chromium version from its WebView's user agent, and the check uses that when it is

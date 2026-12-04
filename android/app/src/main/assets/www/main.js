@@ -1649,7 +1649,8 @@ export function renderApproval() {
     approvalShown = a.id;
     // a high-risk card opens with the full command on screen: the
     // truncated text is exactly where a dangerous tail would hide
-    detailExpanded = !!a.highRisk;
+    // A reply card (a finished Claude Code turn) opens with Claude's whole message: the card has room for it (#1254)
+    detailExpanded = !!a.highRisk || (a.kind === 'question' && !!a.reply);
     clearConfirmAllow();
     $('apAllow').textContent = t('panel.allow');
     lastTouch = Date.now();
@@ -1691,7 +1692,9 @@ export function renderApproval() {
   // such answer and keep their two buttons. Three buttons are tighter: the countdown steps aside while the third shows.
   $('apAlways').hidden = asking || !a.always;
   box.classList.toggle('with-always', !asking && !!a.always);
-  box.classList.toggle('with-choices', options.length > 0 || (asking && !!a.custom));
+  // only answer buttons push the question aside: a card with just a text field (a reply card, a typed answer) keeps the
+  // question filling the card, with the field and the buttons below it (#1254)
+  box.classList.toggle('with-choices', options.length > 0);
   $('apChoices').hidden = options.length === 0;
   $('apCustom').hidden = !(asking && a.custom);
   if (asking && a.custom) $('apCustomText').placeholder = t('panel.answerCustom');
