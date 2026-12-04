@@ -98,6 +98,7 @@
       homeAssistant: { url: null, token: null },
       obs: { enabled: true, url: 'ws://127.0.0.1:4455', password: null },
       klipper: { enabled: true, printers: [{ name: 'Snapmaker U1', host: '192.168.1.50', port: 7125 }, { name: 'Voron', host: '192.168.1.51', port: 7125 }] },
+      octoPrint: { enabled: true, printers: [{ name: 'Ender 3', host: '192.168.1.60', port: 80 }, { name: 'Prusa MK3S', host: '192.168.1.61', port: 80 }] },
     };
     c = JSON.parse(JSON.stringify(c, (_, v) => v === null ? undefined : v)); // the agent leaves unset (null) settings out
     store.set('pb-demo-config', c);
@@ -1007,6 +1008,22 @@
       return json({ enabled: k.enabled === true, printers: (k.printers || []).slice(0, 4).map((p, i) => ({
         name: String(p.name || '').trim() || 'Printer', state: k.enabled === true ? 'connected' : 'off', errorKind: null,
         updated: k.enabled === true ? now() - 2000 - i * 2000 : null, job: k.enabled === true ? jobs[i] || idle : null })) });
+    }
+    // Settings › OctoPrint printers › Test: OctoPrint's answer as a server with a connected printer would give it
+    if (path === '/api/octoprint/test' && method === 'POST') return json({ ok: true, errorKind: null, version: '1.10.3', state: 'Operational' });
+    // OctoPrint printers: the agent's last read of each printer, in the Klipper widget's shape (made up; never an address
+    // or a key). The first printer is printing, the second runs OctoPrint without a connection to the printer
+    if (path === '/api/octoprint') {
+      const k = (await config()).octoPrint || { enabled: true, printers: [{ name: 'Ender 3' }, { name: 'Prusa MK3S' }] };
+      const jobs = [
+        { status: 'printing', percent: 42, remainingSec: 4890, remainingAt: now() - 3000, elapsedSec: 3640, layer: null, layers: null,
+          file: 'Benchy_0.2mm_PLA', message: null, bed: 59.8, bedTarget: 60, chamber: null, tools: [{ index: 0, temp: 215, target: 215, color: null, material: null, active: false }] },
+        { status: 'offline', percent: null, remainingSec: null, remainingAt: null, elapsedSec: null, layer: null, layers: null,
+          file: null, message: null, bed: null, bedTarget: null, chamber: null, tools: [] },
+      ];
+      return json({ enabled: k.enabled === true, printers: (k.printers || []).slice(0, 4).map((p, i) => ({
+        name: String(p.name || '').trim() || 'Printer', state: k.enabled === true ? 'connected' : 'off', errorKind: null,
+        updated: k.enabled === true ? now() - 2000 : null, job: k.enabled === true ? jobs[i % 2] : null })) });
     }
     // Bambu Lab printers: the agent's last report of each printer (made up; never an address, a serial number or a code)
     if (path === '/api/bambu') {

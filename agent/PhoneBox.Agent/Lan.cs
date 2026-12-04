@@ -165,6 +165,8 @@ public static class Lan
         || path == "/api/github-stars"
         // the Bambu printer widget: the printers' names, connection states and reports (read-only; /api/bambu/test stays local)
         || path == "/api/bambu"
+        // the OctoPrint printer widget: the printers' names, connection states and print states (read-only; /api/octoprint/test stays local)
+        || path == "/api/octoprint"
         || path.StartsWithSegments("/api/work") || path.StartsWithSegments("/api/procs") || path.StartsWithSegments("/api/run")
         || path.StartsWithSegments("/api/apps") || path.StartsWithSegments("/api/shortcuts/icon") || path.StartsWithSegments("/api/console") || path == "/api/dictate"
         // the Steam library widget: the list of installed games, an installed game's cover (the tiles' <img>), and starting a

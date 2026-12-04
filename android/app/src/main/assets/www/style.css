@@ -1654,8 +1654,8 @@ html.beat-4 .obs-pill.on .obs-led { box-shadow: 0 0 34px rgba(239, 68, 68, .9); 
 .st-event .st-portrait, .st-event .st-avatar, .st-event .st-avatar-fallback { width: 30px; height: 30px; }
 .st-time { color: var(--dim); font-size: 10px; white-space: nowrap; }
 .st-error { color: #f59e0b; font-size: 11px; line-height: 1.3; }
-/* Klipper printers (Snapmaker U1…): one card per printer, sharing the height */
-.w-klipper { padding: 9px 12px; display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
+/* Klipper and OctoPrint printers (Snapmaker U1, OctoPi…): one card per printer, sharing the height */
+.w-klipper, .w-octoprint { padding: 9px 12px; display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
 .kp-list { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; overflow: hidden auto; }
 .kp-card { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 5px; overflow: hidden; }
 /* rows keep their height; the auto margins centre the card's rows, and a card too short for them loses the bottom ones, not the top */
@@ -1704,7 +1704,7 @@ html.beat-4 .obs-pill.on .obs-led { box-shadow: 0 0 34px rgba(239, 68, 68, .9); 
   .kp-head .mq-dot { width: 8px; height: 8px; }
   .kp-card:has(.kp-mini) .kp-status { display: none; }
   .kp-mini .kp-bar { height: 6px; }
-  .w-klipper .st-error { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 11px; }
+  .w-klipper .st-error, .w-octoprint .st-error { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 11px; }
 }
 /* 2 × 2: the percentage and the time left on lines of their own, without the finish line */
 @container (max-width: 120px) {

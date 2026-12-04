@@ -74,7 +74,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .tone-row .btn:disabled { opacity: .55; }
 .ha-row { padding: 8px 0; border-bottom: 1px solid var(--line, rgba(255,255,255,.08)); }
 .ha-row input[type=text] { min-width: 0; }
-.klipper-printer input[type=password] { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; outline: none; }
+.klipper-printer input[type=password], .octoprint-printer input[type=password] { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; outline: none; }
 #mqttSubs input[aria-invalid="true"] { border-color: var(--danger); }
 
 /* switch */
@@ -856,6 +856,14 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <button class="btn sm" id="bambuAdd" data-i18n="s.bambu.add">＋ Add a printer</button>
       </div>
 
+      <div class="card" data-status="octoPrint.enabled" data-area="connections" id="octoprintCard">
+        <h3 data-i18n="s.octoprint.title">OctoPrint printers</h3>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="octoPrint.enabled" aria-labelledby="octoprintEnabledLabel"><span></span></label> <span id="octoprintEnabledLabel" data-i18n="s.octoprint.enable">Read OctoPrint printers (for the OctoPrint printer widget)</span></div>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.octoprint.hint">For printers run by OctoPrint, such as OctoPi on a Raspberry Pi. The agent only reads the job and the temperatures over your local network, only while a widget shows it; it never sends a command, so it cannot start, stop or change a print. Enter the IP address (port 80 on OctoPi, 5000 for a hand install) and an API key from OctoPrint › Settings › Application Keys, then press Test. The key never reaches the phone. See docs/OCTOPRINT.md.</p>
+        <div id="octoprintPrinters"></div>
+        <button class="btn sm" id="octoprintAdd" data-i18n="s.klipper.add">＋ Add a printer</button>
+      </div>
+
       <div class="card" data-status="obs.enabled" data-area="connections">
         <h3 data-i18n="s.obs.title">OBS Studio</h3>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="obs.enabled"><span></span></label> <span data-i18n-html="s.obs.enable">Connect to OBS (for the <b>OBS</b> widget, the On air widget and rules)</span></div>
@@ -1311,6 +1319,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 <script src="../panel/locale-zz-bambu.js"></script>
 <script src="../panel/locale-zz-torch.js"></script>
 <script src="../panel/locale-zz-klipper.js"></script>
+<script src="../panel/locale-zz-octoprint.js"></script>
 <script src="../panel/locale-zz-changelog.js"></script>
 <script src="../panel/locale-zz-ghstars.js"></script>
 <script src="../panel/locale-zz-clipboard.js"></script>
@@ -3581,6 +3590,70 @@ async function renderKlipperState() {
   } catch (_) {}
 }
 setInterval(renderKlipperState, 3000);
+// OctoPrint printers: one row per printer, as the Klipper printers. The API key is write-only ("apiKeySet" instead); Test
+// asks OctoPrint's /api/version and /api/job once, at the address typed in the row
+const OCTOPRINT_MAX = 4;
+const octoprintError = (kind) => t(['auth', 'notOctoPrint'].includes(kind) ? 'w.octoprint.err.' + kind
+  : 'w.klipper.err.' + (['dns', 'refused', 'timeout'].includes(kind) ? 'network' : kind === 'notLocal' ? kind : 'other'));
+const octoprintTested = new WeakMap(); // row → when its test answered, so the live state does not overwrite the answer at once
+function renderOctoPrint() {
+  const rows = cfg.octoPrint.printers ??= [];
+  $('octoprintPrinters').replaceChildren(...rows.map((p, i) => {
+    const edited = () => { row.octoprintEdited = true; testRun++; state.textContent = ''; };
+    let testRun = 0;
+    const text = (key, label, flex, max) => h('input', { type: 'text', value: p[key] ?? '', placeholder: label, 'aria-label': label, maxlength: max, spellcheck: 'false', autocomplete: 'off', style: { flex, minWidth: '0' }, oninput: (e) => { p[key] = e.target.value; edited(); changed(); } });
+    const port = h('input', { type: 'number', min: 1, max: 65535, value: p.port ?? 80, placeholder: '80', 'aria-label': t('s.klipper.port'), title: t('s.klipper.port'), style: { flex: '0 0 84px', minWidth: '0' },
+      oninput: (e) => { p.port = Number(e.target.value) || 80; edited(); changed(); } });
+    // the saved key is never sent back: left out, the agent keeps it; "" (Remove the saved key) removes it
+    const saved = !!p.apiKeySet && p.apiKey !== '';
+    const removed = !!p.apiKeySet && p.apiKey === '';
+    const key = h('input', { type: 'password', autocomplete: 'new-password', spellcheck: 'false', maxlength: 128, value: typeof p.apiKey === 'string' ? p.apiKey : '',
+      placeholder: saved ? '••••••••' : t('s.octoprint.key'), 'aria-label': t('s.octoprint.key'), style: { flex: '1 1 140px', minWidth: '0' },
+      oninput: (e) => { if (e.target.value) p.apiKey = e.target.value; else if (removed) p.apiKey = ''; else delete p.apiKey; edited(); changed(); } });
+    const removeKey = saved ? h('button', { class: 'btn sm', onclick: () => { p.apiKey = ''; renderOctoPrint(); changed(); } }, t('s.klipper.removeKey')) : null;
+    const state = h('span', { class: 'hint octoprint-state', role: 'status' });
+    const runTest = async () => {
+      octoprintTested.set(p, Date.now());
+      const run = ++testRun;
+      state.textContent = t('panel.connecting');
+      let text;
+      try {
+        const { apiKeySet, ...sent } = p; // a typed key goes along; otherwise the agent uses the stored one for this printer
+        const r = await (await fetch('/api/octoprint/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(sent) })).json();
+        text = r.ok ? t('s.octoprint.testOk', { version: r.version || '?', state: r.state || '?' }) : octoprintError(r.errorKind);
+      } catch (_) { text = octoprintError('other'); }
+      if (run === testRun) state.textContent = text;
+    };
+    const row = h('div', { class: 'ha-row octoprint-printer' },
+      h('div', { class: 'row', style: { gap: '6px', flexWrap: 'wrap' } }, text('name', t('s.klipper.name'), '1 1 120px', 40), text('host', t('s.klipper.host'), '1 1 140px', 253), port, key,
+        h('button', { class: 'btn sm', title: t('s.ha.remove'), 'aria-label': t('s.ha.remove'), onclick: () => { rows.splice(i, 1); renderOctoPrint(); changed(); } }, '✕')),
+      h('div', { class: 'row', style: { gap: '8px', marginTop: '6px', flexWrap: 'wrap', alignItems: 'center' } }, h('button', { class: 'btn sm', onclick: runTest }, t('s.test')), removeKey, state));
+    row.octoprintPrinter = p;
+    return row;
+  }));
+  $('octoprintAdd').disabled = rows.length >= OCTOPRINT_MAX;
+}
+$('octoprintAdd').onclick = () => {
+  const rows = cfg.octoPrint.printers ??= [];
+  if (rows.length >= OCTOPRINT_MAX) return;
+  rows.push({ name: '', host: '', port: 80 });
+  renderOctoPrint();
+  $('octoprintPrinters').querySelector('.octoprint-printer:last-child input')?.focus();
+  changed();
+};
+// each printer's live state, while the section is on; matched by name, which the agent keeps unique
+async function renderOctoPrintState() {
+  if (document.hidden || !cfg?.octoPrint?.enabled) return;
+  try {
+    const r = await (await fetch('/api/octoprint', { cache: 'no-store' })).json();
+    for (const row of $('octoprintPrinters').children) {
+      const p = row.octoprintPrinter, s = (r.printers || []).find((x) => x.name === String(p?.name || '').trim());
+      if (!p || !s || row.octoprintEdited || Date.now() - (octoprintTested.get(p) || 0) < 15000) continue;
+      row.querySelector('.octoprint-state').textContent = s.state === 'connected' ? t('s.cd.connected') : s.state === 'connecting' ? t('panel.connecting') : s.state === 'error' ? octoprintError(s.errorKind) : '';
+    }
+  } catch (_) {}
+}
+setInterval(renderOctoPrintState, 3000);
 // Bambu Lab printers: one row per printer. The access code is write-only like the MQTT password ("accessCodeSet" instead);
 // Test with no pin only reads the printer's certificate and fills in its fingerprint, which the agent needs to connect;
 // the access code goes on the next Test, to that certificate only
@@ -5227,6 +5300,7 @@ function bindForm() {
   renderMqtt();
   renderKlipper();
   renderBambu();
+  renderOctoPrint();
   renderSlack();
   renderOllamaKey();
   renderSlackScopes();
@@ -5398,6 +5472,7 @@ function fillDefaults() {
   cfg.ollama ??= {};
   cfg.klipper ??= { enabled: false, printers: [] };
   cfg.bambu ??= { enabled: false, printers: [] };
+  cfg.octoPrint ??= { enabled: false, printers: [] };
   cfg.stocks ??= [];
   cfg.workBuddy = { sessions: false, phoneApprovals: false, onlyWhenAway: false, timeoutSec: 90, alwaysAllow: false, alwaysCountdownSec: 10, showProgress: false, shareSessionTitles: false, progressDetail: 'off', showUsage: false, ...cfg.workBuddy };
   // Pi and Gentle Shell ask through the same hook; the switches are what tells the two prompts apart

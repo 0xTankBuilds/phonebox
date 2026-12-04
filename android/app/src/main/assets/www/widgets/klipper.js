@@ -7,8 +7,11 @@ import { every } from './helpers.js';
 // and the widget reads /api/klipper: the printers' names, the connections' states and the print state, never an address
 // or a key. The time left counts down here between answers, and the finish time follows from it.
 
-const STATUS = { printing: 'printing', paused: 'paused', complete: 'finished', cancelled: 'cancelled', error: 'failed', standby: 'idle', startup: 'starting', shutdown: 'failed' };
+// "offline" is an OctoPrint server without a connection to its printer (widgets/octoprint.js draws the same card)
+const STATUS = { printing: 'printing', paused: 'paused', complete: 'finished', cancelled: 'cancelled', error: 'failed', standby: 'idle', startup: 'starting', shutdown: 'failed', offline: 'disconnected' };
 const ERR = (kind) => 'w.klipper.err.' + (['dns', 'refused', 'timeout'].includes(kind) ? 'network' : ['auth', 'notLocal', 'notMoonraker'].includes(kind) ? kind : 'other');
+/** The state's label; the printer kinds share the Klipper widget's words, and a kind may add its own (labels). */
+const label = (kind, labels) => t(labels?.[kind] || 'w.klipper.' + kind);
 // the job's temperatures, rounded in the render key as they are drawn
 const TEMPS = new Set(['temp', 'target', 'bed', 'bedTarget', 'chamber']);
 const temp = (v, target) => (v == null ? null : Math.round(v) + (target ? '/' + Math.round(target) : '') + '°');
@@ -37,8 +40,8 @@ function tool(x, i) {
  * line with the finish time and the tool head in use. Always built; the stylesheet shows it instead of the rows above it
  * only when the widget is small.
  */
-function mini(job, kind, active, left, bar, o) {
-  const big = h('b', 'kp-mini-pct', active && job.percent != null ? job.percent + '%' : t('w.klipper.' + kind));
+function mini(job, kind, active, left, bar, o, labels) {
+  const big = h('b', 'kp-mini-pct', active && job.percent != null ? job.percent + '%' : label(kind, labels));
   const top = h('div', 'kp-mini-top', big, left != null ? h('b', 'kp-mini-left', fmtDur(left)) : null);
   const sub = [];
   if (kind === 'printing' && left != null) sub.push(h('span', null, t('w.klipper.done', { time: finishAt(left) })));
@@ -73,16 +76,16 @@ function fit(list) {
   }
 }
 
-function card(p, o) {
+function card(p, o, kindOf = {}) {
   const job = p.job || {};
   const kind = p.state !== 'connected' ? null : STATUS[job.status] || 'idle';
   const active = kind === 'printing' || kind === 'paused';
   const head = h('div', 'kp-head', h('span', 'mq-dot'), h('b', 'kp-name', p.name),
-    h('span', 'kp-status', kind ? t('w.klipper.' + kind) + (active && job.percent != null ? ' · ' + job.percent + '%' : '')
+    h('span', 'kp-status', kind ? label(kind, kindOf.labels) + (active && job.percent != null ? ' · ' + job.percent + '%' : '')
       : p.state === 'error' ? t('w.offline') : p.state === 'connecting' ? t('panel.connecting') : t('w.klipper.off')));
   head.classList.add(p.state === 'connected' ? 'connected' : p.state);
   const rows = [head];
-  if (p.state === 'error') rows.push(h('div', 'st-error', t(ERR(p.errorKind))));
+  if (p.state === 'error') rows.push(h('div', 'st-error', t((kindOf.err || ERR)(p.errorKind))));
   if (kind) {
     const width = (kind === 'finished' ? 100 : active ? job.percent || 0 : 0) + '%';
     const bar = () => {
@@ -92,7 +95,8 @@ function card(p, o) {
       b.classList.add(kind);
       return b;
     };
-    rows.push(bar());
+    const barred = kind !== 'disconnected'; // nothing to show progress of while OctoPrint has no printer
+    if (barred) rows.push(bar());
     // counted from when the agent read it, on the agent's clock. A paused print does not count down
     const since = kind === 'printing' ? Math.max(0, agentClock() - (job.remainingAt || agentClock())) : 0;
     const left = active && job.remainingSec != null ? Math.max(0, job.remainingSec * 1000 - since) : null;
@@ -100,7 +104,7 @@ function card(p, o) {
       rows.push(h('div', 'kp-time', h('b', null, t('w.klipper.left', { dur: fmtDur(left) })),
         kind === 'paused' ? null : h('span', null, t('w.klipper.done', { time: finishAt(left) }))));
     } else if (job.message && (kind === 'failed' || kind === 'starting')) rows.push(h('div', 'st-error', job.message));
-    const compact = mini(job, kind, active, left, bar(), o);
+    const compact = mini(job, kind, active, left, barred ? bar() : null, o, kindOf.labels);
     const info = [];
     if (active && job.layers) info.push(t('w.klipper.layer', { n: job.layer || 0, total: job.layers }));
     if (o.file !== false && job.file && (active || kind === 'finished' || kind === 'cancelled' || kind === 'failed')) info.push(job.file);
@@ -120,11 +124,15 @@ function card(p, o) {
   return h('div', 'kp-card', ...rows);
 }
 
-W.klipper = {
+/**
+ * A printer widget reading `path` (/klipper, /octoprint): the agent's printers in the Klipper widget's shape. `kindOf`
+ * names the kind's own strings: `turnOn`, `err` (an error kind → its string key) and `labels` (a state → its string key).
+ */
+export const printerWidget = (path, kindOf = {}) => ({
   needs: ['tick'],
   create(box, { o }) {
     let data = null, failed = false, okAt = 0, lastKey = '', list = null;
-    const load = () => api('/klipper', 'GET', 5000).then((r) => { data = r; failed = false; }, () => { failed = true; });
+    const load = () => api(path, 'GET', 5000).then((r) => { data = r; failed = false; }, () => { failed = true; });
     const render = () => {
       // the countdown is in minutes: draw again when the minute or the data changes, not on every tick. The times of the
       // answer (at), of each printer's last report (updated) and of the time left (remainingAt) change on every poll; with
@@ -135,11 +143,11 @@ W.klipper = {
       if (key === lastKey) return;
       lastKey = key;
       if (!data) { box.replaceChildren(h('div', 'empty', t(failed ? 'w.unavailable' : 'w.loading'))); return; }
-      if (!data.enabled) { box.replaceChildren(h('div', 'empty', t('w.klipper.turnOn'))); return; }
+      if (!data.enabled) { box.replaceChildren(h('div', 'empty', t(kindOf.turnOn || 'w.klipper.turnOn'))); return; }
       const want = String(o.printer || '').trim().toLowerCase();
       const printers = (data.printers || []).filter((p) => !want || p.name.toLowerCase() === want);
       if (!printers.length) { box.replaceChildren(h('div', 'empty', t(want ? 'w.klipper.notFound' : 'w.klipper.none'))); return; }
-      list = h('div', 'kp-list', ...printers.map((p) => card(p, o)));
+      list = h('div', 'kp-list', ...printers.map((p) => card(p, o, kindOf)));
       // a request that failed keeps the last answer on screen, and says how old it is
       box.replaceChildren(...[failed && okAt ? h('div', 'st-error', t('w.klipper.stale', { age: ago(okAt) })) : null, list].filter(Boolean));
       fit(list);
@@ -149,4 +157,6 @@ W.klipper = {
     const tick = every(5000, async () => { await load(); if (data && !failed) okAt = Date.now(); render(); });
     return { update: () => { tick(); render(); }, destroy() { watch?.disconnect(); } };
   },
-};
+});
+
+W.klipper = printerWidget('/klipper');
