@@ -522,7 +522,8 @@ app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck
     return Results.Ok(new { version = savedVersion.ToString(CultureInfo.InvariantCulture) });
 });
 
-// Narrow write path for the phone: only the text of a Note widget may be changed.
+// Narrow write paths for the phone. This one changes only the text of a Note widget (NoteEdit); the two below change
+// only a Discord widget's favourites and a Checklist widget's items.
 // The text travels in the query string: the Android proxy forwards no request body.
 app.MapPost("/api/widget/{pageId}/{widgetId}/note", (string pageId, string widgetId, string? text, string? version, ConfigStore cfg) =>
 {
@@ -540,7 +541,7 @@ app.MapPost("/api/widget/{pageId}/{widgetId}/note", (string pageId, string widge
     };
 });
 
-// The phone's other narrow write: a Discord widget's favourite servers and voice channels. Only an id the agent itself
+// Another narrow write: a Discord widget's favourite servers and voice channels. Only an id the agent itself
 // reported, only into that widget's two lists (DiscordFavorites). Query string only, like the note above.
 app.MapPost("/api/widget/{pageId}/{widgetId}/discord-favorite", (string pageId, string widgetId, string? kind, string? id, bool? on, string? version, ConfigStore cfg, DiscordMonitor dc) =>
 {
@@ -551,6 +552,23 @@ app.MapPost("/api/widget/{pageId}/{widgetId}/discord-favorite", (string pageId, 
     return r.Status switch
     {
         200 => Results.Ok(new { version = r.Version }),
+        404 => Results.NotFound(new { error = r.Error }),
+        409 => Results.Json(new { error = r.Error }, statusCode: StatusCodes.Status409Conflict),
+        _ => Results.BadRequest(new { error = r.Error }),
+    };
+});
+
+// The last narrow write: one item of a Checklist widget added, renamed or removed (ChecklistEdit), only into that
+// widget's items. Query string only, like the note above; a rename or remove names the item by its index and its text.
+app.MapPost("/api/widget/{pageId}/{widgetId}/checklist", (string pageId, string widgetId, string? op, string? index, string? text, string? expect, string? version, ConfigStore cfg) =>
+{
+    // always over the settings the phone has loaded, never over whatever is current: no version is refused (ChecklistEdit)
+    long? expected = long.TryParse(version, NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) ? v : null;
+    ChecklistEdit.Result r;
+    lock (IconCommit) r = ChecklistEdit.Apply(cfg, pageId, widgetId, op, index, text, expect, expected);
+    return r.Status switch
+    {
+        200 => Results.Ok(new { version = r.Version, items = r.Items }),
         404 => Results.NotFound(new { error = r.Error }),
         409 => Results.Json(new { error = r.Error }, statusCode: StatusCodes.Status409Conflict),
         _ => Results.BadRequest(new { error = r.Error }),

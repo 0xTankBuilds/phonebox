@@ -1,4 +1,4 @@
-import { $, I18n, LOCALE, PREVIEW, alarmWake, bridge, buzz, cfg, chime, clockPeriod, eInk, fmtClock, fmtDur, fmtTime, h, en, haptic, icon, idle, labelled, pad, r1, rich, store, t, tick, toast, tp } from '../main.js';
+import { $, I18n, LOCALE, PREVIEW, alarmWake, api, bridge, buildLayout, buzz, cfg, cfgVersion, chime, clockPeriod, configMark, configReadSince, eInk, fmtClock, fmtDur, fmtTime, h, en, haptic, icon, idle, labelled, loadConfig, localWriteStored, pad, r1, rich, store, t, tick, toast, tp } from '../main.js';
 import { W } from '../registry.js';
 import { dialEl, lines } from './helpers.js';
 const tr = (...args) => t(...args); // some widgets below name a local `t` (a timer element), which hides the translator
@@ -402,26 +402,73 @@ W.quote = {
   },
 };
 
+// The list of a Checklist without an items option (widgets.json and the agent's ChecklistEdit use the same one).
+const CL_DEFAULT = ['Water the plants', 'Stretch', 'Inbox zero'];
+// The items as the agent reads them (ChecklistEdit.Read): a text, a number or true/false counts, any other entry (null,
+// a list, an object) is left out, so a row's index is the same on both sides and a rename or remove finds its item.
+const clItems = (v) => lines(Array.isArray(v) ? v.filter((x) => ['string', 'number', 'boolean'].includes(typeof x)) : v, CL_DEFAULT);
+const CL_MAX_LENGTH = 120, CL_MAX_ITEMS = 50; // as the agent checks them (ChecklistEdit)
+const sameList = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => x === b[i]);
+// a line break or other control character, which the agent refuses in an item
+const clBadText = (s) => [...s].some((c) => { const n = c.charCodeAt(0); return n < 32 || (n >= 127 && n < 160) || n === 0x2028 || n === 0x2029; });
+
+/**
+ * The ticked rows once the list changed from `before` to `after` (on another phone, in Settings, or a reload). A row
+ * whose text is the same at the same place keeps its tick; any other ticked text goes to the row with that text at the
+ * same rank among its duplicates, else to the first unticked row with that text, so a tick follows its item when a
+ * row above it is removed or renamed, and twins keep their count. A text that is gone takes its tick with it.
+ */
+export function remapTicks(before, done, after) {
+  const keep = new Set(), moved = [];
+  for (const i of done) {
+    if (!Number.isInteger(i) || i < 0 || i >= before.length) continue;
+    if (after[i] === before[i]) keep.add(i);
+    else moved.push({ text: before[i], rank: before.slice(0, i).filter((x) => x === before[i]).length });
+  }
+  for (const { text, rank } of moved) {
+    const rows = after.map((x, k) => (x === text ? k : -1)).filter((k) => k >= 0);
+    const j = rows[rank] != null && !keep.has(rows[rank]) ? rows[rank] : rows.find((k) => !keep.has(k));
+    if (j != null) keep.add(j);
+  }
+  return [...keep].sort((a, b) => a - b);
+}
+
 W.checklist = {
   needs: ['tick'],
   create(box, { o, page, w }) {
-    const items = lines(o.items, ['Water the plants', 'Stretch', 'Inbox zero']);
+    let items = clItems(o.items);
     const key = `cl:${page.id}/${w.id}`;
     const day = () => new Date().toDateString();
-    let st = store.get(key, null) || { day: day(), done: [] };
+    const stored = store.get(key, null);
+    let st = stored || { day: day(), done: [] };
+    let migrated = false;
     // Done used to be the item texts, so two rows with the same text toggled together. It is now the row
     // indexes, so each row is its own task. A stored list of texts keeps showing what it showed before: every
     // row whose text is in it stays ticked (both "Stretch" rows, when "Stretch" was ticked).
     if (st.done.some((x) => typeof x === 'string')) {
       const texts = new Set(st.done.filter((x) => typeof x === 'string'));
       st.done = items.map((it, i) => (texts.has(it) ? i : -1)).filter((i) => i >= 0);
+      st.items = [...items];
+      migrated = true;
     }
-    const fresh = () => { if (o.daily !== false && st.day !== day()) st = { day: day(), done: [] }; };
+    // The ticks are row indexes, kept with the texts they were ticked against (st.items): when the list changed since
+    // (edited on another phone or in Settings), they follow their texts rather than stay on the same rows. A state
+    // saved before the texts were kept keeps its indexes.
+    const sync = () => {
+      if (!Array.isArray(st.items)) st.items = [...items];
+      else if (!sameList(st.items, items)) { st.done = remapTicks(st.items, st.done, items); st.items = [...items]; }
+      else return false;
+      return true;
+    };
+    if ((sync() || migrated) && stored && !PREVIEW) store.set(key, st);
+    const fresh = () => { if (o.daily !== false && st.day !== day()) st = { day: day(), done: [], items: [...items] }; };
     const head = h('span', 'w-sub');
     const list = h('div', 'cl-list');
-    box.append(h('div', 'w-title', o.title || t('time.today'), head), list);
+    const title = h('div', 'w-title', o.title || t('time.today'), head);
+    box.append(title, list);
     const render = () => {
       fresh();
+      if (sync() && !PREVIEW && store.get(key, null)) store.set(key, st);
       const n = items.filter((_, i) => st.done.includes(i)).length;
       head.textContent = `${n} / ${items.length}`;
       box.classList.toggle('all', n === items.length && n > 0);
@@ -433,6 +480,7 @@ W.checklist = {
           fresh();
           st.done = st.done.includes(i) ? st.done.filter((x) => x !== i) : [...st.done, i];
           st.day = day();
+          st.items = [...items];
           store.set(key, st);
           render();
         });
@@ -441,6 +489,191 @@ W.checklist = {
     };
     let lastDay = day();
     render();
+    // Editing the items from the phone (#1252): each add, rename or remove is one narrow write to the agent, which
+    // changes only this widget's items, so every phone shows the same list. Not in the editor preview, and not for a
+    // widget inside another one (a Smart Stack's ids hold a ':'), which has no place of its own in the settings.
+    if (!PREVIEW && !String(w.id).includes(':')) {
+      const edit = h('button', 'cl-edit-b', '✎');
+      edit.type = 'button';
+      edit.title = t('w.checklist.edit');
+      edit.setAttribute('aria-label', t('w.checklist.edit'));
+      edit.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (!$('overview').hidden) return;
+        haptic();
+        openEditor();
+      });
+      title.append(edit);
+    }
+
+    // The tick state and the widget after this phone's own change was stored as `after` (version `v`), sent over the
+    // settings version `sentWith`.
+    const applySaved = (op, index, before, after, mark, v, sentWith) => {
+      // read the stored ticks again: the page may have been rebuilt (and ticked) while the editor was open
+      const s = store.get(key, null) || st;
+      // ticks already kept against the saved list (the page was rebuilt from it while the answer was on its way, and
+      // perhaps ticked) stay as they are
+      const current = Array.isArray(s.items) && sameList(s.items, after);
+      // the list the editor showed may be newer than the ticks (a conflict reloaded it): first move the ticks onto it
+      if (!current && Array.isArray(s.done) && Array.isArray(s.items) && !sameList(s.items, before)) {
+        s.done = remapTicks(s.items, s.done, before);
+        s.items = [...before];
+      }
+      if (!current && Array.isArray(s.done) && sameList(s.items, before)) {
+        // this phone's own change, by its index: a removed row's tick goes, the ticks below it move up, and a renamed
+        // row keeps its tick. A snapshot of another list is left to the text remap in sync().
+        if (op === 'remove') s.done = s.done.filter((i) => i !== index).map((i) => (i > index ? i - 1 : i));
+        s.items = [...after];
+      }
+      st = s;
+      if (store.get(key, null) || st.done.length) store.set(key, st);
+      items = after;
+      o.items = after;
+      // The change went over newer settings than the panel holds (a conflict reloaded the list): read them all, rather
+      // than stamp the panel's older ones with this version, which would keep the other changes away
+      if (String(sentWith) !== String(cfgVersion)) loadConfig();
+      // a config read that started while the save was on its way may or may not hold it: read once more, after it
+      else if (configReadSince(mark)) loadConfig();
+      // no read since: the panel's config gets the items, then the version, so an older read can't bring the old list back
+      else {
+        const saved = (cfg.pages || []).find((p) => p.id === page.id)?.widgets?.find((x) => x.id === w.id);
+        if (saved) { saved.options = { ...(saved.options || {}), items: after }; store.set('cfg', cfg); }
+        localWriteStored(v);
+      }
+      if (box.isConnected) render();
+      else buildLayout(); // a refresh rebuilt the page under the editor: draw the new widget from the updated config
+    };
+
+    const openEditor = () => {
+      // the editor keeps its own list and version: the one each answer brings, or the agent's after a conflict
+      let shown = [...items], version = cfgVersion, busy = false;
+      const wrap = h('div', 'note-edit cl-edit'); // .note-edit: Escape and Back close it (main.js)
+      const vv = window.visualViewport;
+      const fit = () => {
+        if (!wrap.isConnected) { vv.removeEventListener('resize', fit); return; }
+        wrap.style.top = vv.offsetTop + 'px';
+        wrap.style.height = vv.height + 'px';
+        wrap.style.bottom = 'auto';
+      };
+      vv?.addEventListener('resize', fit);
+      const close = () => { vv?.removeEventListener('resize', fit); wrap.remove(); };
+      wrap.close = close;
+      wrap.onclick = (e) => { if (e.target === wrap) close(); };
+      const btn = (cls, text) => { const b = h('button', cls, text); b.type = 'button'; return b; };
+      const field = (value) => {
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.className = 'cl-ed-in';
+        input.maxLength = CL_MAX_LENGTH;
+        input.value = value;
+        return input;
+      };
+      const card = h('div', 'cl-card');
+      const done = btn('btn primary sm', t('w.checklist.done'));
+      done.onclick = close;
+      const rows = h('div', 'cl-ed-list');
+      const input = field('');
+      input.placeholder = t('w.checklist.new');
+      input.enterKeyHint = 'enter';
+      const add = btn('btn sm', t('w.checklist.add'));
+      card.append(h('div', 'cl-ed-head', h('div', 'cl-ed-title', o.title || t('time.today')), done), rows, h('div', 'cl-ed-add', input, add));
+
+      const setBusy = (on) => {
+        busy = on;
+        // only the buttons: a field that is disabled loses its focus, and the phone's keyboard closes with it
+        card.querySelectorAll('button').forEach((c) => { if (c !== done) c.disabled = on; });
+        if (!on) add.disabled = shown.length >= CL_MAX_ITEMS;
+      };
+      const draw = () => {
+        rows.replaceChildren(...shown.map((text, i) => {
+          const name = btn('cl-ed-t', text);
+          name.title = t('w.checklist.rename');
+          const remove = btn('cl-ed-x', '✕');
+          remove.title = t('w.checklist.remove');
+          remove.setAttribute('aria-label', t('w.checklist.remove'));
+          remove.onclick = () => send('remove', i, null, text);
+          const row = h('div', 'cl-ed-row', name, remove);
+          name.onclick = () => rename(row, i, text);
+          return row;
+        }));
+        setBusy(busy);
+      };
+      // tap an item: it turns into a field with Save and Cancel
+      const rename = (row, i, text) => {
+        if (busy) return;
+        const entry = field(text);
+        const save = btn('btn primary sm', t('w.checklist.save'));
+        const cancel = btn('btn sm', t('w.checklist.cancel'));
+        const commit = () => {
+          const value = entry.value.trim();
+          if (!value || value === text) { draw(); return; }
+          send('rename', i, value, text);
+        };
+        entry.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); commit(); } };
+        save.onclick = commit;
+        cancel.onclick = draw;
+        row.classList.add('editing');
+        row.replaceChildren(entry, save, cancel);
+        // on a short screen the row being renamed moves to the top of the list (style.css), above the keyboard
+        if (getComputedStyle(row).order !== '0') rows.scrollTop = 0;
+        entry.focus();
+        entry.select();
+      };
+      // the agent's list, without applying the rest of its config: a rebuild now would replace the widget under the editor
+      const reload = async () => {
+        const current = await api('/config').catch(() => null);
+        if (!current?.config || current.version == null || !wrap.isConnected) return;
+        const saved = (current.config.pages || []).find((p) => p.id === page.id)?.widgets?.find((x) => x.id === w.id);
+        if (!saved) { close(); return; } // the widget is gone
+        shown = clItems(saved.options?.items);
+        version = current.version;
+      };
+      const send = async (op, index, text, expect) => {
+        if (busy) return;
+        if (text != null && clBadText(text)) { toast(t('w.checklist.failed')); return; }
+        const before = shown, sentWith = version;
+        let keep = false; // a rename that failed stays open with its text
+        setBusy(true);
+        try {
+          let path = '/widget/' + encodeURIComponent(page.id) + '/' + encodeURIComponent(w.id) + '/checklist?op=' + op
+            + '&version=' + encodeURIComponent(version ?? '');
+          if (index != null) path += '&index=' + index;
+          if (text != null) path += '&text=' + encodeURIComponent(text);
+          if (expect != null) path += '&expect=' + encodeURIComponent(expect);
+          const mark = configMark();
+          const result = await api(path, 'POST', 8000);
+          const after = Array.isArray(result?.items) ? result.items.map(String) : before;
+          shown = after;
+          if (result?.version != null) version = result.version;
+          if (op === 'add' && input.value.trim() === text) input.value = '';
+          applySaved(op, index, before, after, mark, result?.version, sentWith);
+        } catch (error) {
+          if (error?.status === 409 || error?.status == null) {
+            // the list changed elsewhere, or no answer came (the agent may have stored it): show the agent's list. Its
+            // version makes a repeat safe, since a change already stored no longer matches its index and text.
+            await reload();
+            toast(t(error?.status === 409 ? 'w.checklist.changed' : 'w.checklist.failed'));
+          } else {
+            keep = op === 'rename';
+            toast(t('w.checklist.failed'));
+          }
+        } finally {
+          busy = false;
+          if (wrap.isConnected) {
+            if (keep) setBusy(false);
+            else draw();
+            if (op === 'add') input.focus();
+          }
+        }
+      };
+      add.onclick = () => { const v = input.value.trim(); if (v) send('add', null, v, null); };
+      input.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); add.onclick(); } };
+
+      draw();
+      wrap.append(card);
+      document.body.append(wrap);
+    };
+
     return { update() { if (day() !== lastDay) { lastDay = day(); render(); } } };
   },
 };

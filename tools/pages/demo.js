@@ -774,6 +774,34 @@
       store.set('pb-demo-version', cfgVersion() + 1);
       return json({ version: cfgVersion() });
     }
+    // a Checklist's items edited on the phone, one item at a time: the agent's rules (ChecklistEdit, #1252)
+    if (path.startsWith('/api/widget/') && path.endsWith('/checklist') && method === 'POST') {
+      const parts = path.split('/');
+      const op = q.get('op'), text = (q.get('text') ?? '').trim();
+      if (!['add', 'rename', 'remove'].includes(op)) return json({ error: 'op must be add, rename or remove' }, 400);
+      if (op !== 'remove' && (!text || text.length > 120 || [...(q.get('text') || '')].some((c) => { const n = c.charCodeAt(0); return n < 32 || (n >= 127 && n < 160) || n === 0x2028 || n === 0x2029; })))
+        return json({ error: 'text is empty, too long or has a line break' }, 400);
+      if (op !== 'add' && (!/^\d+$/.test(q.get('index') || '') || !q.has('expect'))) return json({ error: 'index expected' }, 400);
+      if (!/^\d+$/.test(q.get('version') || '')) return json({ error: 'version is missing' }, 400);
+      const c = await config();
+      const pg = (c.pages || []).find((p) => p.id === decodeURIComponent(parts[3]));
+      const w = pg && (pg.widgets || []).find((x) => x.id === decodeURIComponent(parts[4]));
+      if (!w) return json({ error: 'widget not found' }, 404);
+      if (w.type !== 'checklist') return json({ error: 'option not allowed' }, 400);
+      if (+q.get('version') !== cfgVersion()) return json({ error: 'changed' }, 409); // over newer settings, as in the agent
+      // as the agent and the panel read them (ChecklistEdit.Read, clItems): only texts, numbers and true/false count
+      const v = w.options?.items;
+      const items = (Array.isArray(v) ? v.filter((x) => ['string', 'number', 'boolean'].includes(typeof x)) : typeof v === 'string' ? v.split('\n') : ['Water the plants', 'Stretch', 'Inbox zero'])
+        .map((x) => String(x).trim()).filter(Boolean);
+      const at = +q.get('index');
+      if (op !== 'add' && (at >= items.length || items[at] !== q.get('expect').trim())) return json({ error: 'the list changed' }, 409);
+      if (op === 'add' && items.length >= 50) return json({ error: 'too many items' }, 400);
+      if (op === 'add') items.push(text); else if (op === 'rename') items[at] = text; else items.splice(at, 1);
+      w.options = { ...(w.options || {}), items };
+      store.set('pb-demo-config', c);
+      store.set('pb-demo-version', cfgVersion() + 1);
+      return json({ version: cfgVersion(), items });
+    }
     if (path.startsWith('/api/widget/') && path.endsWith('/discord-favorite') && method === 'POST') {
       const parts = path.split('/');
       const c = await config();

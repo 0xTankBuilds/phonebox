@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Checklist** widget: the items can be edited on the phone. The ✎ next to the count opens an editor with the list:
+  tap an item to rename it, ✕ removes it, and the field at the bottom adds one. Each change is saved on the computer at
+  once, through a narrow endpoint that changes only that widget's items, so every phone and Settings show the same
+  list; a list changed elsewhere in the meantime is reloaded instead of overwritten. Ticks stay on their items when
+  rows above them are removed or renamed, on this phone or elsewhere (#1252, request by [Maher-W](https://github.com/Maher-W)).
 - **AI quotas**: Ollama Cloud, a fifth provider. It reads `ollama.com/api/balance` with an API key saved in Settings ›
   General › AI quotas & CodexBar (write-only, never sent to the phone) or, without one, `OLLAMA_API_KEY`, and asks only
   while an enabled page shows Ollama: it is not ticked by default. Current plans show one **Monthly** limit with the
