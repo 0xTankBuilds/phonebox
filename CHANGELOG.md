@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Settings › Phone connection › Wi-Fi ADB** (Android 11 or later): pair with the phone's *Wireless debugging* by its
+  six-digit code and connect adb to it, so the app updater installs over Wi-Fi without the cable. Addresses must be an
+  IP address on this network (or Tailscale) and a port; the code goes to adb on standard input and is never saved or
+  logged, and the agent runs one pair or connect at a time with a 15-second limit. Both actions are local to the
+  settings page, never reachable from the phone or the network. A phone that adb reaches over the network, by address or
+  by the name adb found it under through mDNS, is set up and updated only when **Phone to use** names exactly that
+  serial; USB phones work as before (#1213, by [RawreeUX](https://github.com/RawreeUX)).
 - AI sessions: a WorkBuddy chat's details panel can show what WorkBuddy's model calls cost — today's and this month's
   tokens, credits and calls, and the three most-used models by name. Off by default: turn on **Show token and credit
   totals in the session details** in Settings › General › WorkBuddy (it needs **Show WorkBuddy sessions** too). Only

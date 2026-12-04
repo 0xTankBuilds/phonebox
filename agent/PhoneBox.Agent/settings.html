@@ -1164,6 +1164,24 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
             <div class="row" id="appMissing" hidden style="margin-top:8px"><button class="btn primary sm" id="installApp" data-i18n="s.conn.installApp">Install the phone app</button><span class="hint" id="appMissingText"></span></div></div>
           <div class="field"><label data-i18n="s.conn.adbPath">Path to adb.exe (empty = auto-detect)</label><input type="text" data-bind="adbPath" placeholder="auto-detected"><span class="hint" id="adbFound"></span></div>
         </div>
+        <div class="opt-section" data-i18n="s.conn.wifiAdb">Wi-Fi ADB</div>
+        <p class="hint" style="margin:0 0 10px" data-i18n="s.conn.wifiAdbHint">Android 11 or later, on the same network as this computer: open Developer options › Wireless debugging and tap “Pair device with pairing code”. Enter the IP address, port and code it shows, then connect with the IP address and port on the Wireless debugging screen itself (another port). A connected phone is an ADB device like one on USB: choose it under “Phone to use”, and Updates installs the app over Wi-Fi.</p>
+        <div class="grid2" id="wifiAdb">
+          <div class="field">
+            <label for="wifiAdbPairAddress" data-i18n="s.conn.wifiPairAddress">Pairing IP address and port</label>
+            <input type="text" id="wifiAdbPairAddress" placeholder="192.168.1.20:37000" autocomplete="off" spellcheck="false" maxlength="64">
+            <label for="wifiAdbCode" data-i18n="s.conn.wifiPairCode">Pairing code</label>
+            <!-- text, not password: a one-time code that a password manager must not offer to save -->
+            <input type="text" id="wifiAdbCode" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" spellcheck="false" placeholder="123456">
+            <div><button class="btn sm" type="button" id="wifiAdbPair" data-i18n="s.conn.wifiPair">Pair</button></div>
+          </div>
+          <div class="field">
+            <label for="wifiAdbAddress" data-i18n="s.conn.wifiAddress">Connection IP address and port</label>
+            <input type="text" id="wifiAdbAddress" placeholder="192.168.1.20:41000" autocomplete="off" spellcheck="false" maxlength="64">
+            <div><button class="btn sm" type="button" id="wifiAdbConnect" data-i18n="s.conn.wifiConnect">Connect</button></div>
+          </div>
+        </div>
+        <p class="hint" id="wifiAdbStatus" role="status" aria-live="polite"></p>
         <div class="field">
           <label for="ignoredDeviceSerials" data-i18n="s.conn.ignoredDevices">Ignored USB devices</label>
           <div class="row" style="gap:8px">
@@ -1275,6 +1293,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 <script src="../panel/locale-zz-clipboard.js"></script>
 <script src="../panel/locale-zz-ghnotes.js"></script>
 <script src="../panel/locale-zz-phoneapps.js"></script>
+<script src="../panel/locale-zz-wifiadb.js"></script>
 <script src="../panel/i18n.js"></script>
 <script src="../panel/appearance.js"></script>
 <script>
@@ -3168,6 +3187,44 @@ $('installApp').onclick = async () => {
   $('installApp').disabled = false;
   setTimeout(loadInfo, 4000);
 };
+// Settings › Phone connection › Wi-Fi ADB (#1213): pair with Wireless debugging, or connect adb to it. The agent answers
+// with a kind of error, never adb's own text; the fields stay disabled until it answers (it runs one adb at a time).
+const WIFI_ADB_ERRORS = ['address', 'code', 'adb', 'busy', 'wrongCode', 'unreachable', 'notPaired', 'pairFailed', 'connectFailed'];
+async function wifiAdb(pair) {
+  const controls = [...$('wifiAdb').querySelectorAll('input, button')];
+  if (controls.some((c) => c.disabled)) return;
+  const status = $('wifiAdbStatus');
+  const address = $(pair ? 'wifiAdbPairAddress' : 'wifiAdbAddress').value.trim();
+  const codeInput = $('wifiAdbCode');
+  const code = pair ? codeInput.value.trim() : undefined;
+  if (pair) codeInput.value = ''; // a code works once: it is not kept in the page either
+  controls.forEach((c) => { c.disabled = true; });
+  status.textContent = t('s.conn.wifiWorking');
+  try {
+    const response = await fetch('/api/adb/wifi/' + (pair ? 'pair' : 'connect'), {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ address, code }),
+    });
+    const answer = await response.json().catch(() => ({}));
+    if (response.ok) {
+      status.textContent = t(pair ? 's.conn.wifiPaired' : 's.conn.wifiConnected');
+      // the connection address has the same IP and another port: start it off with the IP
+      const next = $('wifiAdbAddress');
+      if (pair && !next.value.trim()) next.value = address.replace(/\d+$/, '');
+      setTimeout(loadInfo, 2500);
+    } else {
+      const kind = WIFI_ADB_ERRORS.includes(answer.errorKind) ? answer.errorKind : (pair ? 'pairFailed' : 'connectFailed');
+      status.textContent = t('s.conn.wifiErr.' + kind);
+    }
+  } catch {
+    status.textContent = t('s.phoneMic.setupFailed'); // "Could not reach the agent."
+  } finally {
+    controls.forEach((c) => { c.disabled = false; });
+  }
+}
+$('wifiAdbPair').onclick = () => wifiAdb(true);
+$('wifiAdbConnect').onclick = () => wifiAdb(false);
+for (const [id, pair] of [['wifiAdbPairAddress', true], ['wifiAdbCode', true], ['wifiAdbAddress', false]])
+  $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); wifiAdb(pair); } });
 // Photo frame: show the fields of the chosen source; the Immich album list is only fetched on request
 let immichAlbums = [];   // the last list the agent sent; the chosen album is shown against it, also after Apply JSON or Revert
 let immichFor = '';      // the address and key that list was loaded with (compared in memory, never put in the page)

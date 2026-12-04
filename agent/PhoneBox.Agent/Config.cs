@@ -15,8 +15,22 @@ public sealed class AgentConfig
     public string? DeviceSerial { get; set; }
     public string[] IgnoredDeviceSerials { get; set; } = [];
 
-    internal bool UsesUsbDevice(string serial) => (string.IsNullOrEmpty(DeviceSerial) || DeviceSerial == serial)
+    /// <summary>
+    /// Whether the agent sets up and updates the adb device with this serial. A USB phone: when "Phone to use" is empty
+    /// or names it. A device adb reaches over the network (Wi-Fi ADB, #1213) only when "Phone to use" names exactly its
+    /// serial: adb reconnects a paired phone by itself, under a serial other than its USB one, so neither "all phones"
+    /// nor an ignored USB serial may let it in.
+    /// </summary>
+    internal bool UsesUsbDevice(string serial) => (string.IsNullOrEmpty(DeviceSerial) ? !IsNetworkSerial(serial) : DeviceSerial == serial)
         && !IgnoredDeviceSerials.Contains(serial, StringComparer.Ordinal);
+
+    /// <summary>
+    /// An adb serial of a network transport: an address and port (<c>192.168.1.20:41000</c>, <c>[fd00::7]:5555</c>, what
+    /// <c>adb connect</c> gives), another socket spec with a colon (<c>vsock:3:5555</c>), or a service adb found by mDNS
+    /// (<c>adb-R58M12345-AbCdEf._adb-tls-connect._tcp</c>). USB serials have none of these.
+    /// </summary>
+    internal static bool IsNetworkSerial(string serial) =>
+        serial.Contains(':') || serial.EndsWith("._tcp", StringComparison.OrdinalIgnoreCase);
     public string? AdbPath { get; set; }
     public int LibreHardwareMonitorPort { get; set; } = DefaultLibreHardwareMonitorPort;
     /// <summary>

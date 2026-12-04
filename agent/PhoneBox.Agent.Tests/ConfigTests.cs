@@ -1317,3 +1317,46 @@ public class SharedProvidersConfigTests
         Assert.False(c.ShowAntigravityQuota());
     }
 }
+
+/// <summary>Which adb devices the agent sets up and updates (#1213): USB phones as before, network devices only by an exact pick.</summary>
+public sealed class DeviceChoiceTests
+{
+    private static AgentConfig With(string? serial, params string[] ignored) => new() { DeviceSerial = serial, IgnoredDeviceSerials = ignored };
+
+    [Theory]
+    [InlineData("192.168.1.20:41000", true)]
+    [InlineData("[fd00::7]:5555", true)]
+    [InlineData("vsock:3:5555", true)]
+    [InlineData("adb-R58M12345-AbCdEf._adb-tls-connect._tcp", true)]
+    [InlineData("adb-R58M12345-AbCdEf._adb._tcp", true)]
+    [InlineData("R58M12345XY", false)]
+    [InlineData("0123456789ABCDEF", false)]
+    [InlineData("emulator-5554", false)]
+    public void NetworkSerialsAreTold(string serial, bool network) => Assert.Equal(network, AgentConfig.IsNetworkSerial(serial));
+
+    [Theory]
+    [InlineData("192.168.1.20:41000")]
+    [InlineData("adb-R58M12345-AbCdEf._adb-tls-connect._tcp")]
+    public void ANetworkDeviceIsUsedOnlyWhenPhoneToUseNamesExactlyIt(string network)
+    {
+        Assert.False(With(null).UsesUsbDevice(network));
+        Assert.False(With("").UsesUsbDevice(network));
+        Assert.False(With("R58M12345XY").UsesUsbDevice(network));
+        Assert.False(With(null, "R58M12345XY").UsesUsbDevice(network)); // the same phone, ignored under its USB serial
+        Assert.False(With(network.Replace("41000", "41001").Replace("AbCdEf", "ZzZzZz")).UsesUsbDevice(network)); // a new port or name
+        Assert.False(With(network + " ").UsesUsbDevice(network));
+        Assert.True(With(network).UsesUsbDevice(network));
+        Assert.False(With(network, network).UsesUsbDevice(network)); // ignored wins
+    }
+
+    [Fact]
+    public void UsbPhonesAreUsedAsBefore()
+    {
+        Assert.True(With(null).UsesUsbDevice("R58M12345XY"));
+        Assert.True(With("").UsesUsbDevice("R58M12345XY"));
+        Assert.True(With("R58M12345XY").UsesUsbDevice("R58M12345XY"));
+        Assert.False(With("OTHER").UsesUsbDevice("R58M12345XY"));
+        Assert.False(With(null, "R58M12345XY").UsesUsbDevice("R58M12345XY"));
+        Assert.False(With("192.168.1.20:41000").UsesUsbDevice("R58M12345XY"));
+    }
+}

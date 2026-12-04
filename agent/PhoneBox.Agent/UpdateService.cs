@@ -190,7 +190,7 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
             {
                 failed = true;
                 _error = "The phone app was not updated. "
-                    + (adb.UsbProblem ?? "Connect the phone over USB with USB debugging on, then try again.");
+                    + (adb.UsbProblem ?? "Connect the phone over USB, or choose its Wi-Fi ADB address under Phone to use (a phone over Wi-Fi is used only when it is picked there), then try again.");
                 log.LogWarning("{Msg}", _error);
             }
             if (s.AgentUpdate && CanUpdateAgent && !(automatic && RunningInBundle && _bundleFailedVersion is { } failed1 && failed1 == _latest?.Version))
@@ -298,7 +298,9 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         var targets = PhoneTargets(connected, appCurrent, retry);
         // the phones that "Phone to use" leaves out are not updated: name them, so the log says why
         foreach (var other in adb.AllDevices.Except(connected).Where(d => !cfg.Get().IgnoredDeviceSerials.Contains(d, StringComparer.Ordinal)))
-            SkipOnce(other, "Settings › Phone connection › Phone to use names another phone");
+            SkipOnce(other, AgentConfig.IsNetworkSerial(other)
+                ? "it is connected over the network, and Settings › Phone connection › Phone to use does not name it"
+                : "Settings › Phone connection › Phone to use names another phone");
         var attempted = new HashSet<string>();
         var updated = 0;
         var withoutApp = new List<string>();
