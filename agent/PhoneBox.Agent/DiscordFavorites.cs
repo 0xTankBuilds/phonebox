@@ -55,17 +55,20 @@ public static class DiscordFavorites
     /// <summary>
     /// The voice channels to read people for in one pass, at most <see cref="MaxRooms"/>, so watching adds no Discord
     /// load, it only spreads the same reads over more channels. The servers open on a phone (<paramref name="watched"/>)
-    /// come first, the channels read longest ago (or never) before the others, so a big server is covered in turns; the
-    /// favourites (<see cref="WantedRooms"/>) fill what is left.
+    /// come first, the channels asked for longest ago (or never) before the others, so a big server is covered in turns;
+    /// the favourites (<see cref="WantedRooms"/>) fill what is left. The order goes by when a channel was asked
+    /// (<paramref name="asked"/>), answered or not: one that times out goes to the back instead of starting, and
+    /// ending, every pass.
     /// </summary>
     public static List<DiscordChannel> RoomsToRead(AgentConfig cfg, IReadOnlyCollection<DiscordChannel> known,
-        IReadOnlyCollection<string> watched, IReadOnlyDictionary<string, RoomRead> rooms)
+        IReadOnlyCollection<string> watched, IReadOnlyDictionary<string, long> asked)
     {
-        var open = ChannelsShown(cfg)
-            ? known.Where(c => c.GuildId is { } g && watched.Contains(g)).Select((c, i) => (c, i))
-                .OrderBy(x => rooms.TryGetValue(x.c.Id, out var r) ? r.At : long.MinValue).ThenBy(x => x.i).Select(x => x.c)
-            : [];
-        return [.. open.Concat(WantedRooms(cfg, known)).DistinctBy(c => c.Id).Take(MaxRooms)];
+        // asked longest ago (or never) first, otherwise in their own order
+        IEnumerable<DiscordChannel> ByAsked(IEnumerable<DiscordChannel> list) => list.Select((c, i) => (c, i))
+            .OrderBy(x => asked.TryGetValue(x.c.Id, out var at) ? at : long.MinValue).ThenBy(x => x.i).Select(x => x.c);
+        var open = ChannelsShown(cfg) ? ByAsked(known.Where(c => c.GuildId is { } g && watched.Contains(g))) : [];
+        // the favourites take turns the same way, or one that never answers would start, and end, every pass
+        return [.. open.Concat(ByAsked(WantedRooms(cfg, known))).DistinctBy(c => c.Id).Take(MaxRooms)];
     }
 
     /// <summary>The channels whose people the phone may see: every channel of a watched server, and the favourites.</summary>
@@ -79,16 +82,17 @@ public static class DiscordFavorites
     public const long RoomStaleMs = 60_000;
 
     /// <summary>
-    /// Keeps what a pass found: the channels Discord answered for get their people (or nobody) and the time; the others
-    /// keep their last read until it is stale. Channels no longer shown are forgotten.
+    /// Keeps what a pass found: the channels Discord answered for get their people (or nobody) and when that answer came,
+    /// not when the pass ended, so a slow pass does not make its first answers look newer; the others keep their last
+    /// read until it is stale. Channels no longer shown, and answers already stale, are dropped.
     /// </summary>
     public static Dictionary<string, RoomRead> MergeRooms(IReadOnlyDictionary<string, RoomRead> before,
-        IReadOnlyDictionary<string, IReadOnlyList<DiscordMember>> found, IEnumerable<string> answered, IReadOnlySet<string> shown, long now)
+        IReadOnlyDictionary<string, IReadOnlyList<DiscordMember>> found, IReadOnlyDictionary<string, long> answered, IReadOnlySet<string> shown, long now)
     {
-        var next = before.Where(kv => shown.Contains(kv.Key) && now - kv.Value.At <= RoomStaleMs).ToDictionary();
-        foreach (var id in answered.Where(shown.Contains))
-            next[id] = new(found.TryGetValue(id, out var p) ? p : [], now);
-        return next;
+        var next = before.Where(kv => shown.Contains(kv.Key)).ToDictionary();
+        foreach (var (id, at) in answered.Where(kv => shown.Contains(kv.Key)))
+            if (!next.TryGetValue(id, out var old) || old.At <= at) next[id] = new(found.TryGetValue(id, out var p) ? p : [], at);
+        return next.Where(kv => now - kv.Value.At <= RoomStaleMs).ToDictionary();
     }
 
     /// <summary>

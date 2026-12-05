@@ -214,7 +214,7 @@ public sealed partial class DiscordMonitor(ConfigStore config, ILogger<DiscordMo
         _io = io;
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var reader = Task.Run(() => ReadLoop(io, stop.Token), CancellationToken.None);
-        Task<(IReadOnlyDictionary<string, IReadOnlyList<DiscordMember>>, IReadOnlyCollection<string>)>? roomsTask = null; // reads beside the loop, so a slow answer never holds up mute or deafen
+        Task<RoomsPass>? roomsTask = null; // reads beside the loop, so a slow answer never holds up mute or deafen
         try
         {
             _snap = Empty("Waiting for you to approve PhoneBox in Discord…");
@@ -230,6 +230,7 @@ public sealed partial class DiscordMonitor(ConfigStore config, ILogger<DiscordMo
             var channelsAt = DateTime.MinValue;
             var channelsEvery = TimeSpan.Zero;
             var rooms = new Dictionary<string, DiscordFavorites.RoomRead>(); // favourite and watched voice channels: who is in them, and when that was read
+            var roomAsked = new Dictionary<string, long>(); // the same channels: when each was last asked for, answered or not (the read order)
             _watched.Clear(); // ids from before a reconnect may name servers Discord no longer lists
             long roomsAt = 0; // when the last read was started
             string? speakingFor = null;
@@ -256,16 +257,17 @@ public sealed partial class DiscordMonitor(ConfigStore config, ILogger<DiscordMo
                 var watched = WatchedGuilds();
                 // only what is wanted right now: a favourite removed or a server closed since the read started shows nobody any more
                 var show = DiscordFavorites.RoomsShown(config.Get(), known, watched);
-                IReadOnlyDictionary<string, IReadOnlyList<DiscordMember>> found = NoRooms;
-                IReadOnlyCollection<string> answered = [];
+                var pass = NoPass;
                 if (roomsTask is { IsCompleted: true })
                 {
-                    if (roomsTask.IsCompletedSuccessfully) (found, answered) = await roomsTask;
+                    if (roomsTask.IsCompletedSuccessfully) pass = await roomsTask;
                     roomsTask = null;
                 }
                 // every pass, also without new reads: forgets closed servers and reads gone stale
-                rooms = DiscordFavorites.MergeRooms(rooms, found, answered, show, Environment.TickCount64);
-                var wanted = DiscordFavorites.RoomsToRead(config.Get(), known, watched, rooms);
+                rooms = DiscordFavorites.MergeRooms(rooms, pass.Found, pass.Answered, show, Environment.TickCount64);
+                foreach (var (id, at) in pass.Asked) roomAsked[id] = at;
+                foreach (var id in roomAsked.Keys.Where(id => !show.Contains(id)).ToList()) roomAsked.Remove(id);
+                var wanted = DiscordFavorites.RoomsToRead(config.Get(), known, watched, roomAsked);
                 if (wanted.Count > 0 && roomsTask is null && (roomsAt == 0 || Environment.TickCount64 - roomsAt > 10_000))
                 {
                     roomsAt = Environment.TickCount64;
@@ -615,20 +617,24 @@ public sealed partial class DiscordMonitor(ConfigStore config, ILogger<DiscordMo
     /// the next pass, and when Discord is slow to answer the pass ends there instead of asking for the others too. Each
     /// one is asked for only while it is still wanted: the widget's page or option may be turned off during a pass.
     /// </summary>
-    /// <param name="answered">Gets every channel Discord answered for, empty ones too, so an emptied channel stops showing people.</param>
+    /// <param name="answered">Gets every channel Discord answered for, empty ones too, so an emptied channel stops showing
+    /// people, with when its answer came (<see cref="Environment.TickCount64"/>): what it shows is that old, however long the pass.</param>
+    /// <param name="asked">Gets every channel asked for and when, answered or not, so one that times out or is refused goes
+    /// to the back of the next pass instead of starting it again (<see cref="DiscordFavorites.RoomsToRead"/>).</param>
     internal async Task<Dictionary<string, IReadOnlyList<DiscordMember>>> ReadRooms(IReadOnlyList<DiscordChannel> wanted, CancellationToken ct, TimeSpan? wait = null,
-        Func<string, bool>? stillWanted = null, ICollection<string>? answered = null)
+        Func<string, bool>? stillWanted = null, IDictionary<string, long>? answered = null, IDictionary<string, long>? asked = null)
     {
         var rooms = new Dictionary<string, IReadOnlyList<DiscordMember>>();
         foreach (var c in wanted)
         {
             if (ct.IsCancellationRequested) break;
             if (stillWanted?.Invoke(c.Id) == false) continue;
+            if (asked is not null) asked[c.Id] = Environment.TickCount64;
             try
             {
                 var people = MembersOf((await Request("GET_CHANNEL", new JsonObject { ["channel_id"] = c.Id }, null, ct, wait ?? RoomWait))?["voice_states"]);
                 if (people.Count > 0) rooms[c.Id] = people;
-                answered?.Add(c.Id);
+                if (answered is not null) answered[c.Id] = Environment.TickCount64;
             }
             catch (TimeoutException) { break; }
             catch (Exception ex) when (ex is not OperationCanceledException) { log.LogDebug("discord: people in {Channel}: {Msg}", c.Id, ex.Message); }

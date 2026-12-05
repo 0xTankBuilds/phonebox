@@ -30,8 +30,9 @@ public sealed class DiscordWatchTests : IDisposable
     private static readonly Dictionary<string, DiscordFavorites.RoomRead> NoReads = [];
     private static DiscordMember Person(string name) => new(name, name, false, false, null);
 
+    // when each channel was last asked for: here the time of its read
     private static string[] ToRead(ConfigStore cfg, IReadOnlyCollection<DiscordChannel> known, string[] watched, IReadOnlyDictionary<string, DiscordFavorites.RoomRead>? reads = null) =>
-        [.. DiscordFavorites.RoomsToRead(cfg.Get(), known, watched, reads ?? NoReads).Select(c => c.Id)];
+        [.. DiscordFavorites.RoomsToRead(cfg.Get(), known, watched, (reads ?? NoReads).ToDictionary(kv => kv.Key, kv => kv.Value.At)).Select(c => c.Id)];
 
     // ---- which channels a pass reads ----
 
@@ -87,7 +88,7 @@ public sealed class DiscordWatchTests : IDisposable
             ["b"] = new([Person("Linus")], 1000),
         };
         var found = new Dictionary<string, IReadOnlyList<DiscordMember>> { ["c"] = [Person("Grace")] };
-        var after = DiscordFavorites.MergeRooms(before, found, ["a", "c"], new HashSet<string> { "a", "b", "c" }, 2000);
+        var after = DiscordFavorites.MergeRooms(before, found, new Dictionary<string, long> { ["a"] = 2000, ["c"] = 2000 }, new HashSet<string> { "a", "b", "c" }, 2000);
         Assert.Empty(after["a"].People);
         Assert.Equal(2000, after["a"].At);
         Assert.Equal("Linus", Assert.Single(after["b"].People).Name);
@@ -103,9 +104,51 @@ public sealed class DiscordWatchTests : IDisposable
             ["old"] = new([Person("Linus")], 1000),
             ["fresh"] = new([Person("Grace")], 1000 + DiscordFavorites.RoomStaleMs),
         };
-        var after = DiscordFavorites.MergeRooms(before, new Dictionary<string, IReadOnlyList<DiscordMember>>(), [],
+        var after = DiscordFavorites.MergeRooms(before, new Dictionary<string, IReadOnlyList<DiscordMember>>(), new Dictionary<string, long>(),
             new HashSet<string> { "old", "fresh" }, 1001 + DiscordFavorites.RoomStaleMs);
         Assert.Equal(["fresh"], after.Keys);
+    }
+
+    [Fact]
+    public void A_read_counts_from_when_its_answer_came_not_from_when_a_slow_pass_ended()
+    {
+        // a pass that took 40 s: "a" answered at its start, "b" at its end
+        var found = new Dictionary<string, IReadOnlyList<DiscordMember>> { ["a"] = [Person("Ada")], ["b"] = [Person("Linus")] };
+        var answered = new Dictionary<string, long> { ["a"] = 1000, ["b"] = 41_000 };
+        var shown = new HashSet<string> { "a", "b" };
+        var after = DiscordFavorites.MergeRooms(NoReads, found, answered, shown, 41_000);
+        Assert.Equal(1000, after["a"].At);
+        // a minute after its answer, not after the pass, "a" is dropped
+        Assert.Equal(["b"], DiscordFavorites.MergeRooms(after, new Dictionary<string, IReadOnlyList<DiscordMember>>(), new Dictionary<string, long>(), shown, 1001 + DiscordFavorites.RoomStaleMs).Keys);
+        // an answer older than one already kept does not replace it
+        Assert.Equal(41_000, DiscordFavorites.MergeRooms(after, new Dictionary<string, IReadOnlyList<DiscordMember>> { ["b"] = [] }, new Dictionary<string, long> { ["b"] = 500 }, shown, 41_000)["b"].At);
+    }
+
+    [Fact]
+    public void A_channel_that_never_answers_goes_to_the_back_and_the_others_are_still_read()
+    {
+        var cfg = Config(options: new { favChannels = new[] { "20001" } });
+        var known = Server("10", 25).Concat(Server("20", 1)).ToArray();
+        // the first pass asked 10001..10020; 10001 timed out (asked, never answered), so nothing was read
+        var asked = known.Take(20).ToDictionary(c => c.Id, _ => 1000L);
+        var next = DiscordFavorites.RoomsToRead(cfg.Get(), known, ["10"], asked).Select(c => c.Id).ToArray();
+        Assert.Equal(DiscordFavorites.MaxRooms, next.Length);
+        Assert.Equal(Server("10", 5, from: 21).Select(c => c.Id), next.Take(5)); // never asked: first
+        Assert.DoesNotContain("10001", next.Take(5));
+        // and with only the one that times out asked, it is last of the open server, behind every other channel
+        var once = DiscordFavorites.RoomsToRead(cfg.Get(), known, ["10"], new Dictionary<string, long> { ["10001"] = 1000 }).Select(c => c.Id).ToArray();
+        Assert.Equal("10002", once[0]);
+        Assert.DoesNotContain("10001", once); // 24 others and the cap of 20: it waits a turn
+    }
+
+    [Fact]
+    public void A_favourite_that_never_answers_goes_to_the_back_too()
+    {
+        // no server watched: only the favourites are read, and 20001 timed out on the last pass
+        var cfg = Config(options: new { favChannels = new[] { "20001", "20002" } });
+        var known = Server("20", 2);
+        var next = DiscordFavorites.RoomsToRead(cfg.Get(), known, [], new Dictionary<string, long> { ["20001"] = 1000 }).Select(c => c.Id).ToArray();
+        Assert.Equal(["20002", "20001"], next);
     }
 
     // ---- what the phone may ask for ----
@@ -143,6 +186,22 @@ public sealed class DiscordWatchTests : IDisposable
         Assert.Equal(["10", "20"], monitor.WatchedGuilds(now: span).Order());
         Assert.Equal(["20"], monitor.WatchedGuilds(now: span + 1));
         Assert.Empty(monitor.WatchedGuilds(now: 2 * span));
+    }
+
+    [Fact]
+    public async Task Phones_asking_at_the_same_time_cannot_watch_more_than_the_cap()
+    {
+        var listed = Enumerable.Range(1, DiscordMonitor.MaxWatched * 4).Select(i => Room("c" + i, i.ToString())).ToArray();
+        var monitor = Monitor(Config(), listed);
+        using var go = new ManualResetEventSlim();
+        var phones = Enumerable.Range(0, 8).Select(p => Task.Run(() =>
+        {
+            go.Wait();
+            for (var i = 0; i < 50; i++) monitor.Watch([listed[(p * 5 + i) % listed.Length].GuildId], now: 0);
+        })).ToArray();
+        go.Set();
+        await Task.WhenAll(phones);
+        Assert.Equal(DiscordMonitor.MaxWatched, monitor.WatchedGuilds(now: 0).Count);
     }
 
     [Fact]

@@ -14,7 +14,12 @@ public sealed partial class DiscordMonitor
     internal const int MaxWatched = 10;
 
     private readonly ConcurrentDictionary<string, long> _watched = new(); // server id -> until when (Environment.TickCount64)
-    private static readonly IReadOnlyDictionary<string, IReadOnlyList<DiscordMember>> NoRooms = new Dictionary<string, IReadOnlyList<DiscordMember>>();
+    private readonly Lock _watchLock = new(); // the cap check and the add are one step: two phones at once cannot pass it together
+
+    /// <summary>What one read pass found: people per channel, when each answer came, and when each channel was asked.</summary>
+    private sealed record RoomsPass(IReadOnlyDictionary<string, IReadOnlyList<DiscordMember>> Found,
+        IReadOnlyDictionary<string, long> Answered, IReadOnlyDictionary<string, long> Asked);
+    private static readonly RoomsPass NoPass = new(new Dictionary<string, IReadOnlyList<DiscordMember>>(), new Dictionary<string, long>(), new Dictionary<string, long>());
 
     /// <summary>
     /// The phone has these servers open. Only ids the agent itself listed count, and only while a Discord widget on an
@@ -27,14 +32,17 @@ public sealed partial class DiscordMonitor
         var cfg = config.Get();
         if (!cfg.Discord.Enabled || !DiscordFavorites.ChannelsShown(cfg)) return [];
         var at = now ?? Environment.TickCount64;
-        Prune(at);
         List<string> taken = [];
-        foreach (var id in guilds.Where(DiscordFavorites.IsId).Select(id => id!).Distinct())
+        lock (_watchLock)
         {
-            if (!Knows("guild", id)) continue;
-            if (!_watched.ContainsKey(id) && _watched.Count >= MaxWatched) continue;
-            _watched[id] = at + (long)WatchFor.TotalMilliseconds;
-            taken.Add(id);
+            Prune(at);
+            foreach (var id in guilds.Where(DiscordFavorites.IsId).Select(id => id!).Distinct())
+            {
+                if (!Knows("guild", id)) continue;
+                if (!_watched.ContainsKey(id) && _watched.Count >= MaxWatched) continue;
+                _watched[id] = at + (long)WatchFor.TotalMilliseconds;
+                taken.Add(id);
+            }
         }
         return taken;
     }
@@ -53,12 +61,11 @@ public sealed partial class DiscordMonitor
     }
 
     /// <summary>One pass of <see cref="ReadRooms"/> for the loop: a channel is still asked for only while it is still to be shown.</summary>
-    private async Task<(IReadOnlyDictionary<string, IReadOnlyList<DiscordMember>>, IReadOnlyCollection<string>)> ReadRoomsPass(
-        IReadOnlyList<DiscordChannel> wanted, IReadOnlyCollection<DiscordChannel> known, CancellationToken ct)
+    private async Task<RoomsPass> ReadRoomsPass(IReadOnlyList<DiscordChannel> wanted, IReadOnlyCollection<DiscordChannel> known, CancellationToken ct)
     {
-        var answered = new List<string>();
-        var found = await ReadRooms(wanted, ct, answered: answered,
+        Dictionary<string, long> answered = [], asked = [];
+        var found = await ReadRooms(wanted, ct, answered: answered, asked: asked,
             stillWanted: id => DiscordFavorites.RoomsShown(config.Get(), known, WatchedGuilds()).Contains(id));
-        return (found, answered);
+        return new(found, answered, asked);
     }
 }

@@ -129,8 +129,8 @@ The agent also reads **who is in the voice channels** of the servers you have op
 most 20 channels every 10 seconds, in this order:
 
 1. The channels of the servers unfolded in the list, or of the server chosen in **Side by side**. These go first. A big
-   server is read in turns, the channels read longest ago first: with 60 voice channels each one is read every
-   30 seconds.
+   server is read in turns, the channels asked for longest ago first: with 60 voice channels each one is read every
+   30 seconds. A channel Discord does not answer waits its turn like the others, so it cannot hold up the rest.
 2. The starred channels, then the channels of favourite servers without a starred one, in what is left of the 20.
 
 For a favourite, the names show under the channel (in **Side by side**, how many are in it). For a channel of a server
