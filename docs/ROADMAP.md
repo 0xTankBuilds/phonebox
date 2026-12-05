@@ -37,6 +37,10 @@ people who proposed or prototyped something are credited in the [changelog](../C
 
 ## Contributions in progress
 
+- **Pet widget** ([#1292](https://github.com/ersinkoc/phonebox/issues/1292)): an animated companion whose face reacts
+  to what the panel already knows (a waiting session, failing CI, a hot computer, music), with no new agent routes;
+  then synthesized sounds, off by default and quiet on the night screen. Talking to it through an AI CLI is a separate, later
+  decision.
 - **Phone app updates over the paired Wi-Fi link** ([#1274](https://github.com/ersinkoc/phonebox/issues/1274),
   [#1277](https://github.com/ersinkoc/phonebox/pull/1277)): for phones whose USB port only charges, "tap to update"
   gets the release APK the agent verified (SHA256SUMS) over the paired link and hands it to Android's installer. Waiting
