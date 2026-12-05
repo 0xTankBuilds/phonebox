@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Discord** widget: the voice channels of a server open on screen (unfolded in the list, or chosen in Side by side)
+  show how many people are in them, not only favourites, and the server's 🔊 total counts them too. The panel names
+  the open servers (ids only) and the agent reads their channels for 30 s after the last call, at most 10 servers,
+  within the same 20 reads every 10 s as the favourites; only the counts reach the phone, and nothing is stored
+  (#1163, #1280, by [HighWolf](https://github.com/HighWolf)).
 - Wallpaper: a phone that starts before it can reach the computer (on Wi-Fi, often) shows the wallpaper once it can,
   instead of a black background until the picture is changed. The panel loads the picture first, draws it once it
   arrived, and tries again after 5 seconds, then later each time, up to every 5 minutes (#1266, report by

@@ -1377,6 +1377,9 @@ html.beat-4 .obs-pill.on .obs-led { box-shadow: 0 0 34px rgba(239, 68, 68, .9); 
 .dcf-chan .ico { width: 20px; height: 20px; flex: none; opacity: .8; }
 .dcf-chan.cur, .dcf-srv.cur { background: #5865f2; border-color: #5865f2; color: #fff; font-weight: 600; }
 .dcf-chan.busy { opacity: .55; }
+.dcf-chan .dc-count { margin-inline-start: auto; flex: none; color: #3ba55d; font-size: .75em; font-weight: 600; }
+.dcf-chan.cur .dc-count { color: #fff; }
+.dc-chan .dc-count { color: #3ba55d; font-size: .85em; font-weight: 600; }
 .dcf-chan:active, .dcf-srv:active { transform: scale(.97); }
 /* focus layout: the Screen share and Chat tabs */
 .dcf-calls.many { gap: clamp(6px, 2cqw, 18px); }

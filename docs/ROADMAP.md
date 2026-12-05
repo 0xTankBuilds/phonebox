@@ -54,10 +54,6 @@ people who proposed or prototyped something are credited in the [changelog](../C
   the Synced lyrics widget translates the current song on a tap, through a LibreTranslate URL (and optional key) set
   in the agent's settings. Off while no URL is set; only the lyric lines and the target language are sent, https or
   a private address only; the key never reaches the phone. Follows #1195, which used Google's keyless web endpoint.
-- **Discord voice channel counts for the server on screen** ([#1163](https://github.com/ersinkoc/phonebox/issues/1163)):
-  while a Discord widget shows a server's channels, the panel names the servers on screen (ids only) and the agent
-  reads who is in their voice channels for 30 s after the last call, at most 10 servers and 20 channels every 10 s,
-  within the request budget of #1168. Counts only for servers that aren't favourites, nothing stored.
 - **Several Claude Code accounts** ([#538](https://github.com/ersinkoc/phonebox/issues/538)): an opt-in list of extra
   Claude Code folders (`claude.extraCredentialDirs`, `{ label, dir }`), each with its own quota card as
   `claude@<label>`, read-only tokens and no fallback to another account. In three pull requests: the setting and the

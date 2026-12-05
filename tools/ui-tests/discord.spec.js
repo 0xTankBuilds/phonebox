@@ -577,6 +577,8 @@ test('the ring moves without redrawing the widget, so avatars and server icons d
   await show(page);
   const ada = page.locator('.dc-member', { hasText: 'Ada' });
   await expect(ada).toBeVisible();
+  // the server you are in starts unfolded, so how many are in its other channel comes in a moment later (a real redraw)
+  await expect(page.locator('.w-discord .dc-chan', { hasText: 'Lounge' }).locator('.dc-count')).toHaveText('👥 2');
   await page.locator('.w-discord .dc-ico').evaluateAll((icons) => icons.forEach((i) => { i.__kept = true; }));
   await expect(ada).toHaveClass(/speaking/, { timeout: 5000 });
   await expect(ada).not.toHaveClass(/speaking/, { timeout: 5000 });
@@ -606,4 +608,41 @@ test('a large widget has larger buttons, names and avatars; a usual one keeps it
   // the buttons never push the top row wider than the widget
   const top = await page.locator('.w-discord .dc-top').evaluate((e) => e.scrollWidth - e.clientWidth);
   expect(top).toBeLessThanOrEqual(0);
+});
+
+test('an unfolded server shows how many are in its voice channels, never who, until it is folded', async ({ page }) => {
+  // the demo answers inside the page, so the requests are seen by wrapping fetch (as show's counting does)
+  await page.addInitScript(() => {
+    window.__dcWatched = [];
+    const wrap = () => {
+      const f = window.fetch;
+      if (!f || f.__watch) return;
+      const g = (input, init) => {
+        const url = typeof input === 'string' ? input : input.url;
+        if (url.includes('/api/discord/watch')) window.__dcWatched.push(new URL(url, location.href).searchParams.get('guilds'));
+        return f(input, init);
+      };
+      g.__watch = true;
+      window.fetch = g;
+    };
+    setInterval(wrap, 10);
+  });
+  await page.clock.install(); // the agent forgets a server 30 s after the phone last named it: fast-forwarded below
+  await show(page);
+  const work = page.locator('.w-discord .dc-server', { hasText: 'Work' });
+  const count = page.locator('.w-discord .dc-chan', { hasText: 'Stand-up' }).locator('.dc-count');
+  await expect(work).toBeVisible();
+  await expect(work).not.toContainText('🔊 1');
+  await work.click();
+  await expect(count).toHaveText('👥 1');
+  await expect(count).toHaveAttribute('aria-label', '1 in the channel');
+  await expect(work).toContainText('🔊 1');
+  await expect(page.locator('.w-discord .dc-person', { hasText: 'Margaret' })).toHaveCount(0); // a number, never names
+  // only server ids go to the agent: the one you are in (unfolded on its own) and the one just unfolded
+  expect((await page.evaluate(() => window.__dcWatched)).at(-1)).toBe('g1,g2');
+  // folded: the phone stops naming it, and once the agent lets it go the server shows nobody in voice
+  await work.click();
+  await expect(count).toHaveCount(0);
+  await page.clock.fastForward(31000);
+  await expect(work).not.toContainText('🔊 1');
 });

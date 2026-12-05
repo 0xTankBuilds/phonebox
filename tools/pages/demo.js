@@ -369,7 +369,10 @@
   let muteKeys = ['mute']; // ids of the shortcuts whose command is builtin:mute; their state is the computer's
 
   // made-up OBS: streaming for a while, buttons and scenes work
-  const dc = { muted: false, deaf: false, in: 'c1', sharing: null, chatIn: null, chatSeen: false, noteAt: now() - 60000 }; // a fixed time, as the agent's notifications have
+  const dc = { muted: false, deaf: false, in: 'c1', sharing: null, chatIn: null, chatSeen: false, noteAt: now() - 60000, watched: {} }; // a fixed time, as the agent's notifications have
+  // servers a widget shows the channels of, until when (DiscordMonitor.Watch): their channels are "read" too, and
+  // the phone gets only how many are in one unless it is a favourite (DiscordFavorites.Shown)
+  const dcWatched = (c, gid) => (dc.watched[gid] || 0) > now() && shownWidgets(c).some((w) => w.type === 'discord' && w.options?.channels !== false);
   const obs = { streamingSince: now() - 754e3, recordingSince: 0, paused: false, scene: 'Desk', mic: false };
   function obsState() {
     return { enabled: true, control: true, snapshot: {
@@ -926,17 +929,20 @@
     if (path === '/api/obs') { const c = await config(); return json({ ...obsState(), enabled: c.obs?.enabled !== false, control: widgets(c).some((w) => w.type === 'obs' && w.options?.control === true) }); }
     if (path === '/api/discord') {
       const c = await config();
-      // who is in Lounge: only when a widget that shows channels wants it, as the agent does (DiscordFavorites.WantedRooms)
+      // who is in Lounge: only when a widget that shows channels wants it, as the agent does (DiscordFavorites.WantedRooms);
+      // with its server only open on the phone, just how many
       const lounge = shownWidgets(c).some((w) => w.type === 'discord' && w.options?.channels !== false
         && ((w.options?.favChannels || []).includes('c3') || ((w.options?.favGuilds || []).includes('g1') && !(w.options?.favChannels || []).includes('c1'))));
+      const loungeCount = !lounge && dcWatched(c, 'g1') ? 2 : null;
+      const standupCount = dcWatched(c, 'g2') ? 1 : null;
       if (!dcOn(c)) return json({ enabled: false, share: false, shareState: false, chat: false, chatTab: false, chatUnread: false, control: false, joinControl: false, widgetControl: false, chatControl: false, snapshot: null });
       return json({ enabled: true, share: dcShare(c), shareState: dcShareState(c), chat: dcChat(c), chatTab: dcChatTab(c), chatUnread: dcChat(c) && !dc.chatSeen, control: dcVoice(c), joinControl: dcVoice(c, 'join'), widgetControl: dcControl(c), chatControl: dcChatOpen(c), snapshot: {
         connected: true, error: null, user: 'demo', muted: dc.muted, deafened: dc.deaf, channelId: dc.in, channelName: dc.in ? 'Game night' : null, channelKind: dc.in ? 'voice' : null,
         inputMode: dc.ptt ? 'PUSH_TO_TALK' : 'VOICE_ACTIVITY', pttKey: true,
         members: dc.in ? [{ id: '1', name: 'demo', muted: dc.muted, deafened: dc.deaf }, { id: '2', name: 'Ada', muted: false, deafened: false, speaking: Math.floor(now() / 1500) % 2 === 0 }, { id: '3', name: 'Linus', muted: true, deafened: false }] : [],
         channels: [{ id: 'c1', name: 'Game night', guild: 'Friends', guildId: 'g1' }, { id: 'c3', name: 'Lounge', guild: 'Friends', guildId: 'g1',
-          people: lounge ? [{ id: '4', name: 'Grace', muted: false, deafened: false }, { id: '5', name: 'Alan', muted: true, deafened: false }] : null },
-          { id: 'c2', name: 'Stand-up', guild: 'Work', guildId: 'g2' }],
+          people: lounge ? [{ id: '4', name: 'Grace', muted: false, deafened: false }, { id: '5', name: 'Alan', muted: true, deafened: false }] : null, count: loungeCount },
+          { id: 'c2', name: 'Stand-up', guild: 'Work', guildId: 'g2', count: standupCount }],
         notifications: dcNotes(c) ? [{ ts: dc.noteAt, title: 'Ada', body: dcNoteText(c) ? 'are you joining?' : '' }, { ts: dc.noteAt - 45e3, title: 'Linus (#general, Friends)', body: dcNoteText(c) ? '@demo ready for the review?' : '' }] : [] } });
     }
     if (path === '/api/steam') return json({ enabled: true, snapshot: {
@@ -1079,6 +1085,14 @@
       const letter = ada ? 'A' : 'L', fill = ada ? '#7c3aed' : '#2563eb';
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><rect width="96" height="96" rx="48" fill="${fill}"/><text x="48" y="64" font-family="system-ui,sans-serif" font-size="48" font-weight="700" text-anchor="middle" fill="#fff">${letter}</text></svg>`;
       return new Response(svg, { headers: { 'Content-Type': 'image/svg+xml' } });
+    }
+    if (path === '/api/discord/watch' && method === 'POST') {
+      // like DiscordMonitor.Watch: only listed servers, only while a widget shows channels, for 30 s
+      const c = await config();
+      const ids = (q.get('guilds') || '').split(',').filter((g) => ['g1', 'g2'].includes(g));
+      if (!dcOn(c) || !shownWidgets(c).some((w) => w.type === 'discord' && w.options?.channels !== false)) return json({ watched: [] });
+      for (const g of ids) dc.watched[g] = now() + 30000;
+      return json({ watched: ids });
     }
     if (path === '/api/discord/share') {
       // screen share (off unless discord.screenShare is on): a few running apps; only the game shares directly

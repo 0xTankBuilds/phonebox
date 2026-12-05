@@ -1240,6 +1240,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "w.discord.markRead": "既読にする",
       "w.discord.nextPing": "次の通知",
       "w.discord.unread": "未読 {n} 件",
+      "w.discord.inVoice": "チャンネルに {n} 人",
       "w.discord.clear": "クリア",
       "w.discord.dmCount": "DM {n}"
     },

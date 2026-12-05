@@ -36,6 +36,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "w.discord.markRead": "Mark read",
       "w.discord.nextPing": "Next ping",
       "w.discord.unread": "{n} unread",
+      "w.discord.inVoice": "{n} in the channel",
       "w.discord.clear": "Clear",
       "w.discord.dmCount": "DM {n}"
     }
@@ -620,6 +621,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "w.discord.markRead": "Als gelesen markieren",
       "w.discord.nextPing": "Nächster Hinweis",
       "w.discord.unread": "{n} ungelesen",
+      "w.discord.inVoice": "{n} im Kanal",
       "w.discord.clear": "Leeren",
       "w.discord.dmCount": "DN {n}"
     },
@@ -2399,6 +2401,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "w.discord.markRead": "Marquer comme lu",
       "w.discord.nextPing": "Alerte suivante",
       "w.discord.unread": "{n} non lus",
+      "w.discord.inVoice": "{n} dans le salon",
       "w.discord.clear": "Effacer",
       "w.discord.dmCount": "MP {n}"
     },
@@ -4178,6 +4181,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "w.discord.markRead": "Marcar como leído",
       "w.discord.nextPing": "Siguiente aviso",
       "w.discord.unread": "{n} sin leer",
+      "w.discord.inVoice": "{n} en el canal",
       "w.discord.clear": "Limpiar",
       "w.discord.dmCount": "MD {n}"
     },
@@ -5957,6 +5961,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "w.discord.markRead": "Segna come letto",
       "w.discord.nextPing": "Notifica successiva",
       "w.discord.unread": "{n} non letti",
+      "w.discord.inVoice": "{n} nel canale",
       "w.discord.clear": "Cancella",
       "w.discord.dmCount": "MD {n}"
     },
@@ -7736,6 +7741,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "w.discord.markRead": "Marcar como lido",
       "w.discord.nextPing": "Aviso seguinte",
       "w.discord.unread": "{n} por ler",
+      "w.discord.inVoice": "{n} no canal",
       "w.discord.clear": "Limpar",
       "w.discord.dmCount": "MD {n}"
     },
@@ -9045,6 +9051,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "w.discord.markRead": "Marcar como lido",
       "w.discord.nextPing": "Próximo aviso",
       "w.discord.unread": "{n} não lidas",
+      "w.discord.inVoice": "{n} no canal",
       "w.discord.clear": "Limpar",
       "w.discord.dmCount": "MD {n}",
       "s.pageSwitch.rotation": "Alternar as páginas automaticamente",
@@ -9789,6 +9796,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "w.discord.markRead": "Markeer als gelezen",
       "w.discord.nextPing": "Volgende melding",
       "w.discord.unread": "{n} ongelezen",
+      "w.discord.inVoice": "{n} in het kanaal",
       "w.discord.clear": "Wissen",
       "w.discord.dmCount": "PB {n}"
     },
@@ -11568,6 +11576,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "w.discord.markRead": "Oznacz jako przeczytane",
       "w.discord.nextPing": "Następna wzmianka",
       "w.discord.unread": "{n} nieprzeczyt.",
+      "w.discord.inVoice": "{n} na kanale",
       "w.discord.clear": "Wyczyść",
       "w.discord.dmCount": "PW {n}"
     },
@@ -13347,6 +13356,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "w.discord.markRead": "Отметить прочитанным",
       "w.discord.nextPing": "Следующее уведомление",
       "w.discord.unread": "{n} непрочит.",
+      "w.discord.inVoice": "{n} в канале",
       "w.discord.clear": "Очистить",
       "w.discord.dmCount": "ЛС {n}"
     },
@@ -14773,6 +14783,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "w.discord.markRead": "Σήμανση ως αναγνωσμένο",
       "w.discord.nextPing": "Επόμενη ειδοποίηση",
       "w.discord.unread": "{n} αδιάβαστα",
+      "w.discord.inVoice": "{n} στο κανάλι",
       "w.discord.clear": "Εκκαθάριση",
       "w.discord.dmCount": "Μήν. {n}"
     },
@@ -15358,6 +15369,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "w.discord.markRead": "Đánh dấu đã đọc",
       "w.discord.nextPing": "Thông báo tiếp theo",
       "w.discord.unread": "{n} chưa đọc",
+      "w.discord.inVoice": "{n} trong kênh",
       "w.discord.clear": "Xóa",
       "w.discord.dmCount": "TN {n}"
     },
@@ -16416,6 +16428,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "w.discord.markRead": "标记已读",
       "w.discord.nextPing": "下一条提醒",
       "w.discord.unread": "{n} 条未读",
+      "w.discord.inVoice": "频道中 {n} 人",
       "w.discord.clear": "清除",
       "w.discord.dmCount": "私信 {n}",
       "w.a.deafen": "关闭语音频道声音",
