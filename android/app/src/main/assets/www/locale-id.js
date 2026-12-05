@@ -1683,6 +1683,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Pinned player (blank = Media sources selection)": "Pemain yang ditempel (kosong = pemilihan sumber media)",
       "Planner": "Perencana",
       "Play a sound when a step ends": "Mainkan suara ketika langkah berakhir",
+      "Start each step with a tap": "Mulai setiap langkah dengan ketukan",
       "Focus history": "Riwayat fokus",
       "Finished Pomodoro focus minutes per day over the last seven days.": "Menit fokus Pomodoro yang selesai per hari selama tujuh hari terakhir.",
       "Play configured local sounds through a selected device.": "Mainkan suara lokal yang dikonfigurasi melalui peranti yang dipilih.",

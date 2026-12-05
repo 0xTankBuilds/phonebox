@@ -1683,6 +1683,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Pinned player (blank = Media sources selection)": "पिन्ड प्लेयर (खाली = मीडिया स्रोत चयन)",
       "Planner": "प्लानर",
       "Play a sound when a step ends": "जब एक चरण समाप्त हो तो ध्वनि बजाएँ",
+      "Start each step with a tap": "हर चरण टैप करके शुरू करें",
       "Focus history": "फ़ोकस इतिहास",
       "Finished Pomodoro focus minutes per day over the last seven days.": "पिछले सात दिनों में हर दिन पूरे किए गए Pomodoro फ़ोकस मिनट।",
       "Play configured local sounds through a selected device.": "चुने गए उपकरण के द्वारा कॉन्फ़िगर स्थानीय ध्वनि बजाएँ. Name",

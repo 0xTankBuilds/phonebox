@@ -346,3 +346,75 @@ test('Pomodoro widgets with the same sequence share one timer across pages, and 
   await expect(page.locator('.page').nth(0).locator('.w-pomodoro .g-val')).toHaveText('24:00');
   await expect(page.locator('.page').nth(0).locator('.w-pomodoro')).not.toHaveClass(/\brun\b/);
 });
+
+// ---- "Start each step with a tap" (#1072): when a step ends the timer waits on the next one until ▶ is tapped
+
+test('with "Start each step with a tap" it waits after focus, break and long break until ▶ starts the next step', async ({ page }) => {
+  const p = await show(page, { focus: 1, break: 1, longEvery: 2, longBreak: 1, tapToStart: true });
+  const time = p.w.locator('.g-val');
+  const waitsOn = async (label) => {
+    await expect(p.label).toHaveText(label);
+    await expect(p.w).not.toHaveClass(/\brun\b/);
+    await expect(time).toHaveText('1:00');
+    await page.clock.fastForward(5 * MIN); // nobody is there: it still waits
+    await expect(p.label).toHaveText(label);
+    await expect(time).toHaveText('1:00');
+    await expect(p.w.getByRole('button', { name: 'Start', exact: true })).toBeVisible();
+  };
+  await p.play();
+  await page.clock.fastForward(MIN + 1500);
+  await expect(page.locator('#toast')).toContainText('Time for a break'); // it still says what comes next
+  await waitsOn('Break');
+  await expect(p.sub.locator('.sr-only')).toHaveText('Sessions completed today: 1');
+  await p.play();
+  await expect(p.w).toHaveClass(/\brun\b/);
+  await page.clock.fastForward(MIN + 1500);
+  await waitsOn('Focus 2/2');
+  await p.play();
+  await page.clock.fastForward(MIN + 1500);
+  await waitsOn('Long break');
+  await p.play();
+  await page.clock.fastForward(MIN + 1500);
+  await waitsOn('Focus 1/2');
+});
+
+test('with "Start each step with a tap" off, the next step starts by itself, as before', async ({ page }) => {
+  const p = await show(page, { focus: 1, break: 1, tapToStart: false });
+  await p.play();
+  await page.clock.fastForward(MIN + 1500);
+  await expect(p.label).toHaveText('Break');
+  await expect(p.w).toHaveClass(/\brun\b/);
+});
+
+test('a step waiting for a tap still waits after the panel restarts', async ({ page }) => {
+  const p = await show(page, { focus: 1, break: 1, tapToStart: true });
+  await p.play();
+  await page.clock.fastForward(MIN + 1500);
+  await expect(p.label).toHaveText('Break');
+  await page.reload();
+  const w = page.locator('.w-pomodoro');
+  await expect(w.locator('.g-label')).toHaveText('Break');
+  await page.clock.fastForward(5 * MIN);
+  await expect(w).not.toHaveClass(/\brun\b/);
+  await expect(w.locator('.g-val')).toHaveText('1:00');
+});
+
+test('a Pomodoro that waits for a tap and one that does not keep their own timers, even with the same sequence', async ({ page }) => {
+  await page.clock.install({ time: NOON });
+  await page.goto('/panel/style.css');
+  await page.evaluate(() => {
+    localStorage.clear();
+    const pomo = (id, x, options) => ({ id, type: 'pomodoro', x, y: 0, w: 6, h: 6, options });
+    localStorage.setItem('pb-demo-config', JSON.stringify({
+      night: { enabled: false }, rules: [], shortcuts: [], display: { idleReturnSec: 0 },
+      pages: [{ id: 'a', title: 'A', widgets: [pomo('auto', 0, { focus: 25, break: 5 }), pomo('tap', 6, { focus: 25, break: 5, tapToStart: true })] }],
+    }));
+  });
+  await page.goto('/panel/');
+  const auto = page.locator('.w-pomodoro').nth(0), tap = page.locator('.w-pomodoro').nth(1);
+  await auto.locator('.pb.main').click();
+  await page.clock.fastForward(MIN);
+  await expect(auto.locator('.g-val')).toHaveText('24:00');
+  await expect(tap).not.toHaveClass(/\brun\b/);
+  await expect(tap.locator('.g-val')).toHaveText('25:00');
+});

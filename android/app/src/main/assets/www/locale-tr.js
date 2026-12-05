@@ -1014,6 +1014,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Pinned player (blank = Media sources selection)": "Bağlanmış oynatıcı (boş = Medya kaynakları seçimi)",
       "Planner": "Planlayıcı",
       "Play a sound when a step ends": "Bir adım bittiğinde bir ses çal",
+      "Start each step with a tap": "Her adımı bir dokunuşla başlat",
       "Focus history": "Odak geçmişi",
       "Finished Pomodoro focus minutes per day over the last seven days.": "Son yedi günde her gün tamamlanan Pomodoro odak dakikaları.",
       "Play configured local sounds through a selected device.": "Seçilen aygıt üzerinden yapılandırılmış yerel sesleri çal.",
