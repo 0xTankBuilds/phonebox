@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Power controls widget: choose which of the sleep, restart and shutdown buttons it shows (part of #1308, request by
+  [muditdua](https://github.com/muditdua)).
+
 ## 0.10.13 — 2026-12-05
 
 **New widget:** OctoPrint printer, in the Web & data category: printers run by OctoPrint (OctoPi) on your network,

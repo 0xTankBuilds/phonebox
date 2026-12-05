@@ -14473,6 +14473,37 @@
     Object.assign(CATALOG[lang], { 'Show media sources': showSources });
   }
 
+  // Power controls: which buttons the widget shows (#1308)
+  const POWER_BUTTONS = {
+    "tr": ["Uyku düğmesini göster", "Yeniden başlatma düğmesini göster", "Kapatma düğmesini göster"],
+    "de": ["Schaltfläche „Energie sparen“ anzeigen", "Schaltfläche „Neu starten“ anzeigen", "Schaltfläche „Herunterfahren“ anzeigen"],
+    "fr": ["Afficher le bouton de mise en veille", "Afficher le bouton de redémarrage", "Afficher le bouton d’arrêt"],
+    "es": ["Mostrar el botón de suspender", "Mostrar el botón de reiniciar", "Mostrar el botón de apagar"],
+    "it": ["Mostra il pulsante di sospensione", "Mostra il pulsante di riavvio", "Mostra il pulsante di arresto"],
+    "pt": ["Mostrar o botão de suspender", "Mostrar o botão de reiniciar", "Mostrar o botão de encerrar"],
+    "pt-BR": ["Mostrar o botão de suspender", "Mostrar o botão de reiniciar", "Mostrar o botão de desligar"],
+    "ro": ["Afișează butonul de repaus", "Afișează butonul de repornire", "Afișează butonul de închidere"],
+    "nl": ["Knop voor slaapstand tonen", "Knop voor opnieuw opstarten tonen", "Knop voor afsluiten tonen"],
+    "pl": ["Pokaż przycisk uśpienia", "Pokaż przycisk ponownego uruchomienia", "Pokaż przycisk wyłączania"],
+    "ru": ["Показывать кнопку сна", "Показывать кнопку перезагрузки", "Показывать кнопку выключения"],
+    "el": ["Εμφάνιση κουμπιού αναστολής", "Εμφάνιση κουμπιού επανεκκίνησης", "Εμφάνιση κουμπιού τερματισμού"],
+    "vi": ["Hiện nút ngủ", "Hiện nút khởi động lại", "Hiện nút tắt máy"],
+    "zh": ["显示睡眠按钮", "显示重启按钮", "显示关机按钮"],
+    "ja": ["スリープボタンを表示", "再起動ボタンを表示", "シャットダウンボタンを表示"],
+    "ko": ["절전 버튼 표시", "다시 시작 버튼 표시", "시스템 종료 버튼 표시"],
+    "id": ["Tampilkan tombol tidur", "Tampilkan tombol mulai ulang", "Tampilkan tombol matikan"],
+    "th": ["แสดงปุ่มสลีป", "แสดงปุ่มรีสตาร์ท", "แสดงปุ่มปิดเครื่อง"],
+    "uk": ["Показувати кнопку сну", "Показувати кнопку перезавантаження", "Показувати кнопку вимкнення"],
+    "hi": ["स्लीप बटन दिखाएँ", "रीस्टार्ट बटन दिखाएँ", "शट डाउन बटन दिखाएँ"],
+    "cs": ["Zobrazit tlačítko režimu spánku", "Zobrazit tlačítko restartování", "Zobrazit tlačítko vypnutí"],
+    "ar": ["إظهار زر السكون", "إظهار زر إعادة التشغيل", "إظهار زر إيقاف التشغيل"],
+    "zh-Hant": ["顯示睡眠按鈕", "顯示重新啟動按鈕", "顯示關機按鈕"],
+  };
+  for (const [lang, [sleep, restart, shutdown]] of Object.entries(POWER_BUTTONS)) {
+    if (!CATALOG[lang]) CATALOG[lang] = {};
+    Object.assign(CATALOG[lang], { 'Show the sleep button': sleep, 'Show the restart button': restart, 'Show the shut down button': shutdown });
+  }
+
   // Microphone and Output selection: every device ticked in "Devices to show" is disconnected (#1234)
   const PICKED_DEVICES_PANEL = {
     tr: "Seçilen cihazların hiçbiri bağlı değil",

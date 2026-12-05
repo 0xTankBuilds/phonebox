@@ -90,6 +90,11 @@ test('push-to-talk releases the microphone after pointer release', async ({ page
   await expect.poll(() => page.evaluate(() => window.controlRequests.includes('end'))).toBe(true);
 });
 
+test('power controls show only the buttons left on', async ({ page }) => {
+  await show(page, 'power-controls', { showRestart: false, showShutdown: false });
+  await expect(page.getByRole('button', { name: /Hold:/ })).toHaveText(['Hold: sleep']);
+});
+
 test('unconfigured power and audio listening remain disabled', async ({ page }) => {
   await show(page, 'power-controls');
   await expect(page.getByRole('button', { name: /Hold:/ })).toHaveCount(3);

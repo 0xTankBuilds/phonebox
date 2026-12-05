@@ -767,7 +767,9 @@ export function registerDeckWidget(type, title, mode = type) {
       else if (mode === 'system') box.append(button(tp('Lock'), () => deckCommand('lock')), button(tp('Display off'), () => deckCommand('monitor-off')));
       else if (mode === 'power') {
         const group = h('div', 'deck-power-grid'); box.append(group);
-        const components = ['sleep', 'restart', 'shutdown'].map(action => { const item = h('div', 'deck-power-item'); group.append(item); return hold(item, o, action); });
+        // each button can be hidden in the widget's options (#1308); a widget saved without them shows all three
+        const shown = ['sleep', 'restart', 'shutdown'].filter(action => o['show' + action[0].toUpperCase() + action.slice(1)] !== false);
+        const components = shown.map(action => { const item = h('div', 'deck-power-item'); group.append(item); return hold(item, o, action); });
         component = { render(data) { components.forEach(c => c.render(data)); }, destroy() { components.forEach(c => c.destroy()); } };
       } else if (mode === 'duck') {
         let enabled = false; const b = button(t('w.enableDucking'), () => deckCommand('duck', { op: enabled ? 'off' : 'on', value: o.level ?? 25 })); box.append(b);
