@@ -363,7 +363,13 @@ W.media = {
         if (m.durMs > 0) {
           bar.setAttribute('aria-valuemax', Math.max(1, Math.round(m.durMs / 1000)));
           bar.setAttribute('aria-disabled', String(!m.canSeek));
-          if (media && !scrub) { ariaSec = Math.floor(nowMs() / 1000); paintAria(nowMs()); }
+          if (media && !scrub) {
+            const pos = nowMs();
+            q('.fill').style.width = (pos / m.durMs) * 100 + '%';
+            q('.m-pos').textContent = fmtTime(pos);
+            ariaSec = Math.floor(pos / 1000);
+            paintAria(pos);
+          }
         } else {
           // no known length (a live stream): no range to move on, and nothing left over from the song before
           bar.setAttribute('aria-valuemax', '0');

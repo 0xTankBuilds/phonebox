@@ -197,6 +197,7 @@ public sealed class MacMediaTests
     }
 
     [Theory]
+    [InlineData("null")]
     [InlineData("[]")]
     [InlineData("{\"kMRMediaRemoteNowPlayingInfoTitle\":42}")]
     [InlineData("not json")]
@@ -417,5 +418,253 @@ public sealed class MacMediaTests
         Assert.Equal("", art);
         Assert.Null(MediaMonitor.ParseMacAppleScript("\n").Item1);
         Assert.Null(MediaMonitor.ParseMacAppleScript("Music\tplaying\tonly\n").Item1);
+    }
+
+    [Fact]
+    public void AdapterJsonHonorsExplicitPlayingFalseEvenWhenPlaybackRateIsPositive()
+    {
+        var monitor = new MediaMonitor(NullLogger<MediaMonitor>.Instance) { AppPosition = _ => null };
+        var t0 = DateTimeOffset.UtcNow;
+        const string playingJson = """{"title":"Track","artist":"Artist","album":"Album","bundleIdentifier":"org.mozilla.firefox","duration":180,"elapsedTime":20,"playbackRate":1,"playing":true}""";
+        const string pausedJson = """{"title":"Track","artist":"Artist","album":"Album","bundleIdentifier":"org.mozilla.firefox","duration":180,"elapsedTime":22,"playbackRate":1,"playing":false}""";
+
+        var first = monitor.ReadMacSystemMedia(playingJson, t0).Item1!;
+        Assert.True(first.Playing);
+        Assert.Equal("Firefox", first.App);
+        Assert.Equal(20_000, first.PosMs);
+
+        var paused = monitor.ReadMacSystemMedia(pausedJson, t0.AddSeconds(2)).Item1!;
+        Assert.False(paused.Playing);
+        Assert.Equal(1.0, paused.PlaybackRate);
+        Assert.Equal(22_000, paused.PosMs);
+
+        var stillPaused = monitor.ReadMacSystemMedia(pausedJson, t0.AddSeconds(5)).Item1!;
+        Assert.False(stillPaused.Playing);
+        Assert.Equal(22_000, stillPaused.PosMs);
+    }
+
+    [Fact]
+    public void AdapterJsonParsesPlayingTrueTimestampArtworkAndParentBundle()
+    {
+        var monitor = new MediaMonitor(NullLogger<MediaMonitor>.Instance) { AppPosition = _ => null };
+        var now = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+        var published = now.AddSeconds(-10).UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'");
+        var png = Convert.ToBase64String([0x89, 0x50, 0x4e, 0x47, 1, 2, 3, 4]);
+        var json = $$"""{"title":"Track","artist":"Artist","album":"Album","parentApplicationBundleIdentifier":"com.spotify.client","duration":240,"elapsedTime":10,"playbackRate":1.5,"playing":true,"timestamp":"{{published}}","uniqueIdentifier":"track-42","artworkData":"{{png}}"}""";
+
+        var snap = monitor.ReadMacSystemMedia(json, now).Item1!;
+        Assert.True(snap.Playing);
+        Assert.Equal("Spotify", snap.App);
+        Assert.Equal(1.5, snap.PlaybackRate);
+        Assert.InRange(snap.PosMs, 24_500, 25_500);
+        Assert.Equal(1, snap.ArtId);
+        Assert.Equal("image/png", monitor.Art?.Mime);
+    }
+
+    [Fact]
+    public void ResolveMacMediaHelperResolvesOnlyCellarSymlinkTargetFromAbsolutePath()
+    {
+        var brewFiles = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "/opt/homebrew/Cellar/nowplaying-cli/2.1.0/share/nowplaying-cli/scripts/mediaremote-mini.pl",
+            "/opt/homebrew/Cellar/nowplaying-cli/2.1.0/lib/nowplaying-cli/MediaRemoteMini.dylib",
+        };
+        var probed = new List<string>();
+        bool Exists(string path) { probed.Add(path); return brewFiles.Contains(path); }
+
+        var brewHelper = MediaMonitor.ResolveMacMediaHelper(
+            "/opt/homebrew/bin/nowplaying-cli",
+            Exists,
+            _ => "/opt/homebrew/Cellar/nowplaying-cli/2.1.0/bin/nowplaying-cli");
+        Assert.NotNull(brewHelper);
+        Assert.Equal("/opt/homebrew/Cellar/nowplaying-cli/2.1.0/share/nowplaying-cli/scripts/mediaremote-mini.pl", brewHelper!.Value.Script);
+        Assert.Equal("/opt/homebrew/Cellar/nowplaying-cli/2.1.0/lib/nowplaying-cli/MediaRemoteMini.dylib", brewHelper.Value.Dylib);
+        Assert.Equal(
+            [
+                "/opt/homebrew/Cellar/nowplaying-cli/2.1.0/share/nowplaying-cli/scripts/mediaremote-mini.pl",
+                "/opt/homebrew/Cellar/nowplaying-cli/2.1.0/lib/nowplaying-cli/MediaRemoteMini.dylib",
+            ],
+            probed);
+
+        // Relative inputs, .. segments, non-symlink binaries, build/ dev layouts, and non-bin targets are rejected.
+        Assert.Null(MediaMonitor.ResolveMacMediaHelper(null, _ => true));
+        Assert.Null(MediaMonitor.ResolveMacMediaHelper("nowplaying-cli", _ => true, _ => "/opt/homebrew/Cellar/nowplaying-cli/2.1.0/bin/nowplaying-cli"));
+        Assert.Null(MediaMonitor.ResolveMacMediaHelper("./nowplaying-cli", _ => true, _ => "/opt/homebrew/Cellar/nowplaying-cli/2.1.0/bin/nowplaying-cli"));
+        Assert.Null(MediaMonitor.ResolveMacMediaHelper("/opt/homebrew/bin/../bin/nowplaying-cli", _ => true, _ => "/opt/homebrew/Cellar/nowplaying-cli/2.1.0/bin/nowplaying-cli"));
+        Assert.Null(MediaMonitor.ResolveMacMediaHelper("/opt/homebrew/bin/nowplaying-cli", _ => true, _ => "../Cellar/nowplaying-cli/2.1.0/bin/nowplaying-cli"));
+        Assert.Null(MediaMonitor.ResolveMacMediaHelper("/opt/homebrew/bin/nowplaying-cli", _ => true, _ => null));
+        Assert.Null(MediaMonitor.ResolveMacMediaHelper("/opt/homebrew/bin/nowplaying-cli", _ => true, _ => "/opt/homebrew/Cellar/nowplaying-cli/2.1.0/libexec/nowplaying-cli"));
+
+        var buildFiles = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "/tmp/np/scripts/mediaremote-mini.pl",
+            "/tmp/np/build/mediaremote-mini/MediaRemoteMini.dylib",
+        };
+        Assert.Null(MediaMonitor.ResolveMacMediaHelper("/tmp/np/bin/nowplaying-cli", buildFiles.Contains, _ => "/tmp/np/bin/nowplaying-cli"));
+    }
+
+    [Fact]
+    public void MacMediaHelperCachesResolvedAndMissingLookups()
+    {
+        var files = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "/usr/bin/perl",
+            "/opt/homebrew/Cellar/nowplaying-cli/2.1.0/share/nowplaying-cli/scripts/mediaremote-mini.pl",
+            "/opt/homebrew/Cellar/nowplaying-cli/2.1.0/lib/nowplaying-cli/MediaRemoteMini.dylib",
+        };
+        var resolveCalls = 0;
+        var existsCalls = 0;
+        bool Exists(string p) { existsCalls++; return files.Contains(p); }
+        string? Resolve(string p) { resolveCalls++; return "/opt/homebrew/Cellar/nowplaying-cli/2.1.0/bin/nowplaying-cli"; }
+
+        var monitor = new MediaMonitor(NullLogger<MediaMonitor>.Instance);
+        var first = monitor.MacMediaHelper("/opt/homebrew/bin/nowplaying-cli", Exists, Resolve);
+        var second = monitor.MacMediaHelper("/opt/homebrew/bin/nowplaying-cli", Exists, Resolve);
+        Assert.NotNull(first);
+        Assert.Equal(first, second);
+        Assert.Equal(1, resolveCalls);
+        Assert.Equal(3, existsCalls);
+
+        var missResolve = 0;
+        var missExists = 0;
+        var missMonitor = new MediaMonitor(NullLogger<MediaMonitor>.Instance);
+        Assert.Null(missMonitor.MacMediaHelper("/opt/homebrew/bin/nowplaying-cli", p => { missExists++; return p == "/usr/bin/perl"; }, _ => { missResolve++; return null; }));
+        Assert.Null(missMonitor.MacMediaHelper("/opt/homebrew/bin/nowplaying-cli", p => { missExists++; return p == "/usr/bin/perl"; }, _ => { missResolve++; return null; }));
+        Assert.Equal(1, missResolve);
+        Assert.Equal(1, missExists);
+    }
+
+    [Fact]
+    public void SelectMacSystemCommandChoosesExactlyOneBackend()
+    {
+        Assert.Null(MediaMonitor.SelectMacSystemCommand(null, null));
+
+        var fallback = MediaMonitor.SelectMacSystemCommand("/opt/homebrew/bin/nowplaying-cli", null);
+        Assert.NotNull(fallback);
+        Assert.Equal("nowplaying-cli", fallback!.Value.Tool);
+        Assert.Equal(["get-raw"], fallback.Value.Args);
+
+        var helper = MediaMonitor.SelectMacSystemCommand(
+            "/opt/homebrew/bin/nowplaying-cli",
+            ("/opt/homebrew/Cellar/nowplaying-cli/2.1.0/share/nowplaying-cli/scripts/mediaremote-mini.pl",
+             "/opt/homebrew/Cellar/nowplaying-cli/2.1.0/lib/nowplaying-cli/MediaRemoteMini.dylib"));
+        Assert.NotNull(helper);
+        Assert.Equal("/usr/bin/perl", helper!.Value.Tool);
+        Assert.Equal(
+            [
+                "/opt/homebrew/Cellar/nowplaying-cli/2.1.0/share/nowplaying-cli/scripts/mediaremote-mini.pl",
+                "/opt/homebrew/Cellar/nowplaying-cli/2.1.0/lib/nowplaying-cli/MediaRemoteMini.dylib",
+                "adapter_get_env",
+            ],
+            helper.Value.Args);
+    }
+
+    [Fact]
+    public void ReadMacSystemMediaRawClearsCachedHelperOnExecutionFailureAndReResolvesNextReading()
+    {
+        var activeVersion = "2.1.0";
+        string ScriptFor(string v) => $"/opt/homebrew/Cellar/nowplaying-cli/{v}/share/nowplaying-cli/scripts/mediaremote-mini.pl";
+        string DylibFor(string v) => $"/opt/homebrew/Cellar/nowplaying-cli/{v}/lib/nowplaying-cli/MediaRemoteMini.dylib";
+        bool Exists(string path) =>
+            path == "/usr/bin/perl" || path == ScriptFor(activeVersion) || path == DylibFor(activeVersion);
+
+        var resolveCalls = 0;
+        string? Resolve(string _)
+        {
+            resolveCalls++;
+            return $"/opt/homebrew/Cellar/nowplaying-cli/{activeVersion}/bin/nowplaying-cli";
+        }
+
+        var runs = 0;
+        string? idleOrTrack = """{"title":"T"}""";
+        string? RunTool(string tool, string[] args)
+        {
+            runs++;
+            Assert.Equal("/usr/bin/perl", tool);
+            return args[0] == ScriptFor(activeVersion) ? idleOrTrack : null;
+        }
+
+        var monitor = new MediaMonitor(NullLogger<MediaMonitor>.Instance);
+        Assert.Equal("""{"title":"T"}""", monitor.ReadMacSystemMediaRaw("/opt/homebrew/bin/nowplaying-cli", RunTool, Exists, Resolve));
+        Assert.Equal(1, resolveCalls);
+        Assert.Equal(1, runs);
+
+        idleOrTrack = "null\n";
+        Assert.Equal("null\n", monitor.ReadMacSystemMediaRaw("/opt/homebrew/bin/nowplaying-cli", RunTool, Exists, Resolve));
+        Assert.Equal(1, resolveCalls);
+        Assert.Equal(2, runs);
+
+        // Simulate Homebrew upgrade removing 2.1.0 keg and symlinking 2.2.0 under the unchanged binary path.
+        activeVersion = "2.2.0";
+        idleOrTrack = """{"title":"T"}""";
+        Assert.Null(monitor.ReadMacSystemMediaRaw("/opt/homebrew/bin/nowplaying-cli", RunTool, Exists, Resolve));
+        Assert.Equal(1, resolveCalls);
+        Assert.Equal(3, runs);
+
+        Assert.Equal("""{"title":"T"}""", monitor.ReadMacSystemMediaRaw("/opt/homebrew/bin/nowplaying-cli", RunTool, Exists, Resolve));
+        Assert.Equal(2, resolveCalls);
+        Assert.Equal(4, runs);
+
+        Assert.Equal("""{"title":"T"}""", monitor.ReadMacSystemMediaRaw("/opt/homebrew/bin/nowplaying-cli", RunTool, Exists, Resolve));
+        Assert.Equal(2, resolveCalls);
+        Assert.Equal(5, runs);
+    }
+
+    [Fact]
+    public void ReadMacAppleScriptPrefersPlayingOverPausedAndSkipsStoppedApps()
+    {
+        var asked = new List<string>();
+        var musicOnly = MediaMonitor.ReadMacAppleScript(
+            app => app == "Music",
+            app =>
+            {
+                asked.Add(app);
+                return (new MediaSnapshot("Music", "M1", "A", "Al", Playing: false, 10_000, 120_000, 0, true), "");
+            });
+        Assert.Equal(["Music"], asked);
+        Assert.Equal("Music", musicOnly.Item1?.App);
+        Assert.False(musicOnly.Item1!.Playing);
+
+        var playingPreferred = MediaMonitor.ReadMacAppleScript(
+            _ => true,
+            app => app switch
+            {
+                "Spotify" => (new MediaSnapshot("Spotify", "S1", "A", "Al", Playing: false, 5_000, 100_000, 0, true), "art-s"),
+                "Music" => (new MediaSnapshot("Music", "M2", "B", "Al", Playing: true, 20_000, 200_000, 0, true), ""),
+                _ => (null, ""),
+            });
+        Assert.Equal("Music", playingPreferred.Item1?.App);
+        Assert.Equal("M2", playingPreferred.Item1?.Title);
+        Assert.True(playingPreferred.Item1?.Playing);
+
+        var pausedFallback = MediaMonitor.ReadMacAppleScript(
+            _ => true,
+            app => app switch
+            {
+                "Spotify" => (new MediaSnapshot("Spotify", "S2", "A", "Al", Playing: false, 5_000, 100_000, 0, true), "art-s"),
+                _ => (null, ""),
+            });
+        Assert.Equal("Spotify", pausedFallback.Item1?.App);
+        Assert.Equal("S2", pausedFallback.Item1?.Title);
+        Assert.Equal("art-s", pausedFallback.Item2);
+    }
+
+    [Fact]
+    public void AdapterJsonUsesContentItemIdentifierToResetPositionOnSameTitleTrackChange()
+    {
+        var monitor = new MediaMonitor(NullLogger<MediaMonitor>.Instance) { AppPosition = _ => null };
+        var t0 = DateTimeOffset.UtcNow;
+        const string track1 = """{"title":"Track","artist":"Artist","album":"Album","bundleIdentifier":"com.apple.QuickTimePlayerX","duration":120,"elapsedTime":1,"playbackRate":1,"playing":true,"contentItemIdentifier":"item-1"}""";
+        const string track2 = """{"title":"Track","artist":"Artist","album":"Album","bundleIdentifier":"com.apple.QuickTimePlayerX","duration":120,"elapsedTime":1,"playbackRate":1,"playing":true,"contentItemIdentifier":"item-2"}""";
+        const string track2WithUnique = """{"title":"Track","artist":"Artist","album":"Album","bundleIdentifier":"com.apple.QuickTimePlayerX","duration":120,"elapsedTime":1,"playbackRate":1,"playing":true,"uniqueIdentifier":0,"contentItemIdentifier":"item-2"}""";
+        const string track3WithUnique = """{"title":"Track","artist":"Artist","album":"Album","bundleIdentifier":"com.apple.QuickTimePlayerX","duration":120,"elapsedTime":1,"playbackRate":1,"playing":true,"uniqueIdentifier":0,"contentItemIdentifier":"item-3"}""";
+
+        Assert.Equal(1_000, monitor.ReadMacSystemMedia(track1, t0).Item1!.PosMs);
+        Assert.Equal(11_000, monitor.ReadMacSystemMedia(track1, t0.AddSeconds(10)).Item1!.PosMs);
+        Assert.Equal(1_000, monitor.ReadMacSystemMedia(track2, t0.AddSeconds(10)).Item1!.PosMs);
+
+        Assert.Equal(1_000, monitor.ReadMacSystemMedia(track2WithUnique, t0.AddSeconds(20)).Item1!.PosMs);
+        Assert.Equal(11_000, monitor.ReadMacSystemMedia(track2WithUnique, t0.AddSeconds(30)).Item1!.PosMs);
+        Assert.Equal(1_000, monitor.ReadMacSystemMedia(track3WithUnique, t0.AddSeconds(30)).Item1!.PosMs);
     }
 }
