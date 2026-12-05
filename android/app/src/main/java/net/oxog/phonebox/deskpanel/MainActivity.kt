@@ -124,6 +124,12 @@ class MainActivity : Activity(), SensorEventListener {
     }
     private val phoneApps by phoneAppsLazy
 
+    /** The app's own update over the paired link (#1274); made when the panel's update notice is first tapped. */
+    private val appUpdateLazy = lazy {
+        AppUpdate.onState = { state -> runOnUiThread { if (!destroyed) web.evaluateJavascript("window.onAppUpdate && window.onAppUpdate(${JSONObject.quote(state)})", null) } }
+        AppUpdate(this, link)
+    }
+
 
     // --------------------------------------------------------------------------- power standby
     //
@@ -837,6 +843,7 @@ class MainActivity : Activity(), SensorEventListener {
         ClipboardService.sync(applicationContext) // Phone bridge: starts, stops or reconnects it to match the switch
         if (!hasWeb) return
         resumed = true
+        AppUpdate.onPanelResumed() // back from the installer's dialog (#1274)
         if (standbyMode != "off") {
             standbyHandler.removeCallbacks(standbyTick)
             standbyHandler.post(standbyTick)
@@ -904,6 +911,7 @@ class MainActivity : Activity(), SensorEventListener {
         fdChecks.shutdownNow()
         dictation.cancel(0)
         if (phoneAppsLazy.isInitialized()) phoneApps.close()
+        if (appUpdateLazy.isInitialized()) { AppUpdate.onState = null; appUpdateLazy.value.close() }
         sensors?.unregisterListener(this)
         sensorHandler.removeCallbacks(lightFlush)
         stream.stop()
@@ -1371,6 +1379,16 @@ class MainActivity : Activity(), SensorEventListener {
         /** Start a launcher app by its package name only; [PhoneApps.launch] checks it against a fresh launcher query. */
         @JavascriptInterface
         fun launchApp(key: String, pkg: String): Boolean = ok(key) && livePhoneApps()?.launch(pkg) == true
+
+        /**
+         * The status line's update notice on a phone not on USB (#1274): gets the newer app from the agent and hands it
+         * to Android's installer, which asks the user. Takes nothing from the page; states arrive through
+         * window.onAppUpdate(state), see [AppUpdate]. Bridge calls arrive on a WebView thread, so the updater is made and
+         * started on the UI thread, in turn with onDestroy: a teardown can't then miss one made in between and leave its
+         * callback holding this activity. The download itself runs on the updater's own worker.
+         */
+        @JavascriptInterface
+        fun updateApp(key: String) { if (ok(key)) runOnUiThread { if (!destroyed) appUpdateLazy.value.start() } }
     }
 
     companion object {

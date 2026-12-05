@@ -17,7 +17,13 @@ const pet = (id, options = {}, size = { x: 0, y: 0, w: 6, h: 6 }) => ({ id, type
 test('draws small and large without errors, in the colours of its options', async ({ page }) => {
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('console', (m) => {
+    if (m.type() !== 'error') return;
+    // The panel's default demo also asks the public weather API; a shared CI runner can get a 429 there.
+    // That is outside this pet-widget test, so do not fail this test on that one external response.
+    const externalRateLimit = /429 \(Too Many Requests\)/.test(m.text()) && m.location().url.includes('api.open-meteo.com');
+    if (!externalRateLimit) errors.push(m.text());
+  });
   await layout(page, [{ id: 'p', title: 'P', enabled: true, widgets: [
     pet('big', { ...QUIET, color: '#ff8800', eyeColor: '#2233ff', mouthColor: '#aa0011' }),
     pet('small', QUIET, { x: 6, y: 0, w: 2, h: 2 }),

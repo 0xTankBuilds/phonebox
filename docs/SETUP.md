@@ -331,7 +331,8 @@ Then pair the phone in one of two ways:
   to confirm a code that the window also shows. No developer options, USB debugging or adb needed. The QR code holds
   the PC's addresses, its certificate fingerprint and a one-time code (5 minutes, single use), never the key itself.
   A phone paired this way only uses Wi-Fi: plugging it into the PC does not wake it or open the panel, there is no
-  USB fallback when Wi-Fi drops, and app updates are installed from the release page instead of over USB.
+  USB fallback when Wi-Fi drops, and app updates come over Wi-Fi when you tap the update notice (see [Updates](#updates))
+  instead of over USB.
 - **Over USB:** plug the phone in once.
 
 Either way the phone gets the PC's addresses, a secret key and the fingerprint of the agent's self-signed TLS
@@ -351,9 +352,16 @@ them over Wi-Fi.
 
 The agent checks the latest GitHub release every 6 hours (or **Settings › General › Updates › Check now**) and, with
 automatic updates on, installs the new APK on the phone with `adb install -r` while it is plugged in or connected over
-[Wi-Fi ADB](#updating-the-app-over-wi-fi-adb-android-11-or-later) (no prompt on the phone; over PhoneBox's own Wi-Fi
-link the panel shows "plug in USB to update") and replaces its own files, then restarts. Android only
-accepts an update signed with the same key as the installed app; the agent never uninstalls to force one.
+[Wi-Fi ADB](#updating-the-app-over-wi-fi-adb-android-11-or-later) (no prompt on the phone) and replaces its own files,
+then restarts. Android only accepts an update signed with the same key as the installed app; the agent never
+uninstalls to force one.
+A phone on PhoneBox's own Wi-Fi link (one whose USB port only charges, for example) updates itself when you tap the
+update notice on the panel's status line: it gets the new APK from the agent over the paired connection, and Android
+asks you to allow PhoneBox to install apps (the first time) and to confirm the install. The agent fetches the APK from
+the release and checks it against the release checksums while an app update is pending; if it is not ready yet, the
+panel says so and you tap again a minute later. Unpin the panel first: while it is pinned, Android hides the install
+screens. An app from before this feature still shows "plug in USB to update"; update it once
+from the release page or over USB.
 **See changelog**, next to Check now, shows the release notes between the installed version (the older of the agent
 and the phone app) and the latest release, newest first; it asks GitHub for them only when you open it.
 When GitHub turns away anonymous requests (it answers 503 / 504 now and then), the agent asks again with the
@@ -480,7 +488,8 @@ Turn off **Settings › General › Display › The phone's volume keys switch p
 
 <details><summary><b>The update was not installed on the phone.</b></summary>
 
-App updates need USB (Android installs them through adb without a prompt). They also need to be signed with the same
+Automatic app updates need USB or Wi-Fi ADB (Android installs them through adb without a prompt); over PhoneBox's own
+Wi-Fi link, tap the update notice on the panel and confirm the install on the phone. Updates also need to be signed with the same
 key as the installed app — if you built the app yourself, keep using your own release key.
 </details>
 

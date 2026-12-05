@@ -18,6 +18,9 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Next alarm widget only: opens the Clock app's screen for a new alarm (a normal permission, never asked) -->
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+    <!-- The app's own update over the paired link, for a phone whose USB port only charges (#1274): only when the update
+         notice is tapped, with the APK the agent checked; Android asks the user to allow it and to confirm each install -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- Android 11+: the speech recognizer has to be visible to the app (Dictation widget) -->
     <queries>
@@ -182,6 +185,9 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+
+        <!-- The package installer's answer for the app's own update (AppUpdate); only the installer's PendingIntent reaches it -->
+        <receiver android:name=".AppUpdate$Receiver" android:exported="false" />
 
         <!-- Disabled until Phone bridge is turned on (BridgeEntryPoints): for everyone else the app does not start at boot. -->
         <receiver android:name=".BridgeBootReceiver" android:enabled="false" android:exported="true">

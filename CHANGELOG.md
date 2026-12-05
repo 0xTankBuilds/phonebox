@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Phone app updates over Wi-Fi: on a phone that isn't on USB (one whose port only charges, say), the update notice
+  reads "tap to update". A tap gets the new app from the computer over the paired link and hands it to Android's
+  installer, which asks to confirm. The agent serves only the latest release's APK, verified against its SHA256SUMS,
+  only to an older app, and fetches it ahead while an app update is pending. The first time, Android 8 and later ask
+  to allow installs from PhoneBox; a pinned panel says to unpin it first. On USB nothing changes (#1274, #1277, by
+  [robsonbaioco](https://github.com/robsonbaioco)).
 - Power controls widget: choose which of the sleep, restart and shutdown buttons it shows (part of #1308, request by
   [muditdua](https://github.com/muditdua)).
 

@@ -113,7 +113,10 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
                 // a failed check (GitHub answering 504 now and then) is retried soon instead of in 6 hours
                 nextCheck = DateTime.UtcNow + (_error?.StartsWith("Update check failed") == true ? TimeSpan.FromMinutes(15) : TimeSpan.FromHours(6));
             }
+            // an automatic agent update goes first: an APK download holds the same gate for minutes and must not
+            // hold up the agent's own update when no phone is waiting on it (#1274)
             if (cfg.Get().Updates.Auto) await ApplyAsync(ct, automatic: true);
+            if (Status().AppUpdate) await PrefetchPhoneApkAsync(ct);
             await Task.Delay(TimeSpan.FromMinutes(1), ct);
         }
     }
@@ -269,6 +272,120 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
             _state = "idle";
             _gate.Release();
         }
+    }
+
+    /// <summary>What <see cref="PhoneApkFor"/> can give a phone app that asks to update itself (#1274).</summary>
+    public enum PhoneApkState { None, Preparing, Failed, Ready }
+
+    // the APK last checked against its release's SHA256SUMS for a phone that updates itself, and its hash, which is
+    // checked again each time it is handed out
+    private sealed record PhoneApk(string Version, string Path, string Sha256);
+    private volatile PhoneApk? _phoneApk;
+    private int _phoneApkFetching;
+    // a release whose APK could not be prepared (a stalled download, or one that keeps failing its checksum) is tried
+    // again later and later instead of being downloaded every minute; only the one fetcher at a time touches these
+    private string? _phoneApkFailedVersion;
+    private int _phoneApkFailures;
+    private DateTime _phoneApkRetryAt;
+
+    /// <summary>
+    /// How long preparing the phone's APK may take. The body is read after the headers arrive, where HttpClient's own
+    /// timeout no longer applies, so a server that stalls would otherwise keep the update gate for good.
+    /// </summary>
+    internal TimeSpan PhoneApkDeadline { get; set; } = TimeSpan.FromMinutes(10);
+
+    /// <summary>The wait before preparing the same release's APK again after <paramref name="failures"/> failures: 2 minutes, doubling up to an hour.</summary>
+    internal static TimeSpan PhoneApkBackoff(int failures) => TimeSpan.FromMinutes(Math.Min(60, 2 << Math.Clamp(failures - 1, 0, 5)));
+
+    /// <summary>
+    /// The latest release can be handed to a phone over the paired link: it has an APK and a SHA256SUMS file to check it
+    /// against. The panel makes its update notice tappable only then.
+    /// </summary>
+    public bool WifiApk => _latest is { Apk: not null, Sums: not null };
+
+    /// <summary>
+    /// The APK of the latest release for a phone app that updates itself over the paired link (#1274), when
+    /// <paramref name="appVersion"/> (the asking app's own X-PhoneBox-App) is older than that release. Only a file
+    /// checked against the release's SHA256SUMS, and checked again now, is handed out: the phone installs what it gets.
+    /// Never downloads: a file that is not ready yet is fetched in the background (<see cref="PrefetchPhoneApkAsync"/>)
+    /// and the phone is told to try again, so its request never waits on GitHub or on an update holding the gate.
+    /// </summary>
+    public (PhoneApkState State, string? Path, string? Version) PhoneApkFor(string? appVersion)
+    {
+        var latest = _latest;
+        if (appVersion is not { Length: > 0 and < 32 } || latest?.Apk is null || latest.Sums is null || !Newer(latest.Version, appVersion))
+            return (PhoneApkState.None, null, null);
+        if (_phoneApk is { } ready && ready.Version == latest.Version && File.Exists(ready.Path) && HashMatches(ready.Path, ready.Sha256))
+            return (PhoneApkState.Ready, ready.Path, ready.Version);
+        if (latest.Version == _phoneApkFailedVersion && DateTime.UtcNow < _phoneApkRetryAt)
+            return (PhoneApkState.Failed, null, null);
+        _ = Task.Run(() => PrefetchPhoneApkAsync(life.ApplicationStopping));
+        return (PhoneApkState.Preparing, null, null);
+    }
+
+    /// <summary>
+    /// Downloads the APK of the latest release and checks it against its SHA256SUMS ahead of a phone's tap (#1274): run by
+    /// the once-a-minute loop while an app update is pending, and by a phone's request that found it not ready. Skipped
+    /// while an update holds the gate (the loop tries again a minute later). The download as a whole is bounded by
+    /// <see cref="PhoneApkDeadline"/>; a failure is logged and the same release is tried again after <see cref="PhoneApkBackoff"/>.
+    /// </summary>
+    internal async Task PrefetchPhoneApkAsync(CancellationToken ct = default)
+    {
+        if (Interlocked.Exchange(ref _phoneApkFetching, 1) == 1) return;
+        string? version = null;
+        try
+        {
+            if (!await _gate.WaitAsync(0, ct)) return;
+            try
+            {
+                var latest = _latest;
+                if (latest?.Apk is null || latest.Sums is null) return;
+                if (_phoneApk is { } have && have.Version == latest.Version && File.Exists(have.Path) && HashMatches(have.Path, have.Sha256)) return;
+                if (latest.Version == _phoneApkFailedVersion && DateTime.UtcNow < _phoneApkRetryAt) return;
+                version = latest.Version;
+                using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                deadline.CancelAfter(PhoneApkDeadline);
+                var path = await VerifiedDownloadAsync(latest.Apk, $"PhoneBox-{latest.Version}.apk", deadline.Token, requireSums: true);
+                string sha;
+                using (var stream = File.OpenRead(path)) sha = Convert.ToHexStringLower(SHA256.HashData(stream));
+                _phoneApk = new PhoneApk(latest.Version, path, sha);
+                _phoneApkFailedVersion = null;
+                _phoneApkFailures = 0;
+            }
+            finally { _gate.Release(); }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            if (version is not null)
+            {
+                _phoneApkFailures = version == _phoneApkFailedVersion ? _phoneApkFailures + 1 : 1;
+                _phoneApkFailedVersion = version;
+                _phoneApkRetryAt = DateTime.UtcNow + PhoneApkBackoff(_phoneApkFailures);
+            }
+            var why = ex is OperationCanceledException ? $"the download took longer than {PhoneApkDeadline}" : ex.Message;
+            log.LogInformation("could not prepare the phone app for an update over the paired link: {Msg}", why);
+        }
+        finally { Volatile.Write(ref _phoneApkFetching, 0); }
+    }
+
+    /// <summary>
+    /// GET /api/app/apk: the phone app updating itself over the paired link (#1274), for a phone whose USB port only
+    /// charges. It takes no parameters, so the phone gets that one file or nothing; Android installs it only over an app
+    /// signed with the same key. 503 with <c>preparing</c> while the agent is still fetching it.
+    /// </summary>
+    internal static IResult PhoneApkResult(HttpRequest req, UpdateService upd)
+    {
+        if (RequestGate.IsIosApp(req.Headers)) return Results.NotFound();
+        var (state, path, version) = upd.PhoneApkFor(req.Headers["X-PhoneBox-App"].ToString());
+        return state switch
+        {
+            PhoneApkState.Ready => Results.File(path!, "application/vnd.android.package-archive", $"PhoneBox-{version}.apk"),
+            PhoneApkState.Failed => Results.Json(new { error = "The computer could not prepare the update; it will try again later.", preparing = false },
+                statusCode: StatusCodes.Status503ServiceUnavailable),
+            PhoneApkState.Preparing => Results.Json(new { error = "The computer is preparing the update; try again in a minute.", preparing = true },
+                statusCode: StatusCodes.Status503ServiceUnavailable),
+            _ => Results.NotFound(),
+        };
     }
 
     /// <summary>
