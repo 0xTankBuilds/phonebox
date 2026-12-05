@@ -177,6 +177,72 @@ public sealed class SpotifyControlTests
         Assert.DoesNotContain("context", (await spotify.Snapshot(default)).ToJsonString());
     }
 
+    // #1283: idle Spotify gives 204 on currently-playing and 404 on the queue
+    [Fact]
+    public async Task AnIdleSpotifyIsConnectedWithNothingPlayingAndAnEmptyQueue()
+    {
+        using var fixture = new Fixture(manual: true);
+        using var spotify = fixture.Create(r => Task.FromResult(r.RequestUri!.AbsolutePath.EndsWith("/queue")
+            ? Json("""{"error":{"status":404,"message":"No active device found"}}""", HttpStatusCode.NotFound)
+            : new HttpResponseMessage(HttpStatusCode.NoContent)));
+        var snap = await spotify.Snapshot(default);
+        Assert.True(snap["connected"]!.GetValue<bool>());
+        Assert.Null(snap["current"]);
+        Assert.Empty(snap["queue"]!.AsArray());
+        Assert.Null(snap["error"]);
+    }
+
+    [Theory]
+    [InlineData(true, 404)]  // playing, so a real error
+    [InlineData(false, 403)] // idle but refused
+    [InlineData(false, 500)]
+    public async Task AnyOtherQueueFailureStaysAnError(bool somethingPlaying, int queueStatus)
+    {
+        using var fixture = new Fixture(manual: true);
+        using var spotify = fixture.Create(r => Task.FromResult(r.RequestUri!.AbsolutePath.EndsWith("/queue")
+            ? Json("{}", (HttpStatusCode)queueStatus)
+            : somethingPlaying
+                ? Json("""{"is_playing":true,"item":{"uri":"spotify:track:1111111111111111111111","name":"Song","artists":[]}}""")
+                : new HttpResponseMessage(HttpStatusCode.NoContent)));
+        var snap = await spotify.Snapshot(default);
+        Assert.False(snap["connected"]!.GetValue<bool>());
+        Assert.Contains("HTTP " + queueStatus, snap["error"]!.GetValue<string>());
+    }
+
+    // #1283: slow switch shouldn't fall back to plain uris (drops the playlist, #441)
+    [Theory]
+    [InlineData(5, false, false, false)]  // switches after 1.5 s
+    [InlineData(99, false, false, false)] // never switches
+    [InlineData(99, true, false, true)]   // paused = stopped, fall back
+    [InlineData(5, false, true, false)]   // was paused, switches after 1.5 s
+    [InlineData(99, false, true, true)]   // was paused and stays paused on the old track
+    [InlineData(99, false, false, false, 9)] // one pause on the last look isn't a stop
+    public async Task A_slow_switch_inside_the_playlist_keeps_the_playlist(int looksBeforeSwitch, bool pausesInstead, bool pausedBefore, bool playsAlone, int pauseOnLook = -1)
+    {
+        const string queued = "spotify:track:abcdefghijklmnopqrstuv", previous = "spotify:track:1234567890123456789012";
+        using var fixture = new Fixture(manual: true); var plays = new List<string>();
+        var looks = -1; // don't count the snapshot before the play
+        using var spotify = fixture.Create(async r =>
+        {
+            if (r.Method == HttpMethod.Put)
+            {
+                plays.Add(await r.Content!.ReadAsStringAsync());
+                if (plays.Count == 1) looks = 0; else looksBeforeSwitch = 0; // fallback plays right away
+                return new HttpResponseMessage(HttpStatusCode.NoContent);
+            }
+            if (r.RequestUri!.AbsolutePath.EndsWith("queue"))
+                return Json("{\"queue\":[{\"uri\":\"" + queued + "\",\"name\":\"Queued\",\"artists\":[]}]}");
+            var switched = looks >= 0 && looks++ >= looksBeforeSwitch;
+            return Json("{\"item\":{\"uri\":\"" + (switched ? queued : previous) + "\",\"name\":\"Song\",\"artists\":[]},"
+                + "\"is_playing\":" + (!switched && (pausedBefore || (looks > 0 && pausesInstead) || looks == pauseOnLook + 1) ? "false" : "true")
+                + ",\"context\":{\"type\":\"playlist\",\"uri\":\"spotify:playlist:37i9dQZF1DXcBWIGoYBM5M\"}}");
+        });
+        Assert.True((await spotify.Act("play-queued", queued, default)).Ok);
+        Assert.Contains("context_uri", plays[0]);
+        Assert.Equal(playsAlone ? 2 : 1, plays.Count);
+        if (playsAlone) Assert.Equal(queued, (string?)JsonNode.Parse(plays[1])!["uris"]![0]);
+    }
+
     [Fact]
     public async Task RateLimitSuppressesRepeatedHttpRequests()
     {
