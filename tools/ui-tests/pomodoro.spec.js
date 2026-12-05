@@ -152,7 +152,7 @@ async function stubAudio(page) {
         const o = { freq: 0, gain: null, stop() {} };
         o.frequency = param((v) => { o.freq = v; });
         o.connect = (g) => { o.gain = g; };
-        o.start = () => window.__tones.push({ freq: o.freq, peak: o.gain ? o.gain.peak : 0 });
+        o.start = (at) => window.__tones.push({ freq: o.freq, peak: o.gain ? o.gain.peak : 0, at });
         return o;
       }
     };
@@ -264,6 +264,57 @@ test('the audio output is let go a moment after the chime, and the next chime ta
   await page.evaluate(async () => { window.__tones = []; (await import('/panel/main.js')).chime(60); });
   expect(await page.evaluate(() => window.__audio.state)).toBe('running');
   expect((await tones(page)).length).toBeGreaterThan(0);
+});
+
+// A slow phone's output plays only 0.3 to 0.4 s after the context is resumed: tones scheduled before the resume has
+// finished, or right after it, were lost and the whole chime stayed silent.
+test('a chime on the resumed audio output waits for the resume and starts later, so a slow phone plays all of it', async ({ page }) => {
+  await stubAudio(page);
+  await show(page, { focus: 1, break: 1, sound: true });
+  await page.evaluate(async () => (await import('/panel/main.js')).chime(60));
+  expect((await tones(page)).map(t => t.at)).toEqual([0.02, 0.27]); // already running: right away
+  await page.clock.fastForward(2000);
+  expect(await page.evaluate(() => window.__audio.state)).toBe('suspended');
+
+  await page.evaluate(async () => {
+    const audio = window.__audio;
+    window.__tones = [];
+    audio.currentTime = 10;
+    audio.resume = () => new Promise((done) => { window.__resumed = () => { audio.state = 'running'; done(); }; });
+    (await import('/panel/main.js')).chime(60);
+  });
+  expect(await tones(page)).toEqual([]); // nothing is scheduled on an output that isn't running yet
+  await page.evaluate(() => window.__resumed());
+  const at = (await tones(page)).map(t => t.at);
+  expect(at.length).toBe(2);
+  expect(at[0]).toBeCloseTo(10.4);
+  expect(at[1]).toBeCloseTo(10.65);
+  // and the output is let go again after the later tones
+  await page.clock.fastForward(1700);
+  expect(await page.evaluate(() => window.__audio.state)).toBe('running');
+  await page.clock.fastForward(300);
+  expect(await page.evaluate(() => window.__audio.state)).toBe('suspended');
+});
+
+// A resume that takes over 3 s (a browser waiting for a tap) drops the chime, and still lets the output sleep again.
+test('a chime whose resume comes too late is dropped and the output is let go again', async ({ page }) => {
+  await stubAudio(page);
+  await show(page, { focus: 1, break: 1, sound: true });
+  await page.evaluate(async () => (await import('/panel/main.js')).chime(60));
+  await page.clock.fastForward(2000);
+  expect(await page.evaluate(() => window.__audio.state)).toBe('suspended');
+  await page.evaluate(async () => {
+    const audio = window.__audio;
+    window.__tones = [];
+    audio.resume = () => new Promise((done) => { window.__resumed = () => { audio.state = 'running'; done(); }; });
+    (await import('/panel/main.js')).chime(60);
+  });
+  await page.clock.fastForward(3500);
+  await page.evaluate(() => window.__resumed());
+  expect(await tones(page)).toEqual([]);
+  expect(await page.evaluate(() => window.__audio.state)).toBe('running');
+  await page.clock.fastForward(1100);
+  expect(await page.evaluate(() => window.__audio.state)).toBe('suspended');
 });
 
 test('Pomodoro widgets with the same sequence share one timer across pages, and another sequence keeps its own (#741)', async ({ page }) => {

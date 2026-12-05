@@ -15,11 +15,14 @@
   const known = (name) => typeof name === 'string' && Object.prototype.hasOwnProperty.call(tones, name);
   /** The tone a sound plays: the chosen one, or what that sound has always played when the choice is missing or unknown. */
   const pick = (name, sound) => (known(name) ? name : defaults[sound] || 'beeps');
-  /** Plays a tone on an AudioContext at a volume percentage (10–100) and returns how long it lasts, in seconds. */
-  function play(ctx, name, volume) {
+  /**
+   * Plays a tone on an AudioContext at a volume percentage (10–100) and returns how long it lasts, in seconds.
+   * lead is how far ahead of the context's clock the first note starts (0.02 s unless the caller needs more).
+   */
+  function play(ctx, name, volume, lead = 0.02) {
     const tone = tones[known(name) ? name : 'beeps'];
     const peak = 0.4 * Math.min(100, Math.max(10, +volume || 60)) / 100; // below 1, so two notes never clip
-    const t0 = ctx.currentTime + 0.02;
+    const t0 = ctx.currentTime + lead;
     tone.notes.forEach((freq, i) => {
       const at = t0 + i * tone.step, osc = ctx.createOscillator(), gain = ctx.createGain();
       osc.type = 'sine';

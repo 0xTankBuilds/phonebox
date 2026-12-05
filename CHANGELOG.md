@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Sounds: a chime that plays after a quiet spell (a session finished, a permission prompt, a notification, a timer)
+  is no longer lost on slower phones. The panel lets its audio output sleep between chimes, and a phone can need
+  0.3–0.4 s after waking it before anything is heard; the tones now wait until it has woken and start 0.4 s later.
+  A wake that takes over 3 s drops the chime rather than ringing late (#1279, by [lshegll](https://github.com/lshegll)).
 - Night screen and AOD: the Wake button (shown while the computer can't be reached) wears the night screen's dim
   colours instead of a bright pill, and drifts with the night clock when pixel shift is on, so it doesn't mark an OLED
   screen over a night. It stays there to wake the computer (#1275, report by
