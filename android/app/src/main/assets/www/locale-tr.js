@@ -1031,6 +1031,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Presentation remote": "Sunum uzaktan",
       "Presets in minutes (one per line)": "Ön ayarlama dakikalarda (satır başına bir)",
       "Press Enter after the text": "Metin sonrası Enter'e basın",
+      "Show a text field and keys": "Metin alanı ve tuşları göster",
       "Prices with the 24-hour change and a 7-day trend (CoinGecko).": "24 saatlik değişim ve 7 günlük trendle fiyatlar (CoinGecko).",
       "Processes": "Süreçler",
       "Profile ID": "Profil ID",

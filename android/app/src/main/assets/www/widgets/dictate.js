@@ -21,6 +21,14 @@ const ERRORS = {
   unavailable: 'w.dictate.unavailable', 'offline-unsupported': 'w.dictate.offlineUnsupported', 'offline-unavailable': 'w.dictate.network',
 };
 
+// The key row (the "Show a text field and keys" option): the names Dictation.Keys and Dictation.Mods take, nothing else.
+// A modifier holds for the next key only. Two rows of six: the modifiers, Esc, Tab and Backspace, then the arrows and a
+// wide Enter.
+const KEYS = [['esc', 'Esc'], ['tab', 'Tab'], ['backspace', '⌫', 'w.dictate.backspace'],
+  ['left', '←', 'w.dictate.left'], ['up', '↑', 'w.dictate.up'], ['down', '↓', 'w.dictate.down'], ['right', '→', 'w.dictate.right'],
+  ['enter', '⏎', 'w.dictate.enter']];
+const MODS = [['ctrl', 'Ctrl'], ['alt', 'Alt'], ['shift', 'Shift']];
+
 W.dictate = {
   needs: ['tick'],
   create(box, { o, page, w }) {
@@ -30,10 +38,77 @@ W.dictate = {
     mic.setAttribute('aria-label', t('w.dictate.tap'));
     const said = h('div', 'dc-text');
     const note = h('div', 'dc-note', t('w.dictate.tap'));
-    box.append(mic, said, note);
 
     let alive = true, session = 0;
     const can = !!(bridge && bridge.listen && bridge.canListen);
+    const keyboard = o.keys === true;
+    // requests go out one after another, so a Backspace tapped right after Send reaches the agent after the text
+    let queue = Promise.resolve();
+    const post = (query) => (queue = queue.then(() => request(query)));
+
+    if (keyboard) {
+      box.classList.add('keys');
+      // a form, so the phone keyboard's own Enter (enterkeyhint "send") sends the field as the Send button does
+      const form = h('form', 'dt-form');
+      const field = h('input', 'dt-field');
+      field.type = 'text';
+      field.maxLength = MAX_CHARS;
+      field.autocomplete = 'off';
+      field.enterKeyHint = 'send';
+      field.placeholder = t('w.dictate.field');
+      field.setAttribute('aria-label', t('w.dictate.field'));
+      const sendBtn = h('button', 'dt-send', t('w.dictate.send'));
+      sendBtn.type = 'submit';
+      // tapping Send leaves the focus (and the phone's keyboard) in the field, for the next line
+      sendBtn.addEventListener('mousedown', (e) => e.preventDefault());
+      let sending = false; // a second tap while the text is on its way would type it twice
+      form.onsubmit = async (e) => {
+        e.preventDefault();
+        const text = field.value;
+        if (sending || !text.trim()) return;
+        haptic();
+        sending = true;
+        // a line changed while this one was on its way stays in the field
+        try { if (await send(text)) { if (field.value === text) field.value = ''; said.textContent = ''; } } finally { sending = false; }
+      };
+      form.append(field, sendBtn);
+      mic.type = 'button'; // in the form it would otherwise submit: a tap to dictate must not send the draft
+      if (can) form.append(mic);
+      note.textContent = ''; // the field and the microphone explain themselves; the note is for what happened
+
+      const held = new Set();
+      const mods = MODS.map(([name, label]) => {
+        const b = h('button', 'dt-key mod', label);
+        b.type = 'button';
+        b.setAttribute('aria-pressed', 'false');
+        b.onclick = () => {
+          haptic();
+          if (held.has(name)) held.delete(name); else held.add(name);
+          b.classList.toggle('on', held.has(name));
+          b.setAttribute('aria-pressed', String(held.has(name)));
+        };
+        return [name, b];
+      });
+      const release = () => { held.clear(); for (const [, b] of mods) { b.classList.remove('on'); b.setAttribute('aria-pressed', 'false'); } };
+      const keys = KEYS.map(([name, label, aria]) => {
+        const b = h('button', name === 'enter' ? 'dt-key wide' : 'dt-key', label);
+        b.type = 'button';
+        if (aria) b.setAttribute('aria-label', t(aria));
+        b.onclick = () => {
+          haptic();
+          if (o.control !== true) { say('w.dictate.controlOff'); return; }
+          // in the row's order, so "ctrl,shift" is the same combo whichever was tapped first
+          const with_ = MODS.map(([m]) => m).filter((m) => held.has(m)).join(',');
+          release();
+          post(`key=${name}${with_ ? '&mods=' + with_ : ''}`).then((ok) => { if (ok && alive) say(''); });
+        };
+        return b;
+      });
+      const row = h('div', 'dt-keys', mods.map(([, b]) => b), keys);
+      row.setAttribute('role', 'group');
+      row.setAttribute('aria-label', t('w.dictate.keys'));
+      box.append(form, said, note, row);
+    } else box.append(mic, said, note);
     const visible = () => !document.body.classList.contains('night') && pages[curPage] === page && !box.closest('.stack-item:not(.active)');
     let watch = 0;
     const done = () => { sessions.delete(session); session = 0; mic.classList.remove('on'); clearInterval(watch); watch = 0; };
@@ -41,26 +116,34 @@ W.dictate = {
     const guard = () => { if (session && !visible()) { bridge.cancelListening(session); done(); say('w.dictate.tap'); } };
     const say = (key) => { note.textContent = key ? t(key) : ''; };
 
+    /** The text typed on the computer, true when it was. */
     async function send(text) {
-      if (o.control !== true) { say('w.dictate.controlOff'); return; }
+      if (o.control !== true) { say('w.dictate.controlOff'); return false; }
       // in the query: the app's transport sends no request bodies. Nothing is cut short: a text the agent wouldn't take
       // whole (Dictation.MaxChars, its 16 KB request line) isn't sent at all
       const query = encodeURIComponent(text);
-      if (text.length > MAX_CHARS || query.length > 12_000) { say('w.dictate.tooLong'); return; }
+      if (text.length > MAX_CHARS || query.length > 12_000) { say('w.dictate.tooLong'); return false; }
+      const ok = await post(`text=${query}`);
+      if (ok && alive) say('w.dictate.sent');
+      return ok;
+    }
+
+    async function request(query) {
       // the agent may take up to 25 s for the longest text (typing plus the queue); the app's transport waits 30 s
       const ctl = new AbortController();
       const timer = setTimeout(() => ctl.abort(), 30_000);
       try {
-        const r = await fetch(`${API}/dictate?${wq}&text=${query}`, { method: 'POST', cache: 'no-store', signal: ctl.signal,
+        const r = await fetch(`${API}/dictate?${wq}&${query}`, { method: 'POST', cache: 'no-store', signal: ctl.signal,
           headers: PANEL_HEADERS });
         if (!r.ok) {
           let error = 'HTTP ' + r.status;
           try { error = (await r.json()).error || error; } catch (_) {}
           throw new Error(error);
         }
-        if (alive) say('w.dictate.sent');
+        return true;
       } catch (e) {
         if (alive) { say(''); toast(e?.message || t('w.offline'), 'err'); }
+        return false;
       } finally { clearTimeout(timer); }
     }
 
@@ -93,7 +176,8 @@ W.dictate = {
       say('w.dictate.listening');
     };
 
-    if (!can) say('w.dictate.update');
+    // with the text field the widget works without the speech recognizer: it just has no microphone then
+    if (!can && !keyboard) say('w.dictate.update');
     else if (o.control !== true) say('w.dictate.controlOff');
 
     return {
