@@ -37,6 +37,10 @@ people who proposed or prototyped something are credited in the [changelog](../C
 
 ## Contributions in progress
 
+- **Phone app updates over the paired Wi-Fi link** ([#1274](https://github.com/ersinkoc/phonebox/issues/1274),
+  [#1277](https://github.com/ersinkoc/phonebox/pull/1277)): for phones whose USB port only charges, "tap to update"
+  gets the release APK the agent verified (SHA256SUMS) over the paired link and hands it to Android's installer. Waiting
+  on device runs (Android 7, 8+, 12+ and a pinned panel) and fixes for a stuck status line and the first tap.
 - **Spotify browser widget** ([#1283](https://github.com/ersinkoc/phonebox/issues/1283)): first a fix for an idle
   Spotify reading as disconnected and for `play-queued` losing the playlist context on a slow start; then playlists,
   their tracks and Liked songs in their own widget. The new read scopes are asked only when that widget is used, reads
