@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Night screen and AOD: the Wake button (shown while the computer can't be reached) wears the night screen's dim
+  colours instead of a bright pill, and drifts with the night clock when pixel shift is on, so it doesn't mark an OLED
+  screen over a night. It stays there to wake the computer (#1275, report by
+  [KaMilkshine233](https://github.com/KaMilkshine233)).
 - White theme: in the calendar, today's date on a Saturday or Sunday is readable again (light on the dark pill),
   instead of grey on it.
 - **Discord** widget: the voice channels of a server open on screen (unfolded in the list, or chosen in Side by side)
