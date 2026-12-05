@@ -63,6 +63,8 @@ public sealed class AgentConfig
     public GentleShellConfig GentleShell { get; set; } = new();
     /// <summary>Antigravity chats on the AI sessions widget (off by default).</summary>
     public AntigravityConfig Antigravity { get; set; } = new();
+    /// <summary>Mistral Vibe sessions on the AI sessions widget (off by default).</summary>
+    public VibeConfig Vibe { get; set; } = new();
     /// <summary>Usage stats of the local llama-swap LLM router; off until its address is entered.</summary>
     [JsonConverter(typeof(LlamaSwapSectionJsonConverter))]
     public LlamaSwapConfig LlamaSwap { get; set; } = new();
@@ -570,6 +572,15 @@ public sealed class AntigravityConfig
     /// <summary>Show recent Antigravity chats on the AI sessions widget (off by default).</summary>
     public bool Sessions { get; set; }
     /// <summary>Show each Antigravity chat's title from its local annotation file on the phone (off by default).</summary>
+    public bool ShareSessionTitles { get; set; }
+}
+
+public sealed class VibeConfig
+{
+    /// <summary>Show recent Mistral Vibe sessions on the AI sessions widget (off by default).</summary>
+    public bool Sessions { get; set; }
+    /// <summary>Show each Vibe session's title on the phone. The title is the session name from Vibe, so it
+    /// stays off the phone until you turn it on, like Pi's and Antigravity's.</summary>
     public bool ShareSessionTitles { get; set; }
 }
 

@@ -31,6 +31,7 @@ public sealed record AgentSession(string Id, string Tool, string Name, string Pr
 ///  - Pi (opt-in): recent sessions from the JSONL files under ~/.pi/agent/sessions
 ///  - Gentle Shell (opt-in): recent sessions from the JSONL files under ~/.gentle-shell/agent/sessions (Gentle Shell
 ///    is Pi with its own agent folder, so it is read by the same reader and shown as its own tool)
+///  - Vibe (opt-in): recent sessions from Mistral Vibe's unified session store ($VIBE_HOME/logs/session/unified/ or ~/.vibe/logs/session/unified/)
 /// </summary>
 public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigStore? config = null) : BackgroundService
 {
@@ -80,7 +81,8 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
         var antigravity = config?.Get().Antigravity.ShareSessionTitles ?? false;
         var pi = config?.Get().Pi.ShareSessionTitles ?? false;
         var gentleShell = config?.Get().GentleShell.ShareSessionTitles ?? false;
-        if (claude && opencode && antigravity && pi && gentleShell) return all;
+        var vibe = config?.Get().Vibe.ShareSessionTitles ?? false;
+        if (claude && opencode && antigravity && pi && gentleShell && vibe) return all;
         return all.Select(s => s.Tool switch
         {
             "claude" when !claude => s with { Title = null },
@@ -88,6 +90,7 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
             "antigravity" when !antigravity => s with { Title = null },
             "pi" when !pi => s with { Title = null },
             "gentle-shell" when !gentleShell => s with { Title = null },
+            "vibe" when !vibe => s with { Title = null },
             _ => s,
         }).ToList();
     }
@@ -151,6 +154,17 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
             else
             {
                 ClearAntigravityCache();
+            }
+            // Vibe sessions are off until Settings › General › Vibe sessions is enabled.
+            if (config?.Get().Vibe.Sessions == true)
+            {
+                try { list.AddRange(ReadVibe(titles: config!.Get().Vibe.ShareSessionTitles)); }
+                catch (Exception ex) { log.LogDebug("vibe sessions: {Msg}", ex.Message); }
+                TrimVibeCache([VibeSessionRoot()]);
+            }
+            else
+            {
+                ClearVibeCache();
             }
             // Claude Code and Cursor inside WSL (Windows only; each off until its "Also watch … in WSL" is on)
             var cfg = config?.Get();

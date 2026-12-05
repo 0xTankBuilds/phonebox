@@ -1078,6 +1078,13 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <label class="check"><input type="checkbox" data-bind="antigravity.shareSessionTitles"> <span data-i18n="s.antigravity.shareSessionTitles">Show Antigravity chat titles on the phone (Antigravity draws them from the conversation)</span></label>
       </div>
 
+      <div class="card" data-status="vibe.sessions" data-area="ai">
+        <h3 data-i18n="s.vibe.title">Vibe sessions</h3>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.vibe.hint">Show recent Mistral Vibe sessions on the AI sessions widget (off by default). Vibe keeps its sessions under ~/.vibe/logs/session (or $VIBE_HOME/logs/session). Only session metadata and token counters are kept; prompts, replies and tool arguments are never shown, stored or sent.</p>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="vibe.sessions" aria-labelledby="vibeSessionsLabel"><span></span></label> <span id="vibeSessionsLabel" data-i18n="s.vibe.sessions">Show Vibe sessions</span></div>
+        <label class="check"><input type="checkbox" data-bind="vibe.shareSessionTitles"> <span data-i18n="s.vibe.shareSessionTitles">Show Vibe session titles on the phone (Vibe writes a title for each session)</span></label>
+      </div>
+
       <div class="card" data-area="device" id="bridgeCard" style="display:none">
         <h3 data-i18n="s.bridge.title">Phone bridge</h3>
         <p class="hint" style="margin:0 0 12px" data-i18n="s.bridge.hint">Share what you copy between this Mac and the paired phone (off by default). The text goes only to your own phone over the PhoneBox link and is not stored. The PhoneBox app has its own Phone bridge switch, and both must be on.</p>
@@ -5478,6 +5485,7 @@ function fillDefaults() {
   cfg.workBuddy = { sessions: false, phoneApprovals: false, onlyWhenAway: false, timeoutSec: 90, alwaysAllow: false, alwaysCountdownSec: 10, showProgress: false, shareSessionTitles: false, progressDetail: 'off', showUsage: false, ...cfg.workBuddy };
   // Pi and Gentle Shell ask through the same hook; the switches are what tells the two prompts apart
   cfg.pi = { sessions: false, shareSessionTitles: false, phoneApprovals: false, ...cfg.pi };
+  cfg.vibe = { sessions: false, shareSessionTitles: false, ...cfg.vibe };
   cfg.gentleShell = { sessions: false, shareSessionTitles: false, phoneApprovals: false, ...cfg.gentleShell };
 }
 

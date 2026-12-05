@@ -11,6 +11,12 @@
 - AI quotas: **OpenCode** can be ticked in Settings › General › AI quotas & CodexBar. Its quota comes through CodexBar
   (`codexbar usage --provider opencode`); the agent's settings check used to drop `opencode` from the shared list, so a
   quotas widget following it showed "No quota providers enabled" (#1295, report by [sunmaxim](https://github.com/sunmaxim)).
+- AI sessions: **Mistral Vibe** sessions can be shown on the widget next to Claude Code, Codex, Grok and the others,
+  behind Settings › General › Vibe sessions (off by default; titles behind a switch of their own). The agent reads each
+  recent session's `listing-summary.json` (or `meta.json`) and lock file under `~/.vibe/logs/session` and keeps only the
+  session id, its times, the project folder, status, model, effort and token counters, plus the title while titles are
+  shared; the preview text and the journals are never kept or sent (#1296, by
+  [seguinGregory](https://github.com/seguinGregory)).
 - Sounds: a chime that plays after a quiet spell (a session finished, a permission prompt, a notification, a timer)
   is no longer lost on slower phones. The panel lets its audio output sleep between chimes, and a phone can need
   0.3–0.4 s after waking it before anything is heard; the tones now wait until it has woken and start 0.4 s later.

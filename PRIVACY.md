@@ -161,6 +161,14 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   switches are independent: turning one off leaves the other's cache alone. When Pi's folder (`PI_CODING_AGENT_DIR`)
   is the Gentle Shell folder, it is read once, as Gentle Shell; with Gentle Shell off it is still read as Pi's, and
   kept, until Pi's switch is off too.
+- **Vibe sessions** (off by default; **Settings › General › Vibe sessions**): while enabled, the agent scans recent
+  session folders under `~/.vibe/logs/session/unified` (or `$VIBE_HOME/logs/session/unified`; about every 30 seconds
+  for discovery) and reads each `listing-summary.json` (with `meta.json` as a fallback), plus the
+  `active/<id>.lock.json` files for liveness. Only the session id, title, status, token counters, working directory,
+  model and reasoning effort are kept for the panel; the `preview` field, the `journal/` transcripts, tool results and
+  any conversation content are never shown, stored or sent. Titles are read only while **Show Vibe session titles on
+  the phone** is also on, and with it off no title is kept or sent. Turning the setting off stops the
+  scan and forgets what was read.
 - **Pi and Gentle Shell permission prompts** (off by default; **Settings › General › AI coding agent permission
   prompts › Pi**): *Install hook* writes a small Pi extension (`phonebox-approvals.ts`) into the extensions folder of
   each agent folder on this computer that already exists (`~/.pi/agent`, or the folder `PI_CODING_AGENT_DIR` names,
