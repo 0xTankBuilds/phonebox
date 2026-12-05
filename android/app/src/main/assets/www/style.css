@@ -2547,6 +2547,8 @@ body[data-theme="white"] .deck-offline::after { color: var(--muted); }
 body[data-theme="white"] :is(.page-all, .page-pause, .stack-pause, .cal .we, .q-foot .q-err,
   .gh-err, .dc-warn, .ha-tile.on .ha-state,
   .ru-note, .gd-temp, .sl-status) { color: var(--muted); }
+/* today on a weekend: the day's dark pill above wins over the weekend's muted colour, which is as heavy and comes later */
+body[data-theme="white"] .cal .cal-d.today.we { color: var(--bg); }
 body[data-theme="white"] :is(.ap-detail, .cmd-o, .dcf-mt, .obs-pill.on b, .obs-pill.on .obs-time,
   .ap-tile.armed .ap-name, .key:not(.k-cover) .k-label) { color: var(--text); }
 body[data-theme="white"] #offline,

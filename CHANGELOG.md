@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- White theme: in the calendar, today's date on a Saturday or Sunday is readable again (light on the dark pill),
+  instead of grey on it.
 - **Discord** widget: the voice channels of a server open on screen (unfolded in the list, or chosen in Side by side)
   show how many people are in them, not only favourites, and the server's 🔊 total counts them too. The panel names
   the open servers (ids only) and the agent reads their channels for 30 s after the last call, at most 10 servers,
