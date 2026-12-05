@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.10.13 — 2026-12-05
+
+**New widget:** OctoPrint printer, in the Web & data category: printers run by OctoPrint (OctoPi) on your network,
+with progress, time left, the file and the temperatures. Add it from the page editor's catalog.
+
 - Phone app, for a freeze after about an hour with the computer away (#1291, report by
   [heysosa18](https://github.com/heysosa18)): while the computer can't be reached the panel no longer asks for
   permission prompts every 5 seconds (it asks again once the computer answers, within a few seconds), which halves the connections the
