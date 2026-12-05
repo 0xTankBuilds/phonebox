@@ -559,6 +559,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.display.theme.white": "흰색",
       "s.display.eInk": "전자잉크 화면",
       "s.display.theme.instrument": "계기판",
+      "s.display.theme.terminal": "터미널",
       "s.display.accent": "강조 색상",
       "s.display.artTint": "앨범 아트로 배경을 색칠하기",
       "s.display.orientation": "방향",

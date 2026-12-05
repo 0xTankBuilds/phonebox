@@ -50,6 +50,41 @@ retaining meaningful content such as album art, signal-meter colors and circular
 choices take precedence over a preset. Page edge padding always reserves the device safe area and page-navigation
 space. Grid spacing uses CSS grid gap, keeping widget coordinates unchanged.
 
+## Terminal theme
+
+**Settings › Display › Theme › Terminal** turns the panel into an old green-phosphor terminal.
+
+![Terminal theme: clock, media and PC stats](screenshots/terminal-theme-home.png)
+
+- **Type.** Three monospace fonts ship with the panel, so no network is needed: JetBrains Mono for text, VT323 for the
+  big pixel numerals (clock, stats, quota percentages) and Share Tech Mono for labels. All three are under the SIL
+  Open Font License; the licences are next to the fonts in `fonts/`.
+- **Colours.** Text and lines are phosphor green with a soft glow. Each metric gets its own phosphor shade, so CPU,
+  GPU and memory still tell apart. Status colours keep their meaning: warnings are amber, errors and a session waiting
+  for an answer are red, and information is cyan. An AI quota dial still turns amber at 80 % and red at 95 %.
+- **Screen.** Static scanlines and a vignette lie over the panel. They are drawn once, without an animation and
+  without a filter. Album art
+  and shortcut icons are tinted green.
+- **Loading bars.** Memory, disk, media progress and volume bars become a framed track of green blocks with a black
+  gap, like an old "LOADING…" screen. Sliders use the same blocks.
+- **Prompts.** Widget titles start with `>`, stat labels with `$`, shortcut keys with `./`, AI quota names are wrapped
+  in `[ ]`, the date ends in a blinking block cursor and the clock's colon blinks. With no album art the media card
+  shows `[ NO SIGNAL ]`.
+- **Cards.** Square cards with corner ticks. A pressed key inverts to dark on green.
+
+| AI quotas | Sessions (status colours kept) |
+|---|---|
+| ![AI quotas in the Terminal theme](screenshots/terminal-theme-ai-quotas.png) | ![Sessions in the Terminal theme: waiting in red, working in amber](screenshots/terminal-theme-sessions.png) |
+| **System** | **Shortcuts** |
+| ![System page in the Terminal theme](screenshots/terminal-theme-system.png) | ![Shortcuts in the Terminal theme](screenshots/terminal-theme-shortcuts.png) |
+
+The screenshots use the web demo's sample data.
+
+It goes best with the **Seamless panel** preset, the **Mono** font and square corners (radius 0). With the accent left
+at the default teal the theme uses phosphor green; a chosen accent is kept. With reduced motion on (Android: Remove
+animations) nothing blinks and the scanlines are left out. With **e-ink** on (Settings › Display), the scanlines,
+vignette and glow are left out.
+
 ## Wallpaper
 
 **Settings › Display › Wallpaper** puts a picture of your own (JPEG, PNG or WEBP, up to 4 MB) behind every page.

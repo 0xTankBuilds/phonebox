@@ -559,6 +559,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.display.theme.white": "सफ़ेद",
       "s.display.eInk": "ई-इंक स्क्रीन",
       "s.display.theme.instrument": "यंत्र",
+      "s.display.theme.terminal": "टर्मिनल",
       "s.display.accent": "उभार रंग",
       "s.display.artTint": "एलबम कलाकृति के साथ पृष्ठभूमि को रंग दें",
       "s.display.orientation": "दिशा- निर्धारण",

@@ -1,0 +1,378 @@
+/* Terminal theme (Settings › Display › Theme): the panel as an old green-phosphor terminal. Glowing monospace type,
+   static scanlines and a vignette, square cards with corner ticks, segmented "loading" bars, and > $ ./ prompts.
+   The theme recolours through the panel's own colour variables, never with a filter over the page, so status colours
+   keep their meaning: errors stay red, warnings amber and information cyan, each as its own phosphor shade.
+   The selectors sit on <html> because widgets read the metric colours from document.documentElement.
+   This file targets Chromium 83 like the rest of the panel: no :is(), selector lists in :not(), color-mix() or inset,
+   and container units only after a plain fallback.
+   Fonts (SIL OFL 1.1, licences next to them in fonts/): JetBrains Mono for text, VT323 for the big numerals, Share Tech
+   Mono for labels. */
+
+@font-face { font-family: "PB Term"; src: url("fonts/JetBrainsMono.ttf") format("truetype"); font-weight: 100 800; font-display: swap; }
+@font-face { font-family: "PB CRT"; src: url("fonts/VT323-Regular.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "PB Label"; src: url("fonts/ShareTechMono-Regular.ttf") format("truetype"); font-display: swap; }
+
+html[data-theme="terminal"] {
+  --phos: #33ff66;
+  --phos-hi: #b6ffc8;
+  /* the glow takes the text's own colour, so red and amber text glows red and amber, not green */
+  --phos-glow: 0 0 5px currentColor;
+  --bg: #010601;
+  --card: rgba(0, 255, 65, .028);
+  --card-hi: rgba(0, 255, 65, .07);
+  --line: rgba(51, 255, 102, .32);
+  --text: #4dff7a;
+  --muted: #22b94c;
+  --dim: #168a38;
+  /* the metrics stay apart from each other as different phosphors */
+  --cpu: #33ff66;
+  --gpu: #a6ff3d;
+  --ram: #3dffc5;
+  --swap: #c8ff9a;
+  --net: #e6ff5c;
+  --up: #5ce1ff;
+  --ping: #7dffd6;
+  --gputemp: #ffc94d;
+  --hotspot: #ff6b4a;
+  --gpupower: #f0ff6b;
+  --gpuclock: #8affb0;
+  --cputemp: #ff9d5c;
+  --cpupower: #b8ff4d;
+  /* status colours keep their hue: an amber and a red phosphor, a cyan for information */
+  --ok: #33ff66;
+  --warn: #ffb000;
+  --err: #ff4545;
+  --info: #5ce1ff;
+  --signal: #ffb000;
+  --ambient: 51, 255, 102;
+  /* segments of the loading bars */
+  --seg: repeating-linear-gradient(90deg, var(--phos) 0 7px, transparent 7px 10px);
+}
+
+/* ---------- type ---------- */
+html[data-theme="terminal"] body,
+html[data-theme="terminal"] .w,
+html[data-theme="terminal"] .w.has-widget-font,
+html[data-theme="terminal"] button,
+html[data-theme="terminal"] input,
+html[data-theme="terminal"] textarea,
+html[data-theme="terminal"] select {
+  font-family: "PB Term", "Cascadia Mono", Consolas, monospace;
+}
+html[data-theme="terminal"] .w {
+  color: var(--text);
+  text-shadow: var(--phos-glow);
+  font-variant-ligatures: none;
+}
+html[data-theme="terminal"] .w-title,
+html[data-theme="terminal"] .t-label,
+html[data-theme="terminal"] .q-label,
+html[data-theme="terminal"] .q-plan,
+html[data-theme="terminal"] .m-app,
+html[data-theme="terminal"] .s-label,
+html[data-theme="terminal"] .date,
+html[data-theme="terminal"] .q-reset,
+html[data-theme="terminal"] .q-pace,
+html[data-theme="terminal"] .q-upd {
+  font-family: "PB Label", "PB Term", monospace;
+  letter-spacing: .08em;
+}
+
+/* headings read as prompts; a stat's label keeps its metric's colour */
+html[data-theme="terminal"] .w-title { text-transform: uppercase; }
+html[data-theme="terminal"] .w:not(.w-push) .w-title { color: var(--phos); }
+/* a pushed value inside a Smart Stack keeps its level, as under the white theme */
+html[data-theme="terminal"] .w .w-push .w-title { color: var(--c, var(--muted)); }
+html[data-theme="terminal"] .w-title::before { content: "> "; color: var(--phos-hi); }
+html[data-theme="terminal"] .t-label { text-transform: uppercase; }
+html[data-theme="terminal"] .t-label::before { content: "$ "; color: var(--dim); }
+
+/* ---------- CRT: a vignette and static scanlines, both drawn once ---------- */
+html[data-theme="terminal"] body::before {
+  display: block;
+  opacity: 1;
+  background: radial-gradient(120% 95% at 50% 50%, rgba(0, 255, 65, .05) 0%, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, .7) 100%);
+}
+/* on <html>: body::after is the idle-dim layer (style.css), which must keep working under this theme */
+html[data-theme="terminal"]::after {
+  content: "";
+  position: fixed;
+  top: 0; right: 0; bottom: 0; left: 0;
+  z-index: 60;
+  pointer-events: none;
+  background: repeating-linear-gradient(to bottom, rgba(0, 0, 0, .22) 0 1px, rgba(0, 0, 0, 0) 1px 3px);
+}
+
+/* ---------- panels: square, with corner ticks like a framed text-mode box ---------- */
+html[data-theme="terminal"] .w.card:not(.w-quotas):not(.w-shortcuts) {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 0;
+  box-shadow: inset 0 0 18px rgba(0, 255, 65, .05);
+}
+html[data-theme="terminal"] .w.card:not(.w-quotas):not(.w-shortcuts)::after,
+html[data-theme="terminal"] .q-card::after {
+  content: "";
+  position: absolute;
+  top: -1px; right: -1px; bottom: -1px; left: -1px;
+  pointer-events: none;
+  z-index: 3;
+  background:
+    linear-gradient(var(--phos), var(--phos)) top left / 10px 2px no-repeat,
+    linear-gradient(var(--phos), var(--phos)) top left / 2px 10px no-repeat,
+    linear-gradient(var(--phos), var(--phos)) top right / 10px 2px no-repeat,
+    linear-gradient(var(--phos), var(--phos)) top right / 2px 10px no-repeat,
+    linear-gradient(var(--phos), var(--phos)) bottom left / 10px 2px no-repeat,
+    linear-gradient(var(--phos), var(--phos)) bottom left / 2px 10px no-repeat,
+    linear-gradient(var(--phos), var(--phos)) bottom right / 10px 2px no-repeat,
+    linear-gradient(var(--phos), var(--phos)) bottom right / 2px 10px no-repeat;
+  opacity: .85;
+}
+
+/* ---------- clock: pixel numerals, a blinking colon and a block cursor after the date ---------- */
+html[data-theme="terminal"] .clock {
+  font-family: "PB CRT", "PB Term", monospace;
+  font-weight: 400;
+  letter-spacing: .02em;
+  color: var(--phos-hi);
+  text-shadow: 0 0 3px rgba(182, 255, 200, .9), 0 0 16px rgba(51, 255, 102, .6);
+}
+html[data-theme="terminal"] .clock .hh,
+html[data-theme="terminal"] .clock .mm { font-weight: 400; }
+html[data-theme="terminal"] .clock .colon,
+html[data-theme="terminal"] .clock .colon.dim { opacity: 1; animation: pb-term-blink 1s steps(1) infinite; }
+html[data-theme="terminal"] .clock .sec,
+html[data-theme="terminal"] .clock .ap { font-family: "PB CRT", monospace; color: var(--muted); }
+html[data-theme="terminal"] .date { color: var(--muted); text-transform: uppercase; }
+html[data-theme="terminal"] .date::after {
+  content: "\2588";
+  display: inline-block;
+  margin-inline-start: .35em;
+  color: var(--phos);
+  animation: pb-term-blink 1.06s steps(1) infinite;
+}
+@keyframes pb-term-blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+
+/* ---------- stat tiles and charts ---------- */
+html[data-theme="terminal"] .t-val b {
+  font-family: "PB CRT", monospace;
+  font-weight: 400;
+  letter-spacing: 0;
+  /* VT323 draws small: larger numerals where container units work, the stock size elsewhere */
+  font-size: clamp(22px, 42cqh, 58px);
+}
+html[data-theme="terminal"] .t-sub { color: var(--dim); }
+/* the trace stays behind the number: dimmer than the stock .5, and the number keeps the stock dark halo under its glow,
+   so a full chart (CPU near 100 %) doesn't wash into the reading */
+html[data-theme="terminal"] .w-stat canvas { opacity: .4; }
+html[data-theme="terminal"] .w-stat .t-val,
+html[data-theme="terminal"] .w-stat .t-sub { text-shadow: 0 1px 6px rgba(0, 0, 0, .9), 0 0 4px currentColor; }
+
+/* ---------- media ---------- */
+html[data-theme="terminal"] .art-wrap { border-radius: 0; border: 1px solid var(--line); background: #000; box-shadow: none; }
+/* only the album picture is tinted green, not the page around it */
+html[data-theme="terminal"] .art-wrap img { filter: grayscale(1) contrast(1.3) brightness(.9); }
+html[data-theme="terminal"] .art-wrap::after {
+  content: "";
+  position: absolute;
+  top: 0; right: 0; bottom: 0; left: 0;
+  pointer-events: none;
+  background: rgba(0, 255, 65, .55);
+  mix-blend-mode: multiply;
+}
+html[data-theme="terminal"] .art-ph { color: var(--phos); text-shadow: var(--phos-glow); font-size: 0; overflow: hidden; }
+html[data-theme="terminal"] .art-ph > * { display: none; }
+html[data-theme="terminal"] .art-ph::before {
+  content: "[ NO SIGNAL ]";
+  font-family: "PB Label", monospace;
+  font-size: 13px;
+  /* on a small cover it shrinks instead of wrapping over the picture */
+  font-size: clamp(7px, 9cqmin, 13px);
+  letter-spacing: .14em;
+  white-space: nowrap;
+  animation: pb-term-blink 1.6s steps(1) infinite;
+}
+/* the source app's name follows the theme, not the album colour */
+html[data-theme="terminal"] .m-app { color: var(--muted); }
+html[data-theme="terminal"] .m-title { color: var(--phos-hi); font-weight: 600; }
+html[data-theme="terminal"] .m-artist { color: var(--muted); }
+html[data-theme="terminal"] .w-media button,
+html[data-theme="terminal"] .w-media .ic { color: var(--phos); }
+html[data-theme="terminal"] .w-media .play {
+  background: transparent;
+  border: 1px solid var(--phos);
+  border-radius: 0;
+  color: var(--phos);
+  box-shadow: 0 0 8px rgba(51, 255, 102, .35);
+}
+
+/* ---------- shortcut keys: a green key cap that inverts while pressed ---------- */
+html[data-theme="terminal"] .key {
+  --k: var(--phos) !important; /* the widget sets each key's colour inline */
+  background: rgba(0, 255, 65, .035);
+  border: 1px solid var(--line);
+  border-radius: 0;
+  box-shadow: inset 0 0 14px rgba(0, 255, 65, .05);
+}
+/* a shortcut's own icon is tinted to the phosphor (a small element, not the page) */
+html[data-theme="terminal"] .key .k-icon { filter: grayscale(1) brightness(1.15) sepia(1) hue-rotate(65deg) saturate(6); }
+html[data-theme="terminal"] .key .k-label { color: var(--text); text-transform: uppercase; letter-spacing: .06em; }
+html[data-theme="terminal"] .key .k-label::before { content: "./"; color: var(--dim); }
+html[data-theme="terminal"] .key:active { transform: none; filter: none; background: var(--phos); }
+html[data-theme="terminal"] .key:active .k-label,
+html[data-theme="terminal"] .key:active .k-label::before { color: #001a06; text-shadow: none; }
+html[data-theme="terminal"] .key:active .k-icon { filter: grayscale(1) brightness(0); }
+
+/* ---------- AI quotas: the provider colour becomes the phosphor; a dial past 80 % or 95 % still turns amber or red
+   (--qc, set by the widget, wins over --q) ---------- */
+html[data-theme="terminal"] .w-quotas { background: none; border: 0; box-shadow: none; }
+html[data-theme="terminal"] .q-card {
+  --q: var(--phos) !important; /* the widget sets the provider colour inline */
+  position: relative;
+  border-radius: 0;
+  border: 1px solid var(--line);
+  background: var(--card);
+}
+html[data-theme="terminal"] .q-head { flex-wrap: nowrap; min-width: 0; }
+html[data-theme="terminal"] .q-name {
+  font-family: "PB Label", monospace;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  color: var(--phos-hi);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  flex: 0 1 auto;
+}
+html[data-theme="terminal"] .q-name::before { content: "[ "; color: var(--dim); }
+html[data-theme="terminal"] .q-name::after { content: " ]"; color: var(--dim); }
+html[data-theme="terminal"] .q-plan {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-radius: 0;
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--phos);
+}
+@container (max-width: 380px) {
+  html[data-theme="terminal"] .q-plan { display: none; }
+  html[data-theme="terminal"] .q-name { letter-spacing: .04em; }
+}
+html[data-theme="terminal"] .q-logo { filter: grayscale(1) sepia(1) hue-rotate(65deg) saturate(6); }
+html[data-theme="terminal"] .q-dial .bg,
+html[data-theme="terminal"] .g-dial .bg { stroke: rgba(51, 255, 102, .14); }
+html[data-theme="terminal"] .q-dial .fg,
+html[data-theme="terminal"] .g-dial .fg { stroke-linecap: butt; }
+html[data-theme="terminal"] .q-dial .pace { stroke: var(--phos-hi); stroke-width: 2; }
+html[data-theme="terminal"] .q-pct { font-family: "PB CRT", monospace; font-weight: 400; color: var(--phos-hi); font-size: min(15cqh, 40px); }
+
+/* ---------- loading bars: a 2px phosphor frame, a black gap, then square segments ---------- */
+/* meters: RAM, VRAM, disks, pushed values */
+html[data-theme="terminal"] .meters { gap: 4px; }
+html[data-theme="terminal"] .track {
+  height: 13px;
+  padding: 2px;
+  border: 2px solid var(--phos);
+  border-radius: 0;
+  background: #000;
+  box-shadow: 0 0 6px rgba(51, 255, 102, .3);
+  flex-shrink: 0;
+}
+html[data-theme="terminal"] .track i {
+  border-radius: 0;
+  /* segments in the bar's own colour (a pushed level, a metric), as stock; green when it has none */
+  background: repeating-linear-gradient(90deg, var(--c, var(--phos)) 0 6px, transparent 6px 8px);
+  box-shadow: none;
+}
+/* media position: the bar's ::before is the frame, .fill the segments, its knob a block cursor */
+html[data-theme="terminal"] .bar { height: 22px; }
+html[data-theme="terminal"] .bar::before {
+  height: 16px;
+  border: 2px solid var(--phos);
+  border-radius: 0;
+  background: #000;
+  box-shadow: 0 0 6px rgba(51, 255, 102, .3);
+}
+html[data-theme="terminal"] .fill {
+  height: 8px;
+  margin-inline-start: 4px;
+  max-width: calc(100% - 8px);
+  border-radius: 0;
+  background: var(--seg);
+}
+html[data-theme="terminal"] .fill::after {
+  width: 4px;
+  height: 12px;
+  top: -2px;
+  right: -6px;
+  border-radius: 0;
+  background: var(--phos-hi);
+  box-shadow: 0 0 6px rgba(51, 255, 102, .8);
+}
+html[data-theme="terminal"] .bar.scrubbing .fill::after { transform: none; }
+/* on its own: a WebView without :focus-visible drops a whole rule that names it */
+html[data-theme="terminal"] .bar:focus-visible .fill::after { transform: none; }
+/* sliders (volume and friends): the same frame and segments, filled up to the value */
+html[data-theme="terminal"] input[type="range"] { accent-color: var(--phos); filter: none; }
+html[data-theme="terminal"] input[type="range"]::-webkit-slider-runnable-track {
+  height: 16px;
+  border: 2px solid var(--phos);
+  border-radius: 0;
+  box-shadow: inset 0 0 0 2px #000;
+  background:
+    linear-gradient(to right, transparent var(--p, 50%), #000 var(--p, 50%)),
+    repeating-linear-gradient(90deg, var(--phos) 0 7px, #000 7px 10px);
+}
+html[data-theme="terminal"] input[type="range"]::-webkit-slider-thumb {
+  width: 4px;
+  height: 12px;
+  margin-top: 0;
+  border-radius: 0;
+  background: var(--phos-hi);
+  box-shadow: 0 0 6px rgba(51, 255, 102, .8);
+}
+
+/* ---------- page dots, overlays ---------- */
+html[data-theme="terminal"] #dots { background: rgba(0, 10, 2, .85); border-color: var(--line); border-radius: 0; }
+html[data-theme="terminal"] #dots i { border-radius: 0; background: rgba(51, 255, 102, .28); }
+html[data-theme="terminal"] #dots i.on { background: var(--phos); }
+html[data-theme="terminal"] #offline { font-family: "PB Term", monospace; border-radius: 0; }
+html[data-theme="terminal"] #nClock { font-family: "PB CRT", monospace; color: var(--phos); text-shadow: var(--phos-glow); }
+html[data-theme="terminal"] #approval button { border-radius: 0; font-family: "PB Term", monospace; }
+
+/* rounded bits inside widgets go square */
+html[data-theme="terminal"] .w button,
+html[data-theme="terminal"] .w .chip-btn,
+html[data-theme="terminal"] .w .proc,
+html[data-theme="terminal"] .w .sess,
+html[data-theme="terminal"] .w .gh-pr { border-radius: 0; }
+html[data-theme="terminal"] .w .chip { border-radius: 0; background: transparent; border: 1px solid var(--line); }
+
+/* ---------- reduced motion: no blinking and no scanlines; e-ink: also no vignette or glow ---------- */
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme="terminal"] .clock .colon,
+  html[data-theme="terminal"] .clock .colon.dim,
+  html[data-theme="terminal"] .date::after,
+  html[data-theme="terminal"] .art-ph::before { animation: none; }
+  /* and the scanlines go too, as on e-ink */
+  html[data-theme="terminal"]::after { display: none; }
+}
+/* body::after stays: it is the idle-dim layer */
+html[data-theme="terminal"] body.e-ink::before,
+html[data-theme="terminal"].e-ink::after { display: none; }
+html[data-theme="terminal"] body.e-ink .w.card:not(.w-quotas):not(.w-shortcuts),
+html[data-theme="terminal"] body.e-ink .key,
+html[data-theme="terminal"] body.e-ink .track,
+html[data-theme="terminal"] body.e-ink .bar::before,
+html[data-theme="terminal"] body.e-ink .fill::after,
+html[data-theme="terminal"] body.e-ink .w-media .play,
+html[data-theme="terminal"] body.e-ink input[type="range"]::-webkit-slider-thumb { box-shadow: none; }
+html[data-theme="terminal"] body.e-ink .art-wrap::after { display: none; }
+/* an e-ink screen redraws on every blink: the cursor and the clock's colon stay still there too */
+html[data-theme="terminal"] body.e-ink .clock .colon,
+html[data-theme="terminal"] body.e-ink .clock .colon.dim,
+html[data-theme="terminal"] body.e-ink .date::after,
+html[data-theme="terminal"] body.e-ink .art-ph::before { animation: none; }
