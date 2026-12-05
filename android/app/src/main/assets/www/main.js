@@ -1863,7 +1863,8 @@ function lockApprovalCard() {
 // while it was down is never replayed. An approval lost that way leaves the command waiting in the dark with nothing
 // on screen, so ask for the list outright as well instead of relying on the event alone. Only while the panel is on
 // screen: the answer is needed when someone is looking, and a phone in a pocket should not poll all night.
-setInterval(() => { if (!PREVIEW && !idle()) loadApprovals(); }, 5000);
+// not while the computer can't be reached: setOnline(true) asks again at once, and each failed ask costs connections (#1291)
+setInterval(() => { if (!PREVIEW && !idle() && online !== false) loadApprovals(); }, 5000);
 
 export async function decide(decision, value, label) {
   const a = approvals[0];

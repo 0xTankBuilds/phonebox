@@ -456,6 +456,12 @@ class MainActivity : Activity(), SensorEventListener {
         // once per process, not per activity, on a thread of its own: this activity's executor may be shut down before it runs
         if (lastRunLogged.compareAndSet(false, true)) Thread({ logLastRun() }, "fd-last-run").apply { isDaemon = true }.start()
         fdChecks.scheduleWithFixedDelay({ checkFds() }, 1, 1, TimeUnit.MINUTES)
+        // #1291: a main thread that stops answering puts where it (and the page's JavaBridge thread) is stuck in the log.
+        // Its clock is uptime, which stops while the phone sleeps: a nap is not a stall.
+        val watchdog = MainThreadWatchdog(now = { SystemClock.uptimeMillis() }, post = { standbyHandler.post(it) },
+            report = { silent -> logStall(silent) })
+        fdChecks.scheduleWithFixedDelay({ try { watchdog.tick() } catch (_: Throwable) {} },
+            MainThreadWatchdog.TICK_MS, MainThreadWatchdog.TICK_MS, TimeUnit.MILLISECONDS)
         // while the agent can't be reached, the stream asks less and less often, up to every 30 s (#1035): each
         // attempt costs a connection, and the panel's own poll still notices the computer coming back
         stream = AgentStream(link, retryMaxMs = PANEL_STREAM_RETRY_MAX_MS) { event, data ->
@@ -797,6 +803,16 @@ class MainActivity : Activity(), SensorEventListener {
             val counts = FdCensus.take()
             panelPreferences.edit().putString(FD_CENSUS_KEY, "${System.currentTimeMillis()} ${FdCensus.summary(counts)}").apply()
             fdWatch.check(counts)?.let { Log.w("PhoneBox", "open file descriptors: $it") }
+        } catch (_: Throwable) {}
+    }
+
+    /** #1291: the main thread has run nothing for [silentMs]: log its stack, the JavaBridge thread's and the descriptors. */
+    private fun logStall(silentMs: Long) {
+        try {
+            Log.w("PhoneBox", "main thread silent for ${silentMs / 1000} s\n" + MainThreadWatchdog.stack(Looper.getMainLooper().thread))
+            Thread.getAllStackTraces().keys.filter { it.name.startsWith("JavaBridge") }
+                .forEach { Log.w("PhoneBox", "page bridge: " + MainThreadWatchdog.stack(it)) }
+            Log.w("PhoneBox", "open file descriptors: ${FdCensus.summary(FdCensus.take())}")
         } catch (_: Throwable) {}
     }
 
@@ -1367,7 +1383,7 @@ class MainActivity : Activity(), SensorEventListener {
         private const val PANEL_HEADER = "X-PhoneBox-Panel"
         private const val TIMEOUT_HEADER = "X-PhoneBox-Timeout"
         /** Per process, so a recreated activity neither logs the same marks again nor eats the saved count (#1035). */
-        private val fdWatch = FdCensus.Watch()
+        private val fdWatch = FdCensus.Watch.forSdk(Build.VERSION.SDK_INT)
         private val lastRunLogged = java.util.concurrent.atomic.AtomicBoolean(false)
         /** The panel stream's longest wait between failed attempts (#1035); [AgentStream] starts at 2 s and doubles. */
         const val PANEL_STREAM_RETRY_MAX_MS = 30_000L

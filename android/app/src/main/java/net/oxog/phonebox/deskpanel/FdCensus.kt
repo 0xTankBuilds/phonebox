@@ -46,15 +46,27 @@ object FdCensus {
         "${counts.values.sum()} (" + counts.entries.sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
             .joinToString(", ") { "${it.key} ${it.value}" } + ")"
 
-    /** Decides when a census is worth a log line: at [FIRST_REPORT] descriptors, then at every [REPORT_STEP] more. */
-    class Watch {
-        private var next = FIRST_REPORT
+    /**
+     * #1291: before Android 10 a process may hold only about 1024 descriptors, so a climb there is logged from
+     * [EARLY_FIRST_REPORT] in steps of [EARLY_REPORT_STEP], well before the limit stops the app.
+     */
+    const val EARLY_FIRST_REPORT = 400
+    const val EARLY_REPORT_STEP = 100
+
+    /** Decides when a census is worth a log line: at [first] descriptors, then at every [step] more. */
+    class Watch(first: Int = FIRST_REPORT, private val step: Int = REPORT_STEP) {
+        private var next = first
+
+        companion object {
+            /** The marks for a phone on [sdk]: earlier and closer together before Android 10 (API 29). */
+            fun forSdk(sdk: Int) = if (sdk < 29) Watch(EARLY_FIRST_REPORT, EARLY_REPORT_STEP) else Watch()
+        }
 
         /** The summary to log for [counts], or null when the total has not reached the next mark. */
         @Synchronized fun check(counts: Map<String, Int>): String? {
             val total = counts.values.sum()
             if (total < next) return null
-            while (next <= total) next += REPORT_STEP
+            while (next <= total) next += step
             return summary(counts)
         }
     }
