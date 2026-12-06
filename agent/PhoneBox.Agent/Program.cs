@@ -158,6 +158,7 @@ AddMonitor<KlipperMonitor>(builder.Services);
 AddMonitor<GitHubStars>(builder.Services);
 AddMonitor<BambuMonitor>(builder.Services);
 AddMonitor<OctoPrintMonitor>(builder.Services);
+AddMonitor<WebsiteMonitor>(builder.Services);
 builder.Services.AddSingleton<SteamLibrary>();
 // covers from the Steam store for the games found outside Steam: asked only while a widget's option is on (checked per request)
 builder.Services.AddSingleton(sp => new GameCovers(sp.GetRequiredService<ILogger<GameCovers>>(),
@@ -486,6 +487,9 @@ app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck
     // (a printer's only for the printer at the address it was saved for), an empty one removes it
     if (ConfigStore.KeepWriteOnly(proposed, cfg.Get()))
         body = JsonSerializer.Serialize(proposed, ConfigStore.WriteOpts);
+    // a typed site that cannot be used must not be dropped on save: report it while the user can still fix it
+    if (WebsiteConfig.Invalid(proposed?.Websites) is { } siteError)
+        return Results.BadRequest(new { error = siteError });
     if (proposed?.Steam is { } steam)
     {
         steam.SteamId = string.IsNullOrWhiteSpace(steam.SteamId) ? null : steam.SteamId.Trim();
@@ -826,6 +830,15 @@ app.MapGet("/api/octoprint", (OctoPrintMonitor octo, ConfigStore cfg) =>
 });
 app.MapPost("/api/octoprint/test", async (OctoPrintPrinter body, ConfigStore cfg, CancellationToken ct) =>
     Results.Json(await OctoPrintMonitor.TestTypedAsync(body, cfg.Get().OctoPrint, ct)));
+// Website status: each site's id, name and last result, for the Website status widget (never the address, which can carry
+// a token). The test, which checks the address typed in Settings, stays local.
+app.MapGet("/api/websites", (WebsiteMonitor sites, ConfigStore cfg) =>
+{
+    var w = cfg.Get().Websites; // one read: the switch and the sites come from the same save
+    return Results.Json(new { enabled = w.Enabled, sites = sites.Snapshot(w) });
+});
+app.MapPost("/api/websites/test", async (WebsiteSite body, CancellationToken ct) =>
+    Results.Json(await WebsiteMonitor.TestAsync(body, ct)));
 app.MapPost("/api/mqtt/test", async (MqttConfig body, ConfigStore cfg, CancellationToken ct) =>
     Results.Json(await MqttConnection.TestAsync(MqttConfig.ForTest(body, cfg.Get().Mqtt), ct)));
 

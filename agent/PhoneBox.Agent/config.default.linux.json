@@ -100,6 +100,11 @@
   // Each printer: "name", "host" (its IP address), "port" (80 on OctoPi, 5000 for a hand install) and "apiKey" (an
   // application key; write-only in Settings). The agent only reads the job and the temperatures and never sends a command.
   "octoPrint": { "enabled": false, "printers": [] },
+  // Website status (off by default; Settings › General › Website status, see docs/WEBSITES.md). Each site: "name", "url"
+  // (http or https; it never reaches the phone), "expectStatus" (null = any 2xx or 3xx), "contains" (a word the page must
+  // hold) and "fingerprint" (a self-signed site's certificate SHA-256). Checked every "everySec" (at least 30) seconds, only
+  // while a Website status widget or an enabled "a website is down" rule uses the site.
+  "websites": { "enabled": false, "everySec": 60, "sites": [] },
   "mqtt": { "enabled": false, "host": null, "port": 1883, "transport": "tcp", "webSocketPath": "/mqtt", "tls": false, "caFile": null, "pinnedFingerprint": null, "clientId": null, "username": null, "keepAliveSec": 60, "cleanSession": true, "willTopic": null, "willPayload": null, "willQos": 0, "willRetain": false, "subscriptions": [], "actions": [] },
 
   // Night mode: between these times the screen dims and only the clock stays. Tap to wake it for 30 s.

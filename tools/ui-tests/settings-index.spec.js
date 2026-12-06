@@ -13,7 +13,7 @@ test('the index groups every general setting under its area', async ({ page }) =
   await expect(page.locator('#nav .idx-title')).toHaveText([
     'Layout', 'Widgets & data', 'Connections', 'Device', 'AI agents', 'System',
   ]);
-  await expect(generalCards(page)).toHaveCount(40);
+  await expect(generalCards(page)).toHaveCount(41);
   // One row per card in the DOM, and each row sits in the area its card declares.
   await expect(page.locator('#nav .idx-group[data-area="device"] a[data-slug]')).toHaveCount(9);
   await expect(page.locator('#nav a[data-slug="night"]')).toBeVisible();
@@ -59,7 +59,7 @@ test('the filter narrows the index and keeps the open setting open', async ({ pa
   await expect(page.locator('#nav a[data-slug="display"]')).toBeHidden();
   await expect(card(page, 'display')).toBeVisible();
   await page.locator('#idxFilter').fill('');
-  await expect(generalCards(page)).toHaveCount(40);
+  await expect(generalCards(page)).toHaveCount(41);
 });
 
 test('a filter with no match says so and keeps a way back', async ({ page }) => {
@@ -68,7 +68,7 @@ test('a filter with no match says so and keeps a way back', async ({ page }) => 
   await expect(page.locator('#idxEmpty')).toBeVisible();
   await page.locator('#idxClear').click();
   await expect(page.locator('#idxEmpty')).toBeHidden();
-  await expect(generalCards(page)).toHaveCount(40);
+  await expect(generalCards(page)).toHaveCount(41);
 });
 
 test('the old section links still show every card of the section', async ({ page }) => {
@@ -568,4 +568,38 @@ test('the index prints a value only for the paths it allows', async ({ page }) =
   for (const row of rows.filter((r) => r.text && !['On', 'Off', 'Not set'].includes(r.text))) {
     expect(allowed, row.slug + ' prints "' + row.text + '" and its path is not in the list').toContain(row.path);
   }
+});
+
+test('undoing a website name edit keeps the saved id', async ({ page }) => {
+  const site = { id: 'status-2', name: 'Status', url: 'https://status.example' };
+  await seed(page, { display: { language: 'en' }, websites: { enabled: true, everySec: 60, sites: [site] }, pages: [], night: { enabled: false }, rules: [], shortcuts: [] });
+  await page.goto('/settings/#s/connections/websites');
+  const name = page.locator('.website-site input[aria-label="Name"]');
+  await expect(name).toHaveValue('Status');
+  await name.fill('Other');
+  await name.fill('Status');
+  await page.locator('#save').click();
+  await expect(page.locator('#save')).toBeDisabled();
+  await page.reload();
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('pb-demo-config') || '{}').websites?.sites?.[0]);
+  expect(saved?.id).toBe('status-2');
+  expect(saved?.name).toBe('Status');
+});
+
+test('undoing a name edit keeps the saved id after rows are rebuilt', async ({ page }) => {
+  const cfg = { display: { language: 'en' }, websites: { enabled: true, everySec: 60, sites: [
+    { id: 'home-server', name: 'Home-Server', url: 'https://a.example' },
+    { id: 'home-server-2', name: 'Home Server', url: 'https://b.example' },
+  ] }, pages: [], night: { enabled: false }, rules: [], shortcuts: [] };
+  await seed(page, cfg);
+  await page.goto('/settings/#s/connections/websites');
+  const name = (n) => page.locator('.website-site').nth(n).locator('input[aria-label="Name"]');
+  await name(1).fill('Temporary'); // the second site's saved id must survive this edit
+  await page.locator('.website-site').first().locator('button').first().click(); // removing the first rebuilds both rows
+  await page.locator('.website-site input[aria-label="Name"]').fill('Home Server'); // undo the edit before saving
+  await page.locator('#save').click();
+  await expect(page.locator('#save')).toBeDisabled();
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('pb-demo-config') || '{}').websites?.sites);
+  expect(saved).toHaveLength(1);
+  expect(saved[0].id).toBe('home-server-2');
 });

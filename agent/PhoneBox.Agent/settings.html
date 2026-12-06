@@ -864,6 +864,15 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <button class="btn sm" id="octoprintAdd" data-i18n="s.klipper.add">＋ Add a printer</button>
       </div>
 
+      <div class="card" data-status="websites.enabled" data-area="connections" id="websitesCard">
+        <h3 data-i18n="s.websites.title">Website status</h3>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="websites.enabled" aria-labelledby="websitesEnabledLabel"><span></span></label> <span id="websitesEnabledLabel" data-i18n="s.websites.enable">Check websites (for the Website status widget and the "a website is down" rule)</span></div>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.websites.hint">Checked from this computer with a plain GET, only while a Website status widget or an enabled rule uses the site: no cookies, at most 3 redirects, the certificate always checked. Up means a 2xx or 3xx answer (or the status you expect) and the word you enter, if any. For a self-signed site press Test, then Pin this certificate. The addresses never reach the phone. See docs/WEBSITES.md.</p>
+        <div class="field" style="max-width:220px"><label for="websitesEvery" data-i18n="s.websites.every">Check every (seconds, at least 30)</label><input id="websitesEvery" type="number" min="30" max="3600" data-bind="websites.everySec" data-type="int"></div>
+        <div id="websitesSites"></div>
+        <button class="btn sm" id="websitesAdd" data-i18n="s.websites.add">＋ Add a site</button>
+      </div>
+
       <div class="card" data-status="obs.enabled" data-area="connections">
         <h3 data-i18n="s.obs.title">OBS Studio</h3>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="obs.enabled"><span></span></label> <span data-i18n-html="s.obs.enable">Connect to OBS (for the <b>OBS</b> widget, the On air widget and rules)</span></div>
@@ -1328,6 +1337,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 <script src="../panel/locale-zz-torch.js"></script>
 <script src="../panel/locale-zz-klipper.js"></script>
 <script src="../panel/locale-zz-octoprint.js"></script>
+<script src="../panel/locale-zz-websites.js"></script>
 <script src="../panel/locale-zz-changelog.js"></script>
 <script src="../panel/locale-zz-ghstars.js"></script>
 <script src="../panel/locale-zz-clipboard.js"></script>
@@ -3664,6 +3674,76 @@ async function renderOctoPrintState() {
   } catch (_) {}
 }
 setInterval(renderOctoPrintState, 3000);
+// Website status: one row per site. Test checks the address typed in the row once; a certificate it refused can be pinned
+// with one press (there is no switch to skip the check)
+const WEBSITES_MAX = 8;
+const websiteResult = (r) => r.ok ? t('s.websites.testOk', { code: r.code ?? '?', ms: r.ms ?? '?' })
+  : (r.code != null ? r.code + ' · ' : '') + t('w.websites.err.' + (['status', 'word', 'tls', 'dns', 'refused', 'timeout', 'config'].includes(r.errorKind) ? r.errorKind : 'other'));
+const websitesTested = new WeakMap(); // site → when its test answered (Infinity while it runs), so the live state does not overwrite the answer at once
+const websiteBaselines = new WeakMap(); // site → its saved name and id, kept across row rebuilds
+const websiteEdits = new WeakMap(); // site → whether it has unsaved edits, kept across row rebuilds
+function renderWebsites() {
+  const rows = cfg.websites.sites ??= [];
+  $('websitesSites').replaceChildren(...rows.map((p, i) => {
+    let testRun = 0;
+    if (!websiteBaselines.has(p)) websiteBaselines.set(p, { name: p.name, id: p.id });
+    const { name: savedName, id: savedId } = websiteBaselines.get(p);
+    const edited = () => { websiteEdits.set(p, true); testRun++; websitesTested.delete(p); state.textContent = ''; pin.hidden = true; };
+    const text = (key, label, flex, max) => h('input', { type: 'text', value: p[key] ?? '', placeholder: label, 'aria-label': label, maxlength: max, spellcheck: 'false', autocomplete: 'off', style: { flex, minWidth: '0' },
+      oninput: (e) => { const v = e.target.value.trim() ? e.target.value : null; p[key] = v; if (key === 'name') { if (savedId && v === savedName) p.id = savedId; else delete p.id; } edited(); changed(); } }); // a renamed site gets a new id, but undoing the edit keeps the saved one
+    const expect = h('input', { type: 'number', min: 100, max: 599, value: p.expectStatus ?? '', placeholder: t('s.websites.expect'), 'aria-label': t('s.websites.expect'), title: t('s.websites.expect'), style: { flex: '0 0 110px', minWidth: '0' },
+      oninput: (e) => { p.expectStatus = Number(e.target.value) || null; edited(); changed(); } });
+    const state = h('span', { class: 'hint website-state', role: 'status' });
+    let seen = null;
+    const pin = h('button', { class: 'btn sm', hidden: true, onclick: () => { p.fingerprint = seen; fingerprint.value = seen; pin.hidden = true; changed(); runTest(); } }, t('s.websites.pin'));
+    const fingerprint = text('fingerprint', t('s.websites.fingerprint'), '1 1 100%', 95);
+    const runTest = async () => {
+      websitesTested.set(p, Infinity); // while the test runs, the live state leaves "connecting" alone
+      const run = ++testRun;
+      state.textContent = t('panel.connecting');
+      pin.hidden = true;
+      let r;
+      try {
+        r = await (await fetch('/api/websites/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p) })).json();
+      } catch (_) { r = { ok: false, errorKind: 'other' }; }
+      if (run !== testRun) return;
+      websitesTested.set(p, Date.now()); // the answer stays 15 s from when it is shown
+      state.textContent = websiteResult(r);
+      if (r.errorKind === 'tls' && r.fingerprint) { seen = r.fingerprint; pin.hidden = false; state.textContent += ' · ' + t('s.websites.pinHint', { fp: r.fingerprint }); }
+    };
+    const row = h('div', { class: 'ha-row website-site' },
+      h('div', { class: 'row', style: { gap: '6px', flexWrap: 'wrap' } },
+        text('name', t('s.websites.name'), '1 1 120px', 40), text('url', t('s.websites.url'), '3 1 240px', 2048),
+        h('button', { class: 'btn sm', title: t('s.ha.remove'), 'aria-label': t('s.ha.remove'), onclick: () => { rows.splice(i, 1); renderWebsites(); changed(); } }, '✕')),
+      h('div', { class: 'row', style: { gap: '6px', flexWrap: 'wrap', marginTop: '6px' } }, expect, text('contains', t('s.websites.contains'), '1 1 140px', 100), fingerprint),
+      h('div', { class: 'row', style: { gap: '8px', marginTop: '6px', flexWrap: 'wrap', alignItems: 'center' } }, h('button', { class: 'btn sm', onclick: runTest }, t('s.test')), pin, state));
+    row.websiteSite = p;
+    return row;
+  }));
+  $('websitesAdd').disabled = rows.length >= WEBSITES_MAX;
+}
+$('websitesAdd').onclick = () => {
+  const rows = cfg.websites.sites ??= [];
+  if (rows.length >= WEBSITES_MAX) return;
+  rows.push({ name: '', url: '' });
+  renderWebsites();
+  $('websitesSites').querySelector('.website-site:last-child input')?.focus();
+  changed();
+};
+// each site's last check, while the section is on; matched by name, which the agent keeps unique
+async function renderWebsitesState() {
+  if (document.hidden || !cfg?.websites?.enabled) return;
+  try {
+    const r = await (await fetch('/api/websites', { cache: 'no-store' })).json();
+    for (const row of $('websitesSites').children) {
+      const p = row.websiteSite, s = (r.sites || []).find((x) => x.name === String(p?.name || '').trim());
+      if (!p || !s || websiteEdits.get(p) || Date.now() - (websitesTested.get(p) || 0) < 15000) continue;
+      row.querySelector('.website-state').textContent = s.state === 'up' || s.state === 'down' ? websiteResult({ ok: s.state === 'up', ...s })
+        : s.state === 'checking' ? t('panel.connecting') : t('w.websites.notUsed');
+    }
+  } catch (_) {}
+}
+setInterval(renderWebsitesState, 3000);
 // Bambu Lab printers: one row per printer. The access code is write-only like the MQTT password ("accessCodeSet" instead);
 // Test with no pin only reads the printer's certificate and fills in its fingerprint, which the agent needs to connect;
 // the access code goes on the next Test, to that certificate only
@@ -4106,6 +4186,7 @@ const TRIGGERS = {
   'ci-failed': { label: 'CI fails on my pull request', match: 'any repo (or: api|web)' },
   'battery-low': { label: 'a device battery is below', value: '%', def: 20, match: 'any device (or: mouse|headset)' },
   'ping-high': { label: 'the network is slow', value: 'ms (or unreachable)', def: 150 },
+  'website-down': { label: 'a website is down', match: 'any site (or: home|blog)' },
   always: { label: 'always (use the days and hours below)' },
 };
 const ACTIONS = { goto: 'show the page', notify: 'show a notification', push: 'push a value', shortcut: 'run a shortcut', night: 'show the night screen' };
@@ -5311,6 +5392,7 @@ function bindForm() {
   renderKlipper();
   renderBambu();
   renderOctoPrint();
+  renderWebsites();
   renderSlack();
   renderOllamaKey();
   renderSlackScopes();
@@ -5483,6 +5565,7 @@ function fillDefaults() {
   cfg.klipper ??= { enabled: false, printers: [] };
   cfg.bambu ??= { enabled: false, printers: [] };
   cfg.octoPrint ??= { enabled: false, printers: [] };
+  cfg.websites ??= { enabled: false, everySec: 60, sites: [] };
   cfg.stocks ??= [];
   cfg.workBuddy = { sessions: false, phoneApprovals: false, onlyWhenAway: false, timeoutSec: 90, alwaysAllow: false, alwaysCountdownSec: 10, showProgress: false, shareSessionTitles: false, progressDetail: 'off', showUsage: false, ...cfg.workBuddy };
   // Pi and Gentle Shell ask through the same hook; the switches are what tells the two prompts apart

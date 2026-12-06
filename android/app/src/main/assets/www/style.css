@@ -1910,6 +1910,20 @@ html.beat-4 .w-onair.on .oa-sign { box-shadow: 0 0 34px rgba(239, 68, 68, .9); }
 /* a short tile: just the names and counts */
 @container (max-height: 90px) { .w-github-stars .gs-changes { display: none; } .w-github-stars .gs-list { gap: 2px; } }
 body[data-theme="white"] .gs-star { color: #8a5a00; }
+/* Website status: one row per site, a coloured dot, the name and the code or the response time */
+.w-websites { padding: 9px 12px; display: flex; flex-direction: column; gap: 4px; }
+.ws-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.ws-list { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 5px; overflow-y: auto; touch-action: pan-x pan-y; scrollbar-width: none; }
+.ws-list::-webkit-scrollbar { display: none; }
+.ws-row { flex: none; display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; }
+.ws-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--dim); }
+.ws-up .ws-dot { background: var(--ok); }
+.ws-down .ws-dot { background: var(--err); }
+.ws-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ws-detail { flex: none; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ws-down .ws-detail { color: var(--err); font-weight: 600; }
+.w-websites.ws-alert .w-sub { color: var(--err); font-weight: 600; }
+@container (max-height: 90px) { .w-websites .ws-list { gap: 2px; } .w-websites .ws-up .ws-detail { display: none; } .w-websites .ws-down .ws-detail { max-width: 100%; font-size: 10px; } }
 
 /* ---------- hacker news, exchange rates, crypto ---------- */
 .w-hackernews { padding: 9px 12px; display: flex; flex-direction: column; gap: 4px; }
