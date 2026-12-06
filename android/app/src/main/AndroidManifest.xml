@@ -52,7 +52,7 @@
              be granted to an installed app, so no other app on the phone can read it. -->
         <provider
             android:name=".UsbKeyProvider"
-            android:authorities="net.oxog.phonebox.deskpanel.usb"
+            android:authorities="${applicationId}.usb"
             android:exported="true"
             android:readPermission="android.permission.DUMP"
             android:writePermission="android.permission.DUMP" />

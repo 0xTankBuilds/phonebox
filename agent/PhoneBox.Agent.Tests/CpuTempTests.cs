@@ -103,7 +103,7 @@ public sealed class CpuTempTests
             Group("Powers", Sensor("CPU Cores", "57,3 W", "Power")),
             Group("Clocks", Sensor("CPU Core #1", "4894,7 MHz", "Clock")),
             Group("Temperatures", Sensor("CPU Core #1", "49,0 °C")),
-            Group("Load", Sensor("CPU Core Max", "36,9 %", "Load"),
+            Group("Load", Sensor("Core Max", "36,9 %", "Load"),
                 Sensor("CPU Core #1 Thread #1", "18,8 %", "Load"), Sensor("CPU Core #1 Thread #2", "10,8 %", "Load"))));
         using var doc = JsonDocument.Parse(json);
 

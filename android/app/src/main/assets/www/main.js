@@ -4064,6 +4064,7 @@ export function applyState(s, replayGen = null) {
     }
   }
   emit('state');
+  window.dispatchEvent(new CustomEvent('phonebox-state', { detail: s }));
   return fresh || replayGen === evGen;
 }
 

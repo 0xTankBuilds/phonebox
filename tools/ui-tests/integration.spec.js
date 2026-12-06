@@ -13,6 +13,64 @@ async function layout(page, widgets, extra = {}) {
 }
 const widget = (type, options = {}) => ({ id: 'test', type, x: 0, y: 0, w: 12, h: 6, options });
 
+test('double-clicking a CPU widget opens live CPU hardware details', async ({ page }) => {
+  await layout(page, [widget('stat', { metric: 'cpu' })]);
+  await page.evaluate(async () => {
+    const { D } = await import('/panel/main.js');
+    D.state = { pc: {
+      cpuName: 'Intel Core i9-10900K', cpu: 27, cpuTemp: 69, cpuPower: 97,
+      cpuCoresPower: 91.6, cpuCoreVoltage: 1.343, cpuCoreMaxLoad: 56.3,
+      cpuCores: [{ number: 1, temperature: 59, clockMhz: 4894.7, load: 25 }],
+    } };
+  });
+  await page.locator('.w-stat').dblclick();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText('Intel Core i9-10900K');
+  await expect(dialog).toContainText('91.6 W');
+  await expect(dialog).toContainText('1.343 V');
+  await expect(dialog).toContainText('56%');
+  await expect(dialog).toContainText('4.89 GHz');
+  await expect(dialog).not.toContainText('Unavailable');
+
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('phonebox-state', { detail: { pc: { cpuName: 'Intel Core i9-10900K', cpuTemp: 72, cpuPower: 100 } } })));
+  await expect(dialog).toContainText('72°C');
+});
+
+test('the memory widget selects one GPU VRAM while keeping RAM, swap and disks visible', async ({ page }) => {
+  await page.goto('/panel/style.css');
+  await page.evaluate(() => {
+    localStorage.clear();
+    const widget = (type) => ({ id: type, type, x: 0, y: 0, w: 12, h: 6, options: {} });
+    localStorage.setItem('pb-demo-config', JSON.stringify({ night: { enabled: false }, pages: [
+      { id: 'system', title: 'System', enabled: true, widgets: [widget('meters')] },
+      { id: 'processes', title: 'Processes', enabled: true, widgets: [widget('processes')] },
+    ], shortcuts: [] }));
+  });
+  await page.goto('/panel/');
+  await expect(page.locator('.w-meters')).toBeVisible();
+  const box = page.locator('.w-meters');
+  await expect(box).toContainText('RAM');
+  await expect(box).toContainText('SWAP');
+  await expect(box).toContainText('VRAM');
+  await expect(box).toContainText('C:');
+  await expect(box).toContainText('E:');
+  const gpuPicker = box.getByRole('combobox', { name: 'GPU memory card' });
+  await expect(gpuPicker).toBeVisible();
+  await expect(gpuPicker.locator('option')).toHaveCount(2);
+  await expect(box.locator('.meters > .meter')).toHaveCount(3);
+  await expect(box.locator('.meters > .meter').nth(2)).toContainText('5.8 / 16 GB');
+  const initialPage = await page.evaluate(async () => (await import('/panel/main.js')).curPage);
+  await gpuPicker.selectOption('1');
+  await expect(box.locator('.meters > .meter').nth(2)).toContainText('0.3 / 32 GB');
+  await expect(box).toContainText('Radeon Graphics');
+  await expect.poll(() => page.evaluate(async () => (await import('/panel/main.js')).curPage)).toBe(initialPage);
+  await expect(box).toContainText('C:');
+  await expect(box).toContainText('E:');
+  await expect(box).toContainText('RAM');
+  await expect(box).toContainText('SWAP');
+});
+
 test('fixture initialization preserves its layout when default bootstrap completion is delayed', async ({ page }) => {
   const { gatedLayout } = require('./layout-ordering');
   expect(await gatedLayout(page, layout)).toEqual(['test']);
