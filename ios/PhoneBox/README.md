@@ -136,6 +136,8 @@ for each attached USB device when the pool has room, and favors the last working
   `WKScriptMessageHandlerWithReply`. WebKit refuses `fetch()` to custom schemes, which is why the shim exists.
   Only the main frame may call the handler, and only with a per-launch bridge key, so a sandboxed Custom HTML
   widget iframe cannot use the proxy.
+- A main-frame-only keyed `window.Android` compatibility layer exposes the app version, system clock format,
+  paired-computer selection and trackpad events. The native handler validates computer IDs before changing selection.
 - Images (`/agent/api/art`, icons, covers, wallpaper) are loaded through the scheme handler; they cannot carry
   the panel header, so GET requests for the same read-only image endpoints the Android shell allows are
   accepted without it.
@@ -178,19 +180,19 @@ for each attached USB device when the pool has room, and favors the last working
   options sheet shows the real USB state.
 - **No live event stream.** The panel falls back to polling (`/agent/api/state`), so updates are slower than
   the Android stream, and features that rely on the stream (some spectrums, push events) update less often.
-- **Android-only bridge features are absent, not emulated:** light/proximity sensors, screen brightness,
-  the phone's own battery, dictation, haptics, notification buzz, volume-key page flipping, screen pinning,
-  home-screen role, forced orientation, Wake-on-LAN, the trackpad and switching computers. The panel loads and
-  works without `window.Android`; those widgets show their unavailable state.
+- **Android bridge compatibility is selective.** The iOS panel exposes the app version, system 12/24-hour preference,
+  paired-computer switching and trackpad input through a keyed native bridge. Features without exact public iOS
+  equivalents remain unavailable: light/proximity sensors, screen brightness, the phone's own battery, dictation,
+  haptics, notification buzz, volume-key page flipping, screen pinning, home-screen role, forced orientation and
+  Wake-on-LAN.
 - **On iOS 15 widgets don't scale fully.** Safari 15 has no container queries or container units (they came in
   Safari 16), so, as on an Android WebView older than Chrome 105, small widgets keep details they would hide and
   some sizes don't follow the widget. The panel itself runs: keep its code free of syntax Safari 15 rejects, such
   as regex lookbehind (`(?<=`, `(?<!`, Safari 16.4), which stops `main.js` from loading at all.
 - The panel does not force landscape on iPhone; every orientation is allowed and the panel lays itself out.
 - The app is a foreground panel. iOS suspends it in the background; polling resumes when it is frontmost.
-- PhoneBox does not register the `phonebox://` URL scheme on iOS, so a pairing link opened from another app does
-  not launch it. Pair by scanning the QR code or pasting the link inside the app.
-- No app icon asset catalog is included yet (the Simulator build uses the default icon).
+- PhoneBox registers the `phonebox://` pairing URL scheme on iOS. The pairing website and apps that pass a
+`phonebox://pair?...` link can open the app and show the check-code confirmation.
 - There is no automatic update mechanism, App Store release or TestFlight build.
 - CI builds the Simulator app. A [manual test on an iPhone 16e](https://github.com/ersinkoc/phonebox/issues/604)
   confirmed pairing, panel rendering, and USB-to-Wi-Fi failover with a macOS agent.
@@ -209,7 +211,7 @@ ios/PhoneBox/
     ├── Pairing/                claim flow, Keychain-backed store, QR scanner
     ├── Networking/             pinned URLSession, agent client, device headers
     ├── USB/                    loopback USB relay (nonce-authenticated pipes)
-    ├── Panel/                  scheme handler, fetch bridge, WKWebView host
+    ├── Panel/                  scheme handler, fetch and native bridges, WKWebView host
     └── Resources/PanelShim.js  routes /agent fetches to native code
 ```
 

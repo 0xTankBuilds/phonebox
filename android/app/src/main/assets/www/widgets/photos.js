@@ -5,16 +5,22 @@ import { W } from '../registry.js';
 // The agent lists photo ids from a folder on the PC and sends one (scaled-down) photo at a time. Photos are fetched as
 // blobs rather than <img src>, so every request carries the panel's headers, at most one is in flight, and each image's
 // memory is released after the crossfade. The slideshow only advances while its page is showing and the night screen is off.
+// With "Show the file name" on, the widget also asks for each photo's caption (its file name without folder or extension);
+// the agent answers only for a widget that has the option on.
 W.photos = {
   needs: ['tick'],
-  create(box, { o, page }) {
+  create(box, { o, page, w }) {
     const every = Math.max(5, Math.min(3600, +o.interval || 30)) * 1000;
     const fit = o.fit === 'contain' ? 'contain' : 'cover';
     box.classList.add('pf');
     const layers = [h('img', 'pf-img'), h('img', 'pf-img')];
     for (const img of layers) { img.alt = ''; img.decoding = 'async'; img.style.objectFit = fit; }
     const note = h('div', 'empty pf-note', t('w.loading'));
-    box.append(...layers, note);
+    const cap = h('div', 'pf-cap');
+    cap.hidden = true;
+    box.append(...layers, cap, note);
+    const named = o.filename === true;
+    const wq = 'widget=' + encodeURIComponent(`${page.id}/${w.id}`);
 
     let ids = [], order = [], pos = 0, listAt = 0, nextAt = 0, front = 0, alive = true;
     let inflight = null, shown = null;
@@ -23,7 +29,9 @@ W.photos = {
     // neighbouring pages and a Smart Stack's hidden cards get ticks too: the slideshow runs only while it is showing
     const visible = () => !document.body.classList.contains('night') && pages[curPage] === page && !box.closest('.stack-item:not(.active)');
     const say = (text) => { note.textContent = text || ''; note.hidden = !text; };
+    const caption = (text) => { cap.textContent = text || ''; cap.hidden = !text; };
     const clear = () => {
+      caption('');
       for (const img of layers) { img.classList.remove('on'); img.removeAttribute('src'); }
       for (const url of urls) URL.revokeObjectURL(url);
       urls.clear();
@@ -65,6 +73,14 @@ W.photos = {
       const deadline = new Promise((_, fail) => { late = setTimeout(() => fail(new Error('timeout')), 20_000); });
       deadline.catch(() => {});
       inflight = ctl;
+      // asked next to the photo and shown with it; a caption that can't be had leaves the photo without one
+      // its own controller: dropped with the photo, and on its own when the photo stops waiting for it
+      const nameCtl = new AbortController();
+      ctl.signal.addEventListener('abort', () => nameCtl.abort());
+      const name = !named ? Promise.resolve(null)
+        : Promise.race([fetch(`${API}/photos/${encodeURIComponent(id)}/name?${wq}`, { cache: 'no-store', headers: PANEL_HEADERS, signal: nameCtl.signal })
+          .then((r) => (r.ok ? r.json() : null)), deadline])
+          .then((j) => (j && typeof j.name === 'string' ? j.name : null), () => null);
       try {
         const r = await Promise.race([fetch(`${API}/photos/${encodeURIComponent(id)}`, { cache: 'no-store', headers: PANEL_HEADERS, signal: ctl.signal }), deadline]);
         if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -80,6 +96,11 @@ W.photos = {
           next.src = url;
         });
         next.onload = next.onerror = null;
+        // the name is a small answer: once the photo has decoded it gets a moment more, then the photo shows without it.
+        // The photo's own deadline is over by then, so it can't drop a decoded photo while the name is awaited.
+        clearTimeout(timer);
+        const text = await Promise.race([name, new Promise((done) => setTimeout(() => done(null), 1500))]);
+        nameCtl.abort();
         // hidden while it loaded (another card, page or the night screen): drop it rather than change a hidden frame
         if (!ok || !alive || ctl.signal.aborted || !visible()) {
           if (next.src === url) next.removeAttribute('src');
@@ -88,13 +109,13 @@ W.photos = {
           return;
         }
         next.classList.add('on'); prev.classList.remove('on');
-        front = 1 - front; say('');
+        front = 1 - front; say(''); caption(text);
         const old = shown; shown = url;
         // the old image is released once the crossfade is over
         if (old) setTimeout(() => { if (urls.delete(old)) URL.revokeObjectURL(old); }, 1200);
       } catch (_) {
         nextAt = Date.now() + 5000; // a missing or slow photo: try the next one soon
-      } finally { clearTimeout(timer); clearTimeout(late); inflight = null; }
+      } finally { clearTimeout(timer); clearTimeout(late); nameCtl.abort(); inflight = null; }
     };
 
     return {

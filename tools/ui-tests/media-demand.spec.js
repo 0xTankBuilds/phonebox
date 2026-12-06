@@ -11,7 +11,7 @@ const PAGES = [
 ];
 
 async function open(page) {
-  await page.clock.install();
+  await page.clock.install({ time: new Date('2026-01-01T12:00:00Z') });
   await page.goto('/panel/');
   await page.evaluate((pages) => {
     const cfg = JSON.parse(localStorage.getItem('pb-demo-config') || 'null') || {};
@@ -20,14 +20,24 @@ async function open(page) {
   }, PAGES);
   await page.reload();
   await expect(page.locator('.w-clock').first()).toBeVisible();
-  await page.clock.fastForward(2000);
+  await page.clock.pauseAt(new Date('2026-01-01T12:01:00Z')); // time moves only with runFor, so the 5 s poll cannot mask immediate refreshes
+  await page.clock.runFor(2000);
   // counts the panel's GET /api/media (the demo answers the agent's API inside window.fetch)
   await page.evaluate(() => {
     const inner = window.fetch;
     window.mediaGets = 0;
+    window.failMediaGets = 0;
+    window.mediaHandlers = [];
     window.fetch = (input, init = {}) => {
       const url = new URL(typeof input === 'string' ? input : input.url, location.href);
-      if (url.pathname.endsWith('/api/media') && (init.method || 'GET').toUpperCase() === 'GET') window.mediaGets++;
+      if (url.pathname.endsWith('/api/media') && (init.method || 'GET').toUpperCase() === 'GET') {
+        window.mediaGets++;
+        if (window.mediaHandlers.length > 0) return window.mediaHandlers.shift()();
+        if (window.failMediaGets > 0) {
+          window.failMediaGets--;
+          return Promise.reject(new TypeError('transient agent failure'));
+        }
+      }
       return inner(input, init);
     };
   });
@@ -101,4 +111,144 @@ test('the fresh reading reaches the Now playing widget', async ({ page }) => {
   expect(after).not.toBe(before);
   await page.clock.runFor(6000);
   await expect(media).toContainText(after);
+});
+
+test('coming online on a home page with a media widget asks at once', async ({ page }) => {
+  await page.addInitScript(() => {
+    let inner = window.fetch.bind(window);
+    window.mediaGets = 0;
+    const wrapped = (input, init = {}) => {
+      const url = new URL(typeof input === 'string' ? input : input.url, location.href);
+      if (url.pathname.endsWith('/api/media') && (init.method || 'GET').toUpperCase() === 'GET') window.mediaGets++;
+      return inner(input, init);
+    };
+    Object.defineProperty(window, 'fetch', { configurable: true, get: () => wrapped, set: (f) => { inner = f.bind(window); } });
+  });
+  await page.clock.install({ time: new Date('2026-01-01T12:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-01-01T12:01:00Z'));
+  await page.goto('/panel/');
+  await expect(page.locator('.w-media').first()).toBeVisible();
+  await expect.poll(() => gets(page), { message: 'opening on a media home page asks as soon as it comes online' }).toBe(1);
+});
+
+test('waking from night mode on a page with a media widget asks at once', async ({ page }) => {
+  await open(page);
+  await go(page, 1);
+  await page.evaluate(async () => (await import('/panel/main.js')).setNight(true));
+  await expect(page.locator('body')).toHaveClass(/\bnight\b/);
+  await reset(page);
+  await page.evaluate(async () => (await import('/panel/main.js')).setNight(false));
+  await expect(page.locator('body')).not.toHaveClass(/\bnight\b/);
+  await expect.poll(() => gets(page), { message: 'waking from night mode asks at once' }).toBe(1);
+});
+
+test('reconnecting out of unreachable night mode asks only once', async ({ page }) => {
+  await open(page);
+  await go(page, 1);
+  await page.evaluate(async () => {
+    const m = await import('/panel/main.js');
+    m.cfg.night.enabled = false;
+    m.cfg.display.nightWhenUnreachable = true;
+    m.cfg.display.unreachableNightDelayMin = 1;
+    m.setOnline(false);
+    m.setNight(true);
+  });
+  await reset(page);
+  await page.evaluate(async () => (await import('/panel/main.js')).setOnline(true));
+  await expect.poll(() => gets(page), { message: 'reconnecting out of unreachable night mode asks once' }).toBe(1);
+  await page.clock.runFor(500);
+  expect(await gets(page), 'reconnecting out of unreachable night mode must not double-fetch /api/media').toBe(1);
+});
+
+for (const phase of [100, 2000, 4500]) {
+  test(`failed forced refresh retries promptly across polling phase ${phase}ms`, async ({ page }) => {
+    await open(page);
+    await page.clock.runFor(phase);
+    await go(page, 1);
+    await page.evaluate(async () => {
+      const key = 'pb-demo-config';
+      const saved = JSON.parse(localStorage.getItem(key) || 'null') || {};
+      saved.night = { ...(saved.night || {}), enabled: false };
+      saved.display = { ...(saved.display || {}), nightWhenUnreachable: true, unreachableNightDelayMin: 1 };
+      localStorage.setItem(key, JSON.stringify(saved));
+      const m = await import('/panel/main.js');
+      m.cfg.night.enabled = false;
+      m.cfg.display.nightWhenUnreachable = true;
+      m.cfg.display.unreachableNightDelayMin = 1;
+      m.setOnline(false);
+      m.setNight(true);
+      window.mediaGets = 0;
+      window.failMediaGets = 1;
+    });
+    await page.evaluate(async () => (await import('/panel/main.js')).setOnline(true));
+    await expect.poll(() => gets(page), { message: 'single initial GET is sent on reconnect' }).toBe(1);
+    expect(await gets(page), 'failed initial forced refresh must not double-fetch immediately').toBe(1);
+    await page.clock.runFor(600);
+    await expect.poll(() => gets(page), { message: 'failed forced refresh retries within 600 ms regardless of poll phase' }).toBe(2);
+  });
+}
+
+test('failed forced refresh performs at most one bounded retry', async ({ page }) => {
+  await open(page);
+  await go(page, 1);
+  await page.evaluate(async () => {
+    const key = 'pb-demo-config';
+    const saved = JSON.parse(localStorage.getItem(key) || 'null') || {};
+    saved.night = { ...(saved.night || {}), enabled: false };
+    saved.display = { ...(saved.display || {}), nightWhenUnreachable: true, unreachableNightDelayMin: 1 };
+    localStorage.setItem(key, JSON.stringify(saved));
+    const m = await import('/panel/main.js');
+    m.cfg.night.enabled = false;
+    m.cfg.display.nightWhenUnreachable = true;
+    m.cfg.display.unreachableNightDelayMin = 1;
+    m.setOnline(false);
+    m.setNight(true);
+    window.mediaGets = 0;
+    window.failMediaGets = 10;
+  });
+  await page.evaluate(async () => (await import('/panel/main.js')).setOnline(true));
+  await expect.poll(() => gets(page)).toBe(1);
+  await page.clock.runFor(2000);
+  expect(await gets(page), 'retry must be bounded to one extra attempt instead of looping').toBe(2);
+});
+
+test('a media response started before night mode does not overwrite wake state and triggers a fresh read', async ({ page }) => {
+  await open(page);
+  await reset(page);
+
+  await page.evaluate(() => {
+    const jsonResp = (payload) => new Response(JSON.stringify({ media: payload }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+    window.mediaHandlers = [
+      () => new Promise((resolve) => {
+        window.resolveStaleMedia = () => resolve(jsonResp({
+          app: 'Music', title: 'Before Night', artist: 'A', album: 'Al', playing: true, posMs: 5000, durMs: 120000, artId: 0, canSeek: true,
+        }));
+      }),
+      () => Promise.resolve(jsonResp({
+        app: 'Music', title: 'After Wake', artist: 'A', album: 'Al', playing: false, posMs: 15000, durMs: 120000, artId: 0, canSeek: true,
+      })),
+    ];
+  });
+
+  // Switching onto the media page starts the pre-night GET /api/media and leaves it in flight.
+  await go(page, 1);
+  const media = page.locator('.w-media').first();
+  await expect(media).toBeVisible();
+  await expect.poll(() => gets(page)).toBe(1);
+
+  await page.evaluate(async () => {
+    const m = await import('/panel/main.js');
+    m.setNight(true);
+    m.setNight(false);
+  });
+  expect(await gets(page), 'wake refresh waits for stale in-flight read rather than duplicating requests').toBe(1);
+
+  await page.evaluate(() => window.resolveStaleMedia());
+  await expect.poll(() => gets(page), { message: 'wake refresh fires a fresh GET after stale read finishes' }).toBe(2);
+  await expect(media).toContainText('After Wake');
+  await expect(media).not.toContainText('Before Night');
+  await expect(media).not.toHaveClass(/playing/);
 });

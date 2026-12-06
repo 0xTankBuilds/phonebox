@@ -227,6 +227,15 @@ class RedactionTests(unittest.TestCase):
         self.assertNotIn("hunter2", text)
         self.assertNotIn("abc123", text)
 
+    def test_a_json_value_with_an_escaped_quote_is_fully_redacted(self):
+        # the quoted value must consume \" (and \\) so the rest of the string is redacted too
+        text = '{"password":"s3cr3t\\"tail","ok":"fine"}'
+        out = self.redact(text)
+        self.assertIn("[redacted]", out)
+        self.assertNotIn("s3cr3t", out)
+        self.assertNotIn("tail", out)
+        self.assertIn('"ok":"fine"', out)
+
     def test_sensitive_argument_names_are_hidden(self):
         redact = bridge.make_redactor()
         out = bridge.build_request({"toolName": "custom", "toolInput": {"password": "x", "nested": {"api_key": "y"}, "ok": "fine"}},

@@ -140,6 +140,17 @@ test('every translated key is really translated, and the rest fall back to Engli
   expect(result.translated).toBe('Thêm widget');
 });
 
+test('microphone layouts are translated in every language', async ({ page }) => {
+  await page.goto('/panel/');
+  const gaps = await page.evaluate(() => {
+    const { LANGUAGES, CATALOG } = window.PhoneBoxI18n;
+    return LANGUAGES.filter(({ code }) => code !== 'en').flatMap(({ code }) =>
+      ['Layout', 'Classic', 'Big'].filter(label => !CATALOG[code]?.[label] || (label !== 'Layout' && CATALOG[code][label] === label))
+        .map(label => `${code}:${label}`));
+  });
+  expect(gaps).toEqual([]);
+});
+
 // Keep dedicated checks for the two established full dictionaries.
 for (const lang of ['vi', 'pt-BR']) {
 test(`the ${lang} dictionary is complete`, async ({ page }) => {
@@ -666,3 +677,23 @@ test('every MQTT widget string is translated and not copied English', async ({ p
   expect(problems, 'MQTT widget strings not properly translated:\n' + problems.join('\n')).toEqual([]);
 });
 
+
+// Devices to show on Microphone selection and Output selection (#1234): the option label (widgets.json) and the
+// chooser's message when no picked device is connected (tp), in every non-English dictionary.
+test('every Devices to show string is translated and not copied English', async ({ page }) => {
+  await page.goto('/panel/');
+  const problems = await page.evaluate(() => {
+    const I18n = window.PhoneBoxI18n;
+    return I18n.LANGUAGES.filter(({ code }) => code !== 'en').flatMap(({ code }) => {
+      const check = (dict, k) => {
+        const v = (dict || {})[k];
+        if (typeof v !== 'string' || !v.trim()) return [`${code}:${k} (missing)`];
+        if (v === k) return [`${code}:${k} (copied english)`];
+        return [];
+      };
+      return [...check(I18n.CATALOG[code], 'Devices to show (empty = all)'),
+        ...check(I18n.PANEL[code], 'None of the picked devices is connected')];
+    });
+  });
+  expect(problems, 'Devices to show strings not properly translated:\n' + problems.join('\n')).toEqual([]);
+});

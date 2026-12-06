@@ -335,3 +335,19 @@ test('before any list, ↻ shows only after a poll attempt failed', async ({ pag
   await expect(box.locator('.empty')).toHaveText('Paste your Slack user token in Settings › General › Slack.');
   await expect(box.locator('.sl-refresh')).toHaveCount(0);
 });
+
+// Remove, then a new token typed, then the form redrawn by something else (which shows Remove again for the typed
+// token), then the field emptied: the stored token is still removed, not kept.
+test('a removed Slack token stays removed when the form is redrawn before the field is emptied', async ({ page }) => {
+  await page.goto('/panel/style.css');
+  await page.evaluate(() => localStorage.setItem('pb-demo-config', JSON.stringify({
+    display: { language: 'en', theme: 'default' }, pages: [], slack: { enabled: true, tokenSet: true },
+  })));
+  await page.goto('/settings/#general');
+  await page.locator('#slackTokenRemove').click();
+  await page.locator('#slackToken').fill('x');
+  await page.evaluate(() => renderSlack());
+  await page.locator('#slackToken').fill('');
+  await page.locator('#save').click();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('pb-demo-config')).slack.token)).toBe('');
+});

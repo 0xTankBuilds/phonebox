@@ -15,7 +15,7 @@ namespace PhoneBox.Agent;
 /// </summary>
 public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonitor sessions, MediaMonitor media, SystemMonitor system,
     PrivacyMonitor privacy, CalendarMonitor calendar, ObsMonitor obs, QuotaMonitor quotas, GitHubMonitor github, BatteryMonitor batteries,
-    PingMonitor ping, AudioControl audio, ILogger<RuleEngine> log) : BackgroundService
+    PingMonitor ping, AudioControl audio, ILogger<RuleEngine> log, WebsiteMonitor? websites = null) : BackgroundService
 {
     /// <summary>CPU spikes are normal; the CPU rule waits this long unless the rule sets its own "for" time.</summary>
     private const int CpuSustainSec = 15;
@@ -353,6 +353,12 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
                 if (p is null) return (false, "");
                 if (p.Ms is null || p.LossPct >= 50) return (true, $"{p.Host} unreachable");
                 return p.Ms >= limit ? (true, $"{p.Host} {p.Ms:0} ms") : (false, "");
+            }
+            case "website-down":
+            {
+                // the name only: the address stays on this computer
+                var down = websites?.FirstDown(names);
+                return down is null ? (false, "") : (true, $"{down.Name} is down");
             }
             case "always":
                 return (true, "");

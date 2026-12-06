@@ -53,3 +53,33 @@ test('a check without a connection says Not connected, not to go to desktop sett
   await page.locator('#spotifyConn').getByRole('button', { name: 'Check Spotify connection' }).click();
   await expect(page.locator('#spotifyResult')).toHaveText('Not connected');
 });
+
+// #1283: reconnect note for the library widget
+test('Check names the reconnection the Spotify library widget needs', async ({ page }) => {
+  await openSpotify(page, { connected: true, current: null, queue: [], libraryReconnect: true });
+  await expect(page.locator('#spotifyLibraryNote')).toBeHidden();
+  await page.locator('#spotifyConn').getByRole('button', { name: 'Check Spotify connection' }).click();
+  await expect(page.locator('#spotifyResult')).toHaveText('Connected');
+  await expect(page.locator('#spotifyLibraryNote')).toHaveText(/Press Connect Spotify once more/);
+});
+
+test('the reconnect note shows by itself for a library widget inside an enabled Smart Stack', async ({ page }) => {
+  // the demo wraps fetch after this script, so keep the state answer outermost
+  await page.addInitScript(() => {
+    const wrap = (inner) => (url, opts) => String(url).endsWith('/api/controls/spotify/state')
+      ? Promise.resolve(new Response(JSON.stringify({ connected: true, current: null, queue: [], libraryReconnect: true }), { status: 200 }))
+      : inner(url, opts);
+    let current = wrap(window.fetch);
+    Object.defineProperty(window, 'fetch', { configurable: true, get: () => current, set: (f) => { current = wrap(f); } });
+  });
+  for (const enabled of [false, true]) {
+    await page.goto('/panel/style.css');
+    await page.evaluate((enabled) => localStorage.setItem('pb-demo-config', JSON.stringify({ display: { language: 'en' },
+      pages: [{ id: 'p', title: 'P', widgets: [{ id: 's', type: 'stack', x: 0, y: 0, w: 6, h: 6,
+        options: { widgets: [{ id: 'l', type: 'spotify-library', enabled }] } }] }] })), enabled);
+    await page.goto('/settings/#general');
+    await expect(page.locator('#spotifyConn summary')).toBeVisible();
+    if (enabled) await expect(page.locator('#spotifyLibraryNote')).toBeVisible();
+    else { await page.waitForTimeout(500); await expect(page.locator('#spotifyLibraryNote')).toBeHidden(); }
+  }
+});

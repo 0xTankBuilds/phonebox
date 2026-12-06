@@ -37,6 +37,19 @@ people who proposed or prototyped something are credited in the [changelog](../C
 
 ## Contributions in progress
 
+- **Spotify browser widget** ([#1283](https://github.com/ersinkoc/phonebox/issues/1283)): first a fix for an idle
+  Spotify reading as disconnected and for `play-queued` losing the playlist context on a slow start; then playlists,
+  their tracks and Liked songs in their own widget. The new read scopes are asked only when that widget is used, reads
+  are paged and capped, play takes only URIs the agent handed out, and search comes later.
+- **Antigravity permission prompts on the phone** ([#1244](https://github.com/ersinkoc/phonebox/issues/1244),
+  [#215](https://github.com/ersinkoc/phonebox/issues/215)): through Antigravity's `PreToolUse` hook, once its
+  documentation is linked: off by default, an Install / Remove hook button with a backup, failing open to
+  Antigravity's own prompt, for commands, writes, MCP calls and tools that fetch URLs (read-only tools pass through), and
+  no Always allow at first.
+- **Lyrics translation through a LibreTranslate server you configure** ([#1206](https://github.com/ersinkoc/phonebox/issues/1206)):
+  the Synced lyrics widget translates the current song on a tap, through a LibreTranslate URL (and optional key) set
+  in the agent's settings. Off while no URL is set; only the lyric lines and the target language are sent, https or
+  a private address only; the key never reaches the phone. Follows #1195, which used Google's keyless web endpoint.
 - **Several Claude Code accounts** ([#538](https://github.com/ersinkoc/phonebox/issues/538)): an opt-in list of extra
   Claude Code folders (`claude.extraCredentialDirs`, `{ label, dir }`), each with its own quota card as
   `claude@<label>`, read-only tokens and no fallback to another account. In three pull requests: the setting and the
@@ -189,6 +202,22 @@ people who proposed or prototyped something are credited in the [changelog](../C
 
 Agreed in principle, not being built in-house. Say so on the issue before starting.
 
+- **Kodi in Now playing** ([#1278](https://github.com/ersinkoc/phonebox/issues/1278)): Kodi's JSON-RPC API as a Now
+  playing source, since Kodi on Windows doesn't publish to the system media session. Off by default; address, port,
+  optional username and a write-only password in Settings; local addresses only; read-only, polled only while a media
+  widget is on screen; a PRIVACY row and tests against recorded answers.
+- **Home Assistant voice commands, tap to talk** ([#1271](https://github.com/ersinkoc/phonebox/issues/1271)): a
+  widget button that recognizes speech on the phone (Dictation's code) and has the agent send the text to Home
+  Assistant's conversation API with its own token; HA's reply on the card, spoken only if a widget option says so. No
+  wake word or audio streaming in this step.
+- **qBittorrent widget** ([#1243](https://github.com/ersinkoc/phonebox/issues/1243)): speeds, counts and a short
+  torrent list through the Web API, read only while shown; pause and resume behind a switch, remove with a second tap
+  and never deleting files unless that is switched on too. Address, user and password stay on the computer.
+- **Tap the finished toast to bring the session's window forward** ([#1164](https://github.com/ersinkoc/phonebox/issues/1164)):
+  tapping "Session finished" brings the window that holds that session to the front on the computer: the VS Code
+  window for an extension session, the terminal for a CLI session, falling back to the editor or terminal app when
+  the exact window cannot be found. Needs a window lookup per OS (Windows, macOS, Linux); the panel sends only the
+  session id, and the agent picks the window. (How long the toast stays shipped separately.)
 - **Open a YouTube video on the phone** ([#1130](https://github.com/ersinkoc/phonebox/issues/1130)): a bridge call
   `openYouTubeVideo(key, videoId)` in the Android app on the pattern of #825: an 11-character id checked against a
   fixed pattern, the address built by the app, `ACTION_VIEW` only on a tap; plain text in desktop panels, the
@@ -202,9 +231,6 @@ Agreed in principle, not being built in-house. Say so on the issue before starti
   past the sign-in's own end (`loginExpiresAt`), the card says to sign in to Claude Code again instead of waiting
   for Claude Code to run, and a tap on the card reads the usage again without waiting for the next poll. PhoneBox
   still never renews the token, nor asks Claude Code to.
-- **Page dots on the left or right** ([#1116](https://github.com/ersinkoc/phonebox/issues/1116)): next to the
-  existing top option (`display.controlsTop`), a left or right edge for the page dots and the Allow / Deny buttons,
-  stacked vertically, for a phone on a stand whose bottom edge is hard to reach.
 - **Media remote follow-ups** ([#1086](https://github.com/ersinkoc/phonebox/issues/1086)): after the source picker
   (#1043), each judged on its own: application icons resolved once in the background and sent by reference, artwork
   of the chosen session (opt-in where Windows thumbnail providers go online), a position display and seeking with
@@ -308,6 +334,10 @@ Agreed in principle, not being built in-house. Say so on the issue before starti
 
 ## Waiting on someone else
 
+- **A browser as a panel client** ([#1242](https://github.com/ersinkoc/phonebox/issues/1242)): a Steam Deck, laptop
+  or tablet browser against a real agent. Needs a design first: today the app's proxy pins the agent's certificate and
+  holds the paired key out of the page's reach, and a browser has neither (a pairing step, short-lived per-browser
+  credentials, certificates on LAN or Tailscale addresses, revocation).
 - **Windows notifications on the phone** ([#975](https://github.com/ersinkoc/phonebox/issues/975)): the reverse of the
   phone bridge. Toasts from apps on an allow-list (empty by default, off by default) go to the paired phones like
   `/api/notify`, in memory only, never logged and not stored on the phone. Windows grants the notification listener to

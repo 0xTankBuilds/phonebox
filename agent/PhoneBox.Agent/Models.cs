@@ -9,6 +9,15 @@ public sealed record MediaSnapshot(string App, string Title, string Artist, stri
     [System.Text.Json.Serialization.JsonIgnore]
     public long SampledAt { get; init; }
 
+    /// <summary>The player's app id (Windows: SourceAppUserModelId), kept on the computer to find the player's own
+    /// audio session in the volume mixer; not sent to the phone.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? SourceId { get; init; }
+
+    /// <summary>How many players have a media session now, and which of them this is (Now playing swipes between them).</summary>
+    public int Players { get; init; }
+    public int PlayerIndex { get; init; }
+
     /// <summary>
     /// How old PosMs is at the moment this is serialized. The phone adds it to what it counts from the arrival, so a
     /// sample that waited for the next 1 s tick (and one a second old when the monitor read it) is not shown late.

@@ -4,6 +4,7 @@
 import { designGrid, gridForViewport, hasUprightLayout, landscapePlace, placeWidget, portraitLayout, uprightPlace, UPRIGHT_COLS, UPRIGHT_ROWS, widgetsOnGrid } from './grid.js';
 import { W } from './registry.js';
 import './appearance.js';
+import './tones.js';
 import { batteryReminder } from './battery-reminder.js';
 import { cached } from './widgets/helpers.js';
 import './widgets/basic.js';
@@ -20,11 +21,16 @@ import './widgets/camera.js';
 import './widgets/spectrum.js';
 import './widgets/steam-library.js';
 import './widgets/lyrics.js';
+import './widgets/clipboard.js';
 import './widgets/prayer-times.js';
 import './widgets/slack.js';
 import './widgets/klipper.js';
 import './widgets/github-stars.js';
 import './widgets/bambu.js';
+import './widgets/octoprint.js';
+import './widgets/websites.js';
+import './widgets/pet.js';
+import './widgets/phoneapps.js';
 
 // PhoneBox desk panel. Pages are grids of widgets, designed in the agent's settings page.
 // A phone is 12 × 6. A tablet keeps the 12 columns and adds rows, so the page holds more widgets.
@@ -61,6 +67,8 @@ export function quotaText(s) {
   if ((m = /^(\d+(?:\.\d+)?)-hour$/.exec(s))) return tpv('{n}-hour', { n: m[1] });
   if ((m = /^(\d+)-day$/.exec(s))) return tpv('{n}-day', { n: m[1] });
   if ((m = /^Credits: (.*)$/.exec(s))) return tpv('Credits: {n}', { n: m[1] === 'unlimited' ? tp('unlimited') : m[1] });
+  if ((m = /^\$(\d+(?:\.\d+)?) left$/.exec(s))) return tpv('${n} left', { n: m[1] });
+  if ((m = /^Purchased \$(\d+(?:\.\d+)?)$/.exec(s))) return tpv('Purchased ${n}', { n: m[1] });
   return s;
 }
 export let LOCALE = I18n ? I18n.getLocale() : 'en-GB';
@@ -70,7 +78,8 @@ export const $ = (id) => document.getElementById(id);
 // The native bridge (window.Android) is in every frame, sandboxed widgets included, so each call carries a key that only
 // the panel's own frames receive (MainActivity.bridgeKey). This wrapper adds it.
 const BRIDGE = ['battery', 'buzz', 'haptic', 'is24Hour', 'pcs', 'connectionSettings', 'selectPc', 'forgetPc', 'setBrightness', 'setHomeScreen', 'setOrientation',
-  'setPinned', 'setVolumeKeys', 'setStandby', 'setLanguage', 'transport', 'sensors', 'version', 'canListen', 'listen', 'stopListening', 'cancelListening', 'trackpad', 'canWake', 'wakePc', 'openBridge', 'phoneMedia', 'phoneMediaArt', 'phoneMediaControl', 'phoneAudio', 'phoneVolume', 'phoneMute', 'openGitHubPullRequest', 'nextAlarm', 'openAlarms', 'setTorch'];
+  'setPinned', 'setVolumeKeys', 'setStandby', 'setLanguage', 'transport', 'sensors', 'version', 'canListen', 'listen', 'stopListening', 'cancelListening', 'trackpad', 'canWake', 'wakePc', 'openBridge', 'phoneMedia', 'phoneMediaArt', 'phoneMediaControl', 'phoneAudio', 'phoneVolume', 'phoneMute', 'openGitHubPullRequest', 'nextAlarm', 'openAlarms', 'setTorch',
+  'phoneApps', 'launchApp', 'updateApp'];
 export const bridge = typeof Android === 'undefined' ? null : Object.fromEntries(BRIDGE.filter((m) => typeof Android[m] === 'function')
   .map((m) => [m, (...args) => Android[m](window.__phoneboxKey || '', ...args)]));
 // Live preview inside the agent's layout editor: the layout comes from the editor (unsaved), not from the agent.
@@ -91,8 +100,9 @@ export const FALLBACK_PAGES = [{
 export const DEFAULT_CFG = {
   weather: { city: 'Tallinn', lat: 59.437, lon: 24.745, unit: 'celsius', model: '' },
   night: { enabled: true, start: '00:30', end: '07:30', brightness: 0.02 },
-  display: { showSeconds: true, idleReturnSec: 90, vibrate: true, finishToast: true, finishSound: false, approvalSound: false, notifySound: false, finishSoundVolume: 70, volumeKeys: true, nightWhenUnreachable: false, unreachableNightDelayMin: 5, pageBar: 'dots', pageBarSide: 'bottom' },
+  display: { showSeconds: true, idleReturnSec: 90, vibrate: true, finishToast: true, finishToastSec: 3, finishSound: false, approvalSound: false, notifySound: false, finishTone: 'rising', approvalTone: 'beeps', notifyTone: 'beeps', finishSoundVolume: 70, volumeKeys: true, nightWhenUnreachable: false, unreachableNightDelayMin: 5, controlsSide: 'none', pageBar: 'dots', pageBarSide: 'bottom' },
   opencode: { alwaysCountdownSec: 10 },
+  workBuddy: { alwaysCountdownSec: 10 },
   pages: FALLBACK_PAGES,
   shortcuts: [],
 };
@@ -200,40 +210,60 @@ export const buzz = (p) => { try { if (bridge && !nightOn && cfg.display?.vibrat
 // One AudioContext for the whole panel: Chrome limits how many can be open, so a new one per chime would run out.
 // It is suspended a second after the last tone, so a panel that runs all day doesn't keep an audio output open.
 let chimeCtx = null, chimeIdle = 0;
+// A resumed context reports "running" before its output plays: on a slow phone the output
+// needs 0.3 to 0.4 s more, which swallowed a whole chime scheduled right away.
+const CHIME_RESUME_LEAD = 0.4;
 /**
- * A short tone for timers, made with Web Audio so the app needs no sound file. Silent on the night screen, like
- * buzz(). volume is a percentage (10–100); finished plays a rising three-note pattern instead of two beeps.
+ * Plays a sound made with Web Audio on the panel's one AudioContext. Silent on the night screen, like buzz().
+ * schedule(ctx, lead) schedules the sound to start lead seconds after the context's clock and returns how long it
+ * lasts, in seconds.
  */
-export const chime = (volume, finished = false) => {
+export const playSound = (schedule) => {
   try {
     if (nightOn) return;
     const Ctx = window.AudioContext || window.webkitAudioContext;
     if (!Ctx) return;
     if (!chimeCtx) chimeCtx = new Ctx();
-    // a context made without a tap starts suspended in a desktop browser; the phone's WebView allows playback
-    if (chimeCtx.state === 'suspended') { const r = chimeCtx.resume(); if (r && r.catch) r.catch(() => {}); }
-    const peak = 0.4 * Math.min(100, Math.max(10, +volume || 60)) / 100; // below 1, so two notes never clip
-    const notes = finished ? [660, 880, 1100] : [880, 880];
-    const t0 = chimeCtx.currentTime + 0.02;
-    notes.forEach((freq, i) => {
-      const at = t0 + i * 0.25, osc = chimeCtx.createOscillator(), gain = chimeCtx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, at);
-      gain.gain.setValueAtTime(0.0001, at);
-      gain.gain.linearRampToValueAtTime(peak, at + 0.01);
-      gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.22); // a quick fade-out, no click at the end
-      osc.connect(gain);
-      gain.connect(chimeCtx.destination);
-      osc.start(at);
-      osc.stop(at + 0.24);
-    });
-    clearTimeout(chimeIdle);
     const ctx = chimeCtx;
-    chimeIdle = setTimeout(() => {
-      try { if (ctx.state === 'running' && ctx.suspend) { const r = ctx.suspend(); if (r && r.catch) r.catch(() => {}); } } catch (_) {}
-    }, (notes.length * 0.25 + 1) * 1000);
+    const play = (lead) => {
+      try {
+        const length = +schedule(ctx, lead) || 0;
+        clearTimeout(chimeIdle);
+        chimeIdle = setTimeout(() => {
+          try { if (ctx.state === 'running' && ctx.suspend) { const r = ctx.suspend(); if (r && r.catch) r.catch(() => {}); } } catch (_) {}
+        }, (lead + length + 1) * 1000);
+      } catch (_) {}
+    };
+    if (ctx.state !== 'suspended') { play(0.02); return; }
+    // Suspended after the last sound, or made without a tap in a desktop browser (the phone's WebView allows
+    // playback). The sound is scheduled only once it runs again, and later than usual. A resume
+    // that takes seconds (a browser waiting for a tap) drops the sound; it would play long after its moment.
+    clearTimeout(chimeIdle);
+    const asked = performance.now();
+    const resumed = () => {
+      // the night screen may have come on while it waited: it stays quiet then too
+      if (!nightOn && performance.now() - asked < 3000) { play(CHIME_RESUME_LEAD); return; }
+      // dropped: let the output sleep again, as it would have after the sound
+      clearTimeout(chimeIdle);
+      chimeIdle = setTimeout(() => {
+        try { if (ctx.state === 'running' && ctx.suspend) { const r = ctx.suspend(); if (r && r.catch) r.catch(() => {}); } } catch (_) {}
+      }, 1000);
+    };
+    const r = ctx.resume();
+    if (r && r.then) r.then(resumed, () => {}); else resumed();
   } catch (_) {}
 };
+/**
+ * A short tone for timers, made with Web Audio so the app needs no sound file. volume is a percentage (10–100); tone
+ * is one of the names in tones.js, or, as the timers pass it, true for the rising three-note pattern and false for
+ * two beeps.
+ */
+export const chime = (volume, tone = false) => {
+  const name = tone === true ? 'rising' : tone === false ? 'beeps' : tone;
+  playSound((ctx, lead) => PhoneBoxTones.play(ctx, name, volume, lead));
+};
+/** The tone chosen in Settings › Display for a sound ('finish', 'approval' or 'notify'), or the one it always had (#1210). */
+export const soundTone = (sound) => PhoneBoxTones.pick(cfg.display?.[sound + 'Tone'], sound);
 export const transport = () => { try { return bridge ? bridge.transport() : ''; } catch (_) { return ''; } };
 
 /** h('div', 'cls', child, 'text', [more]) */
@@ -481,6 +511,13 @@ export function clockPeriod(date) {
 }
 export const fmtClock = (H, M, period = H < 12 ? 'AM' : 'PM') => (hour12() ? `${H % 12 || 12}:${pad(M)} ${period}` : `${pad(H)}:${pad(M)}`);
 const fmtNightClock = (d) => fmtClock(d.getHours(), d.getMinutes(), clockPeriod(d));
+// the night clock is sized by the screen's height, and also by its width for the characters it shows (style.css), so a
+// phone held upright or a 12-hour time with its period fits instead of being cut off (#1207)
+function showNightClock(d) {
+  const el = $('nClock'), text = fmtNightClock(d);
+  el.textContent = text;
+  el.style.setProperty('--n', String(Math.max(5, text.length)));
+}
 export const fmtHM = (d) => fmtClock(d.getHours(), d.getMinutes());
 export const fmtTime = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)), m = Math.floor(s / 60); return (m >= 60 ? Math.floor(m / 60) + ':' + pad(m % 60) : m) + ':' + pad(s % 60); };
 export function fmtRate(bps) {
@@ -536,8 +573,12 @@ function toastInert(t) {
   if (document.activeElement === t) t.blur();
 }
 
+// `seconds` is how long the toast stays up (at least 1). Infinity keeps it until it is tapped or another toast replaces
+// it (the finished toast's "Until tapped", #1164): such a toast takes taps even without an `onTap`, and a tap on it with
+// nothing to open dismisses it. Any finite value keeps the timer every other caller has always had.
 export function toast(msg, kind = '', title = '', seconds = 2.6, onTap = null) {
   const t = $('toast');
+  const sticky = seconds === Infinity;
   if (foldSummary) foldSummary();
   const ic = { ok: 'check', err: 'err', warn: 'warn' }[kind] || 'info';
   // A tappable toast draws its line as a row so the chevron sits beside the text instead of under it; a plain toast
@@ -546,14 +587,15 @@ export function toast(msg, kind = '', title = '', seconds = 2.6, onTap = null) {
     ? h('span', 'tmsg-row', icon(ic, 'm'), h('span', 'tmsg', msg), icon('chevron-down', 'tchev'))
     : h('span', null, icon(ic, 'm'), msg);
   t.replaceChildren(...(title ? [h('b', null, rich(title)), msgSpan] : [msgSpan]));
-  t.className = 'toast on ' + kind + (onTap ? ' tap' : '');
+  t.className = 'toast on ' + kind + (onTap || sticky ? ' tap' : '');
   // assigned rather than added, so the callers that pass no handler cannot inherit one from the toast before them;
   // a plain toast also stays pointer-events: none, so its taps fall through to the panel as they always did.
   // The same applies to everything that makes the element reachable: a toast with something to open becomes a
   // focusable button that answers Enter and Space, and a plain one gives those attributes back, because a div that
   // is focusable but does nothing is worse for a keyboard or switch user than one that is skipped.
-  t.onclick = onTap || null;
-  if (onTap) {
+  const dismiss = () => { clearTimeout(toastTimer); t.className = 'toast ' + kind; toastInert(t); };
+  t.onclick = onTap || (sticky ? dismiss : null);
+  if (onTap || sticky) {
     t.tabIndex = 0;
     t.setAttribute('role', 'button');
     t.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); t.click(); } };
@@ -561,7 +603,15 @@ export function toast(msg, kind = '', title = '', seconds = 2.6, onTap = null) {
     toastInert(t);
   }
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { t.className = 'toast ' + kind; toastInert(t); }, Math.max(1, seconds) * 1000);
+  if (!sticky) toastTimer = setTimeout(dismiss, Math.max(1, seconds) * 1000);
+}
+
+// How long a finished-session toast stays (#1164): Settings › Display, 3 to 30 seconds, or 0 for "until tapped".
+// Only the finished toasts follow it: a session that needs input, a failure or a notification keeps its own timing.
+function finishToastSeconds() {
+  const s = Number(cfg.display?.finishToastSec);
+  if (s === 0) return Infinity;
+  return Number.isFinite(s) ? Math.min(30, Math.max(3, s)) : 3;
 }
 
 /**
@@ -894,6 +944,7 @@ export function phoneBattery() {
 export function quotaProviders() { return D.quotas?.providers || []; }
 // An extra account's card is `claude@<label>`: a widget set to `claude` shows every Claude account, or it names one.
 export const quotaWanted = (want, id) => want.includes(id) || want.includes(String(id).split('@')[0]);
+// The default shared list. Ollama stays out of it: it is off until ticked (the agent's default list leaves it out too).
 export const ALL_PROVIDERS = ['claude', 'codex', 'antigravity', 'grok'];
 /**
  * The providers a widget shows (#351): its own Providers list, or else the shared one in Settings › AI quotas ("Tracked
@@ -904,7 +955,34 @@ export function providersFor(o = {}) {
   return Array.isArray(cfg.codexBar?.providers) ? cfg.codexBar.providers : ALL_PROVIDERS;
 }
 
+// The app's own update over the paired link (#1274): what the phone is doing, shown in place of the notice while it lasts.
+// The phone clears it itself ("idle" when the panel comes back from the installer, or after a while); the timer is only a
+// last resort for a phone that never reports again.
+let appUpdateNote = '';
+let appUpdateNoteTimer = 0;
+const APP_UPDATE_NOTES = { downloading: 'appUpdate.downloading', confirm: 'appUpdate.confirm' };
+const APP_UPDATE_TOASTS = { permission: ['appUpdate.permission', '', 8], pinned: ['appUpdate.pinned', 'warn', 8], preparing: ['appUpdate.preparing', '', 6],
+  none: ['appUpdate.none', '', 2.6], failed: ['appUpdate.failed', 'err', 6] };
+window.onAppUpdate = (state) => {
+  clearTimeout(appUpdateNoteTimer);
+  appUpdateNote = APP_UPDATE_NOTES[state] ? t(APP_UPDATE_NOTES[state]) : '';
+  if (appUpdateNote) appUpdateNoteTimer = setTimeout(() => window.onAppUpdate('idle'), 180_000);
+  const note = APP_UPDATE_TOASTS[state];
+  if (note) toast(t(note[0]), note[1], '', note[2]);
+  document.querySelectorAll('.status').forEach((el) => { if (el.pbStatusOptions) renderStatus(el, el.pbStatusOptions); });
+};
+
+/** a is an older version than b ("0.10.2" < "0.10.12"); a version that can't be read counts as older. */
+export function olderVersion(a, b) {
+  const parse = (v) => String(v).split('-')[0].split('.').map((n) => (/^\d+$/.test(n) ? Number(n) : NaN));
+  const x = parse(a), y = parse(b);
+  if (x.some(Number.isNaN) || y.some(Number.isNaN)) return true;
+  for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0);
+  return false;
+}
+
 export function renderStatus(el, o = {}) {
+  el.pbStatusOptions = o; // for onAppUpdate, which redraws the line at once
   const via = transport();
   const name = online ? (D.state?.host || 'PC') + (via === 'wifi' ? ' · ' + t('status.wiFi') : via === 'usb' ? ' · ' + t('status.usb') : '') : online === false ? t('panel.pcNotConnected') : t('panel.connecting');
   const kids = [h('span', 'dot ' + (online ? 'on' : online === false ? 'off' : '')), h('span', null, name)];
@@ -920,8 +998,41 @@ export function renderStatus(el, o = {}) {
   const waiting = (D.work?.sessions || []).filter((s) => s.status === 'waiting').length;
   if (waiting) kids.push(h('span', 'sep', '·'), h('span', 'smini', t('status.waitingCount', { n: waiting })));
   const u = D.state?.update;
-  if (u) kids.push(h('span', 'sep', '·'), h('span', 'upd', rich(u.app && via !== 'usb' ? t('status.updateUsb', { version: u.latest }) : t('status.updateAvailable', { version: u.latest }))));
+  // u.app follows whichever phone spoke to the agent last: this phone decides by its own version where it can tell
+  let mine = '';
+  try { mine = bridge?.version?.() || ''; } catch (_) {}
+  const appOld = u ? (mine ? olderVersion(mine, u.latest) : !!u.app) : false;
+  if (u && (appOld || u.agent)) {
+    // a phone not on USB (its port may only charge) gets the app from the agent itself when tapped (#1274), when the agent
+    // can hand it over (u.wifiApk: a release with SHA256SUMS, and an agent that has the path); otherwise it still says to
+    // plug in USB
+    const tap = appOld && via !== 'usb' && !!u.wifiApk && !!bridge?.updateApp;
+    const text = appUpdateNote || (!appOld || via === 'usb' ? t('status.updateAvailable', { version: u.latest })
+      : t(tap ? 'status.updateTap' : 'status.updateUsb', { version: u.latest }));
+    const s = h('span', 'upd' + (tap ? ' tap' : ''), rich(text));
+    if (tap) { s.dataset.appUpdate = '1'; s.setAttribute('role', 'button'); s.tabIndex = 0; }
+    kids.push(h('span', 'sep', '·'), s);
+    if (!el.dataset.appUpdateTap) {
+      // on the line itself, which is rebuilt every 30 seconds and on each state update, so a tap between two rebuilds
+      // still counts; Enter and Space work it from a keyboard too, like a button
+      el.dataset.appUpdateTap = '1';
+      const update = (ev) => {
+        ev.stopPropagation();
+        haptic();
+        try { bridge?.updateApp?.(); } catch (_) {}
+      };
+      el.addEventListener('click', (ev) => { if (ev.target.closest?.('[data-app-update]')) update(ev); });
+      el.addEventListener('keydown', (ev) => {
+        if ((ev.key !== 'Enter' && ev.key !== ' ') || !ev.target.closest?.('[data-app-update]')) return;
+        ev.preventDefault();
+        update(ev);
+      });
+    }
+  }
+  // the rebuild replaces the update notice: a keyboard that was on it stays on it
+  const hadFocus = el.contains(document.activeElement) && document.activeElement.matches('[data-app-update]');
   el.replaceChildren(...kids);
+  if (hadFocus) el.querySelector('[data-app-update]')?.focus();
   // Too long for the widget: drop the quota summaries, the most dispensable part.
   while (el.scrollWidth > el.clientWidth + 1 && el.querySelector('.qm')) [...el.querySelectorAll('.qm')].pop().remove();
 }
@@ -961,7 +1072,7 @@ export function keyButton(s, { cover = false, label = true } = {}) {
   // the icon theme has, none of them a picture the user chose for the button. The agent says which is which, since the
   // picture's size cannot tell (an SVG reports a default size, often 24 px from an icon set). The same goes for the
   // icon size: only an upload is sized by it, a program's own icon keeps its size.
-  if (s.iconRev != null) applyShortcutIcon(b, icon, s.id, cover && s.iconUpload === true, s.iconUpload === true);
+  if (s.iconRev != null) applyShortcutIcon(b, icon, s.id, s.iconRev, cover && s.iconUpload === true, s.iconUpload === true);
   return b;
 }
 
@@ -997,15 +1108,19 @@ export function setKeyFace(b, s, cover = false) {
   b.querySelector('.k-label').textContent = s.label;
   // a key that had no visible name is named by its id; the name follows the face
   if (b.hasAttribute('aria-label')) b.setAttribute('aria-label', String(s.label || '').trim() || s.id);
-  if (s.iconRev != null) applyShortcutIcon(b, icon, s.id, cover && s.iconUpload === true, s.iconUpload === true);
+  if (s.iconRev != null) applyShortcutIcon(b, icon, s.id, s.iconRev, cover && s.iconUpload === true, s.iconUpload === true);
 }
 
-/** `cover`: ask for the upload only and fill the key with it. `upload`: the picture the agent serves is an upload, so the
- *  key's icon size applies to it (k-icon-up); a program's own icon is not resized. */
-function applyShortcutIcon(b, icon, id, cover, upload) {
+/** `rev`: the agent's iconRev, which changes when the picture does. `cover`: ask for the upload only and fill the key
+ *  with it. `upload`: the picture the agent serves is an upload, so the key's icon size applies to it (k-icon-up); a
+ *  program's own icon is not resized. */
+function applyShortcutIcon(b, icon, id, rev, cover, upload) {
   // a picture that arrives after the key changed face (a cycle key) is not the face any more: it is dropped
   const current = () => (b.dataset.face || b.dataset.id) === id;
-  const url = `${API}/shortcuts/icon?id=${encodeURIComponent(id)}`;
+  // the revision is part of the address (#1346): the WebView keeps every picture it decoded by its address for as long
+  // as the panel is open, without asking the agent again, so an upload replaced or removed on the computer would
+  // otherwise keep showing until the panel reloads. The agent ignores the parameter.
+  const url = `${API}/shortcuts/icon?id=${encodeURIComponent(id)}&v=${encodeURIComponent(String(rev))}`;
   const img = new Image();
   if (cover) {
     // the upload only: if it was removed since the config was read, the key falls back to the centred icon (the
@@ -1017,7 +1132,7 @@ function applyShortcutIcon(b, icon, id, cover, upload) {
       b.prepend(img, h('span', 'k-shade'));
       b.classList.add('k-cover');
     };
-    img.onerror = () => applyShortcutIcon(b, icon, id, false, false); // the upload is gone: what is served now is not one
+    img.onerror = () => applyShortcutIcon(b, icon, id, rev, false, false); // the upload is gone: what is served now is not one
     img.src = url + '&upload=true'; // "true", not "1": the agent binds it as a bool and answers 400 to "1"
     return;
   }
@@ -1153,15 +1268,45 @@ export const setMediaState = (m, fresh = true) => {
 // The state frame carries the agent's last media reading; it reads the players every second only while someone asks.
 // A Now playing or Synced lyrics widget on the page on screen asks every few seconds (#523: on macOS each reading
 // starts a process, so a panel that is merely on screen must not keep it reading).
-let mediaAsked = 0;
-async function watchMedia(now = false) {
-  if (!online || idle() || nightOn || !pageOf('media')) return;
+let mediaAsked = 0, mediaInflight = false, mediaRetryTimer = 0, mediaForcedInflight = false;
+let mediaEpoch = 0, mediaInflightEpoch = -1, mediaRefreshAfter = false;
+function clearMediaRetry() { clearTimeout(mediaRetryTimer); mediaRetryTimer = 0; }
+function invalidateMediaFlight() { mediaEpoch++; clearMediaRetry(); }
+async function watchMedia(now = false, retry = false) {
+  if (!online || idle() || nightOn || !pageOf('media')) { clearMediaRetry(); return; }
+  if (mediaInflight) {
+    if (now) {
+      if (mediaInflightEpoch !== mediaEpoch) mediaRefreshAfter = true;
+      else mediaForcedInflight = true;
+    }
+    return;
+  }
   if (!now && Date.now() - mediaAsked < 4000) return;
+  clearMediaRetry();
+  const epoch = mediaEpoch;
   mediaAsked = Date.now();
+  mediaInflight = true;
+  mediaInflightEpoch = epoch;
+  mediaForcedInflight = now;
+  mediaRefreshAfter = false;
+  let ok = false;
   try {
     const res = await api('/media');
-    if (res && typeof res === 'object' && 'media' in res) setMediaState(res.media);
-  } catch (_) {}
+    if (epoch === mediaEpoch && res && typeof res === 'object' && 'media' in res) setMediaState(res.media);
+    ok = true;
+  } catch (_) {
+    if (epoch === mediaEpoch) mediaAsked = 0; // a failed read must not hold back the next scheduled tick or retry
+  } finally {
+    const stale = epoch !== mediaEpoch;
+    const followUp = mediaRefreshAfter && online && !idle() && !nightOn && pageOf('media');
+    const shouldRetry = !stale && !ok && mediaForcedInflight && !retry && online && !idle() && !nightOn && pageOf('media');
+    mediaInflight = false;
+    mediaInflightEpoch = -1;
+    mediaForcedInflight = false;
+    mediaRefreshAfter = false;
+    if (followUp) watchMedia(true);
+    else if (shouldRetry) mediaRetryTimer = setTimeout(() => { mediaRetryTimer = 0; watchMedia(true, true); }, 500);
+  }
 }
 // The background glow: the accent colour (Settings › Display), or the album art's colour while music plays.
 export let DEFAULT_AMBIENT = '45, 212, 191';
@@ -1224,6 +1369,7 @@ export const Q_STYLE = {
   codex: { color: '#e5e7eb', light: '#161616', logo: '◎' },
   cursor: { color: '#67e8f9', light: '#176473', logo: '◆' },
   grok: { color: '#f8fafc', light: '#333333', logo: '✶' },
+  ollama: { color: '#a5b4fc', light: '#4338ca', logo: '◉' },
 };
 
 export function fmtReset(ts) {
@@ -1276,7 +1422,7 @@ export function notifyTransitions(sessions, changes = null) {
         toast(s.waitingFor || t('panel.needsInput'), 'err', s.name);
       } else if (s.status === 'idle' && (before === 'busy' || before === 'shell')) {
         buzz('0,70,110,70');
-        if (cfg.display?.finishToast !== false) toast(t('panel.sessionFinished', { name: s.name }), 'ok');
+        if (cfg.display?.finishToast !== false) toast(t('panel.sessionFinished', { name: s.name }), 'ok', '', finishToastSeconds());
         finished++;
       }
       // WorkBuddy has no idle: its busy turn ends as completed, stopped or failed. A failed turn
@@ -1302,7 +1448,7 @@ export function notifyTransitions(sessions, changes = null) {
           // the names the agent sent ride along unwrapped in the greeting: the tap is offered only when there is
           // something to open, and the file list is a second reading of the same record, not a second toast
           const files = (c?.names || []).filter((f) => f && f.name);
-          toast(line, 'ok', '', 2.6, files.length ? () => toastChanges(line, files, c.files) : null);
+          toast(line, 'ok', '', finishToastSeconds(), files.length ? () => toastChanges(line, files, c.files) : null);
         }
         finished++;
       }
@@ -1310,7 +1456,7 @@ export function notifyTransitions(sessions, changes = null) {
     prevStatus.set(s.id, s.status);
   }
   workBuddyBusyAt = nextBusyAt;
-  if (finished > 0 && cfg.display?.finishSound) chime(cfg.display.finishSoundVolume ?? 70, true);
+  if (finished > 0 && cfg.display?.finishSound) chime(cfg.display.finishSoundVolume ?? 70, soundTone('finish'));
   workLoaded = true;
 }
 
@@ -1553,7 +1699,7 @@ export function handleNotify(d) {
   if ((typeof d.sound === 'boolean' ? d.sound : cfg.display?.notifySound === true) && !idle() && !nightOn
     && performance.now() - notifyChimeAt > 1500) {
     notifyChimeAt = performance.now();
-    chime(cfg.display?.finishSoundVolume ?? 70);
+    chime(cfg.display?.finishSoundVolume ?? 70, soundTone('notify'));
   }
   if (d.wake && nightOn) { wakeUntil = Date.now() + 30_000; setNight(false); }
   undim();
@@ -1635,13 +1781,14 @@ export function renderApproval() {
     approvalShown = a.id;
     // a high-risk card opens with the full command on screen: the
     // truncated text is exactly where a dangerous tail would hide
-    detailExpanded = !!a.highRisk;
+    // A reply card (a finished Claude Code turn) opens with Claude's whole message: the card has room for it (#1254)
+    detailExpanded = !!a.highRisk || (a.kind === 'question' && !!a.reply);
     clearConfirmAllow();
     $('apAllow').textContent = t('panel.allow');
     lastTouch = Date.now();
     undim();
     // before the night screen wakes: chime() keeps quiet at night, like the finish sound
-    if (cfg.display?.approvalSound) chime(cfg.display.finishSoundVolume ?? 70);
+    if (cfg.display?.approvalSound) chime(cfg.display.finishSoundVolume ?? 70, soundTone('approval'));
     if (nightOn) { wakeUntil = Date.now() + 60_000; setNight(false); }
     buzz('0,120,80,120,80,240');
     // A prompt whose answer is still in flight comes back locked: it can be shown again while its own post runs.
@@ -1649,10 +1796,14 @@ export function renderApproval() {
     $('apAllow').disabled = $('apDeny').disabled = $('apAlways').disabled = $('apSkip').disabled = $('apCustomSend').disabled = submitting.has(a.id);
     $('apCustomText').value = '';
     renderChoices(a);
-    // Allow always saves a pattern for the whole project: give the thumb ten seconds (as configured) before it can
-    // be pressed by accident.
-    const countdown = Math.max(0, Math.min(60, cfg.opencode?.alwaysCountdownSec ?? 10));
-    if (countdown > 0 && a.kind !== 'question' && a.always) startAlwaysCountdown(countdown); else stopAlwaysCountdown();
+    // Allow always saves for the whole project: give the thumb ten seconds (as configured) before
+    // it can be pressed by accident. OpenCode saves a pattern, WorkBuddy a workspace + tool — each
+    // reads its own agent's countdown.
+    const wbSource = /workbuddy/i.test(a.source || '');
+    const countdown = Math.max(0, Math.min(60, wbSource ? cfg.workBuddy?.alwaysCountdownSec ?? 10 : cfg.opencode?.alwaysCountdownSec ?? 10));
+    // a card without a countdown must not keep the previous card's "· 9" (OpenCode and WorkBuddy count separately)
+    if (countdown > 0 && a.kind !== 'question' && a.always) startAlwaysCountdown(countdown);
+    else { stopAlwaysCountdown(); $('apAlways').textContent = t('panel.allowAlways'); }
   }
   // A question that carries its answers (OpenCode's, or Claude Code's with "Answer Claude Code's questions on the phone"
   // on) lets the phone send the pick — or a typed answer when allowed. Any other question is answered at the PC; the phone
@@ -1673,14 +1824,16 @@ export function renderApproval() {
   // such answer and keep their two buttons. Three buttons are tighter: the countdown steps aside while the third shows.
   $('apAlways').hidden = asking || !a.always;
   box.classList.toggle('with-always', !asking && !!a.always);
-  box.classList.toggle('with-choices', options.length > 0 || (asking && !!a.custom));
+  // only answer buttons push the question aside: a card with just a text field (a reply card, a typed answer) keeps the
+  // question filling the card, with the field and the buttons below it (#1254)
+  box.classList.toggle('with-choices', options.length > 0);
   $('apChoices').hidden = options.length === 0;
   $('apCustom').hidden = !(asking && a.custom);
   if (asking && a.custom) $('apCustomText').placeholder = t('panel.answerCustom');
   const source = a.source || 'AI agent';
-  const sourceKind = /opencode/i.test(source) ? 'opencode' : /codex/i.test(source) ? 'codex' : /claude/i.test(source) ? 'claude' : 'agent';
-  // the card wears the agent's own glyph: OpenCode's diamond (as on the sessions widget), Codex's circle, Claude's asterisk
-  $('apLogo').textContent = sourceKind === 'opencode' ? '◈' : sourceKind === 'codex' ? '◎' : sourceKind === 'claude' ? '✳' : '◆';
+  const sourceKind = /opencode/i.test(source) ? 'opencode' : /codex/i.test(source) ? 'codex' : /claude/i.test(source) ? 'claude' : /vibe/i.test(source) ? 'vibe' : /workbuddy/i.test(source) ? 'workbuddy' : 'agent';
+  // the card wears the agent's own glyph: OpenCode's diamond (as on the sessions widget), Codex's circle, Claude's asterisk, Vibe's star
+  $('apLogo').textContent = sourceKind === 'opencode' ? '◈' : sourceKind === 'codex' ? '◎' : sourceKind === 'claude' ? '✳' : sourceKind === 'vibe' ? '✦' : sourceKind === 'workbuddy' ? '❖' : '◆';
   $('apLogo').className = `ap-logo ${sourceKind}`;
   $('apSource').textContent = source;
   $('apProject').textContent = a.project || a.session || '';
@@ -1693,7 +1846,8 @@ export function renderApproval() {
   $('apDesc').textContent = a.description || '';
   // the agent judged this a high-risk write; the card says so before any
   // button is touched, so the second tap is a decision, not a surprise
-  const risk = !a.kind || a.kind === 'permission' ? !!a.highRisk : false;
+  // The badge follows the same flag the answer gate uses: a Vibe question that is not an approval is not high-risk.
+  const risk = !!a.highRisk;
   $('apRisk').textContent = risk ? t('panel.highRisk') : '';
   $('apRisk').hidden = !risk;
   // the detail collapses to its first lines when it is long: the whole text is
@@ -1717,6 +1871,16 @@ export function renderApproval() {
   tickApproval();
 }
 
+// One button per answer the question offers. paintChoice (re)builds the
+// button's content, so the confirm arm can put "tap again" on it and take it off.
+function paintChoice(b, o) {
+  b.replaceChildren();
+  const label = document.createElement('b');
+  label.textContent = o.label || o.value || '';
+  b.appendChild(label);
+  if (o.description) { const d = document.createElement('small'); d.textContent = o.description; b.appendChild(d); }
+}
+
 // Agent questions (OpenCode forms, Claude Code questions): one button per answer. Built only when the card changes, so the five-second list
 // poll never rebuilds the buttons mid-tap or disturbs the typed answer.
 function renderChoices(a) {
@@ -1727,11 +1891,8 @@ function renderChoices(a) {
     b.type = 'button';
     b.className = 'ap-opt';
     b.disabled = submitting.has(a.id);
-    const label = document.createElement('b');
-    label.textContent = o.label || o.value || '';
-    b.appendChild(label);
-    if (o.description) { const d = document.createElement('small'); d.textContent = o.description; b.appendChild(d); }
-    b.addEventListener('click', () => decide('answer', o.value, o.label || o.value));
+    paintChoice(b, o);
+    b.addEventListener('click', () => confirmGateChoice(b, o));
     return b;
   }));
 }
@@ -1815,7 +1976,8 @@ function lockApprovalCard() {
 // while it was down is never replayed. An approval lost that way leaves the command waiting in the dark with nothing
 // on screen, so ask for the list outright as well instead of relying on the event alone. Only while the panel is on
 // screen: the answer is needed when someone is looking, and a phone in a pocket should not poll all night.
-setInterval(() => { if (!PREVIEW && !idle()) loadApprovals(); }, 5000);
+// not while the computer can't be reached: setOnline(true) asks again at once, and each failed ask costs connections (#1291)
+setInterval(() => { if (!PREVIEW && !idle() && online !== false) loadApprovals(); }, 5000);
 
 export async function decide(decision, value, label) {
   const a = approvals[0];
@@ -1877,23 +2039,24 @@ export async function decide(decision, value, label) {
   renderApproval();
 }
 // A high-risk write (judged by the agent, the card only carries the flag) does
-// not allow on the first tap: the tapped button becomes a "tap again to
+// not allow on the first tap: the tapped control becomes a "tap again to
 // confirm" for a few seconds, and only a second tap on it sends the answer.
 // The gate covers Allow and Always alike — a permanent rule deserves the same
-// second look. Deny is never held back. The arm resets with every new card.
-let confirmAllow = null; // the id of the button that is armed, or null
+// second look — and a high-risk approval choice (Vibe's approve*) the same way.
+// Deny is never held back. The arm resets with every new card.
+let confirmArmed = null; // { btn, plain } — the armed control and how to restore its label, or null
 
-function armConfirmAllow(btnId) {
+function armConfirm(btn, plain) {
   clearConfirmAllow();
-  const b = $(btnId);
   const id = approvalShown;
   let left = 5;
-  b.textContent = `${t('panel.confirmAllow')} · ${left}`;
-  confirmAllow = btnId;
+  confirmArmed = { btn, plain };
+  const paint = () => { btn.textContent = `${t('panel.confirmAllow')} · ${left}`; };
+  paint();
   confirmAllowTimer = setInterval(() => {
     left -= 1;
-    if (left > 0 && approvalShown === id) { b.textContent = `${t('panel.confirmAllow')} · ${left}`; return; }
-    clearConfirmAllow(); // puts the plain label back on the button too
+    if (left > 0 && approvalShown === id) { paint(); return; }
+    clearConfirmAllow(); // puts the plain label back on the armed control too
   }, 1000);
 }
 
@@ -1901,12 +2064,10 @@ let confirmAllowTimer = null;
 
 function clearConfirmAllow() {
   if (confirmAllowTimer !== null) { clearInterval(confirmAllowTimer); confirmAllowTimer = null; }
-  // the plain label goes back on the armed button: the buttons are shared
+  // the plain label goes back on the armed control: the buttons are shared
   // between cards, and renderApproval only relabels Allow, so an armed
   // Always must not carry its "tap again" text over to the next card
-  if (confirmAllow !== null)
-    $(confirmAllow).textContent = t(confirmAllow === 'apAlways' ? 'panel.allowAlways' : 'panel.allow');
-  confirmAllow = null;
+  if (confirmArmed !== null) { confirmArmed.plain(); confirmArmed = null; }
 }
 
 // The tap that armed the confirm, so a double-tap cannot ride through it: two taps under
@@ -1920,20 +2081,45 @@ let armedAt = 0;
 function confirmGate(btnId, decision) {
   const a = approvals[0];
   const risk = a && (a.kind === 'permission' || !a.kind) && !!a.highRisk;
-  if (a && risk && confirmAllow === null && !submitting.has(a.id)) {
+  if (!a || !risk) { decide(decision); return; }
+  const btn = $(btnId);
+  const plain = () => { btn.textContent = t(btnId === 'apAlways' ? 'panel.allowAlways' : 'panel.allow'); };
+  if (confirmArmed === null && !submitting.has(a.id)) {
     armedAt = Date.now();
-    armConfirmAllow(btnId);
+    armConfirm(btn, plain);
     return;
   }
-  if (a && risk && confirmAllow !== null && Date.now() - armedAt < 400) return; // a double-tap keeps the arm
+  if (confirmArmed !== null && confirmArmed.btn === btn && Date.now() - armedAt < 400) return; // a double-tap on the armed control keeps the arm
   // armed on the other button: this tap starts its own gate cleanly
-  if (a && risk && confirmAllow !== null && confirmAllow !== btnId) {
-    clearConfirmAllow();
+  if (confirmArmed !== null && confirmArmed.btn !== btn) {
     armedAt = Date.now();
-    armConfirmAllow(btnId);
+    armConfirm(btn, plain);
     return;
   }
   decide(decision);
+}
+
+// A high-risk approval choice (Vibe's approve / approve_for_session /
+// approve_permanently) gets the same second tap as Allow: the first tap arms
+// the choice, the second one answers. A refusal (deny / cancel_turn) and an
+// ordinary question's answers are never held back.
+function confirmGateChoice(btn, o) {
+  const a = approvals[0];
+  const gated = a && !!a.highRisk && /^approve/.test(o.value || '');
+  if (!gated) { decide('answer', o.value, o.label || o.value); return; }
+  if (confirmArmed === null && !submitting.has(a.id)) {
+    armedAt = Date.now();
+    armConfirm(btn, () => paintChoice(btn, o));
+    return;
+  }
+  if (confirmArmed !== null && confirmArmed.btn === btn && Date.now() - armedAt < 400) return; // a double-tap on the armed control keeps the arm
+  // armed on another choice: this tap starts its own gate cleanly
+  if (confirmArmed !== null && confirmArmed.btn !== btn) {
+    armedAt = Date.now();
+    armConfirm(btn, () => paintChoice(btn, o));
+    return;
+  }
+  decide('answer', o.value, o.label || o.value);
 }
 
 $('apAllow').addEventListener('click', () => confirmGate('apAllow', 'allow'));
@@ -1966,10 +2152,10 @@ export function handleEvent(e) {
   else if (e.kind === 'reload') location.reload();
 }
 
-export const WIDGET_ICONS = { camera: '📹', dictate: '🎙️', spectrum: '📶', 'app-console': '🎛️', discord: '💬', 'discord-bar': '🔊', 'discord-chat': '🗨️', 'discord-pings': '📣', steam: '👥', 'steam-activity': '🔔', slack: '💼', bambu: '🖨️', klipper: '🖨️', rules: '⚡', chargecare: '🔋', nextup: '⏭️', moon: '🌙', wordclock: '🔤', clock: '🕒', weather: '⛅', forecast: '🌦️', media: '🎵', lyrics: '🎤', stat: '📈', gauge: '⏲️', chart: '📊', meters: '💾', gpu: '🎮', quotas: '✳️', sessions: '🤖', 'llama-swap': '🦙',
+export const WIDGET_ICONS = { equalizer: '🎚️', phoneapps: '📱', camera: '📹', dictate: '🎙️', spectrum: '📶', 'app-console': '🎛️', discord: '💬', 'discord-bar': '🔊', 'discord-chat': '🗨️', 'discord-pings': '📣', steam: '👥', 'steam-activity': '🔔', slack: '💼', bambu: '🖨️', klipper: '🖨️', octoprint: '🖨️', websites: '🌐', rules: '⚡', chargecare: '🔋', nextup: '⏭️', moon: '🌙', wordclock: '🔤', clock: '🕒', weather: '⛅', forecast: '🌦️', media: '🎵', clipboard: '📋', lyrics: '🎤', stat: '📈', gauge: '⏲️', chart: '📊', meters: '💾', gpu: '🎮', quotas: '✳️', sessions: '🤖', 'llama-swap': '🦙',
   github: '🐙', 'github-stars': '⭐', processes: '⚙️', shortcuts: '🎛️', button: '🔘', worldclock: '🌍', calendar: '📅', pomodoro: '🍅', focushistory: '📈', countdown: '⏳', note: '📝', command: '💻',
-  push: '📡', mqtt: '🛰️', inbox: '📬', label: '🔤', analog: '🕰️', progress: '📆', stopwatch: '⏱️', timer: '⏲️', alarm: '⏰', counter: '🔢', breathe: '🫁', quote: '💬',
-  checklist: '✅', battery: '🔋', topprocs: '🔥', quotaring: '🎯', volume: '🔊', sun: '🌅', air: '🍃', 'prayer-times': '🕌', hackernews: '📰', hadash: '🏡', feeds: '🗞️', photos: '🖼️', exchange: '💱', crypto: '🪙', image: '🖼️', pcswitch: '🖥️', pagebuttons: '🧭', 'plex-queue': '🎛️', 'plex-playlists': '🎶' };
+  push: '📡', mqtt: '🛰️', inbox: '📬', label: '🔤', analog: '🕰️', progress: '📆', stopwatch: '⏱️', timer: '⏲️', alarm: '⏰', counter: '🔢', pet: '💧', breathe: '🫁', quote: '💬',
+  checklist: '✅', battery: '🔋', topprocs: '🔥', quotaring: '🎯', volume: '🔊', sun: '🌅', air: '🍃', 'prayer-times': '🕌', hackernews: '📰', hadash: '🏡', feeds: '🗞️', photos: '🖼️', exchange: '💱', crypto: '🪙', image: '🖼️', pcswitch: '🖥️', pagebuttons: '🧭', 'plex-queue': '🎛️', 'plex-playlists': '🎶', 'spotify-library': '🎶' };
 
 // ================================================================= pages
 export const pager = $('pager');
@@ -2050,22 +2236,27 @@ export function buildLayout() {
       const ctx = { page: p, w, o: w.options || {}, box, appearance, at, reflow: () => reflowPage(pi) };
       let inst;
       try { inst = def.create(box, ctx) || {}; } catch (e) { box.replaceChildren(h('div', 'empty', `${w.type}: ${e.message}`)); inst = {}; }
-      PhoneBoxAppearance.widget(box, appearance);
+      PhoneBoxAppearance.widget(box, appearance, w.appearance);
       if (appearance.style === 'glass') glass = true;
       mounted.push({ pi, def: inst.needs ? { ...def, needs: inst.needs, always: inst.always ?? def.always } : def, inst, ctx, dirty: true });
     }
     const sec = h('section', 'page', grid);
     // a page with a glass widget draws the glass mesh behind it (appearance.css); the other pages keep their background
     sec.classList.toggle('has-glass', glass);
+    // a page's own picture (photo background "A picture for this page"): drawn once, dimmed, over the wallpaper.
+    // Without an uploaded picture nothing is drawn, so the page keeps the wallpaper behind every page.
+    if (p.photoBg?.enabled && p.photoBg.source === 'image') {
+      if (p.pictureRev != null) sec.prepend(pagePicture(p));
     // a page's photo background (Settings › Pages): a dimmed picture from the Photo frame's folder behind the
     // widgets; the layers crossfade like the Photo frame widget does
-    if (p.photoBg?.enabled) {
-      const dim = Math.max(0, Math.min(90, +p.photoBg.dim ?? 45));
+    } else if (p.photoBg?.enabled) {
+      const dim = pageBgDim(p.photoBg);
       const bg = h('div', 'page-bg');
       const imgs = [h('img', 'page-bg-img'), h('img', 'page-bg-img')];
       for (const im of imgs) { im.alt = ''; im.decoding = 'async'; }
       const shade = h('div', 'page-bg-dim');
       shade.style.setProperty('--pb-dim', String(dim / 100));
+      bg.style.setProperty('--pb-blur', `${pageBgBlur(p.photoBg)}px`);
       bg.append(...imgs, shade);
       sec.prepend(bg);
       // the tick drives the slideshow: fetch the list, then a new picture every minute on this page only
@@ -2170,7 +2361,10 @@ export function lightOf(sessions, pending = 0, now = agentClock()) {
       // reaching green would let silence pass for calm. This check must come *after* the window above and never
       // before it: a turn that just finished is still `recent === false` once its heartbeat is 90 s old, and judging
       // that first would paint the finish red well inside the ten minutes it is meant to be amber.
-      if (s.recent === false) return 'red';
+      // The flag belongs to the status files only: a row built from a transcript carries no
+      // process and no flag (its freshness is its own write time, carried in `since`),
+      // so it can never read stale here.
+      if (s.pid != null && s.recent === false) return 'red';
     }
   }
   // An unanswered prompt is the one thing that keeps the work from going on: a WorkBuddy chat sitting on a question is
@@ -2184,6 +2378,34 @@ export function lightOf(sessions, pending = 0, now = agentClock()) {
 // its two layers crossfading and asks for the next picture on a timer; the only difference is that it is a layer of
 // the page itself, so the tick drives it directly instead of a widget emitter.
 const photoBg = new Map(); // page id -> { layer, front, inflight, nextAt, urls, alive }
+
+// A photo background's dim, 0-90 % (45 when unset or not a number), like the wallpaper's.
+function pageBgDim(pb) { return pb?.dim != null && Number.isFinite(+pb.dim) ? Math.max(0, Math.min(90, +pb.dim)) : 45; }
+// A photo background's blur, 0-20 px like the wallpaper's; anything else reads as none.
+function pageBgBlur(pb) { return Number.isFinite(+pb?.blur) ? Math.max(0, Math.min(20, +pb.blur)) : 0; }
+
+// A page's own picture: one layer under the same shade as the slideshow. Its revision is in the address, so an
+// unchanged picture comes from the cache; a load that fails (the phone's Wi-Fi not up yet) is tried again, later each
+// time, for as long as the page is on screen in this layout, like the wallpaper (#1266).
+function pagePicture(p) {
+  const dim = pageBgDim(p.photoBg);
+  const bg = h('div', 'page-bg');
+  bg.style.setProperty('--pb-blur', `${pageBgBlur(p.photoBg)}px`);
+  const img = h('img', 'page-bg-img');
+  img.alt = ''; img.decoding = 'async';
+  const shade = h('div', 'page-bg-dim');
+  shade.style.setProperty('--pb-dim', String(dim / 100));
+  bg.append(img, shade);
+  const url = `${API}/wallpaper?page=${encodeURIComponent(p.id)}&v=${encodeURIComponent(String(p.pictureRev))}`;
+  let wait = 0;
+  img.onload = () => img.classList.add('on');
+  img.onerror = () => {
+    wait = Math.min(300_000, wait ? wait * 2 : 5_000);
+    setTimeout(() => { if (bg.isConnected) { img.removeAttribute('src'); img.src = url; } }, wait);
+  };
+  img.src = url;
+  return bg;
+}
 
 function bgVisible(id) {
   // a neighbour page and the night screen keep ticking too: only the shown page may change its background
@@ -2493,7 +2715,7 @@ export const homeIndex = () => { const id = cfg.homePage || cfg.display?.homePag
 // A rule that holds its page "while active" keeps it (no idle return, up to display.holdMaxMin); when the rule ends the
 // panel goes back to the page it came from, unless you moved on yourself in the meantime.
 export let ruleHold = null;   // { rule, name, page, from, at, priority }
-export let navQueue = [];     // { kind: 'goto' | 'back' | 'home', rule, name, detail, page, hold, priority, countdown, at }
+export let navQueue = [];     // { kind: 'goto' | 'back' | 'home', rule, name, detail, page, hold, priority, countdown, now, at }
 let navCount = null;          // { req, until, total }
 let navTimer = 0;
 let lastAutoSwitch = 0;
@@ -2513,7 +2735,7 @@ export function requestPage(d) {
     if (back && ruleHold?.rule === rule && curPage === ruleHold.page) { ruleHold.at = Date.now(); return pump(); }
   }
   navQueue.push({ kind: 'goto', rule, name: d.name || null, detail: d.detail || '', page, hold: !!(d.hold && rule),
-    priority: d.priority ?? 5, countdown: d.countdown, at: Date.now() });
+    priority: d.priority ?? 5, countdown: d.countdown, now: !!d.now, at: Date.now() });
   soon();
 }
 
@@ -2551,7 +2773,7 @@ function softGo(i) {
     pager.classList.remove('fade');
     if (pagePaused && !pausedBefore) return; // paused during the fade: this automatic switch is dropped
     goPage(i, true);
-  }, 320);
+  }, document.body.dataset.theme === 'instrument' ? 180 : 320); // the length of #pager's fade in the theme's CSS
 }
 
 function perform(req) {
@@ -2603,7 +2825,9 @@ function nextRequest() {
   const ending = hold && navQueue.some((r) => r.kind === 'back' && r.rule === hold.rule);
   const blocked = (r) => r.kind === 'goto' && hold && !ending && r.priority < hold.priority;
   const order = { goto: 0, back: 1, home: 2 };
-  return navQueue.filter((r) => !blocked(r)).sort((a, b) => order[a.kind] - order[b.kind] || b.priority - a.priority || a.at - b.at)[0] || null;
+  // a macro's page: step (now) goes before requests that are still waiting for you to finish
+  return navQueue.filter((r) => !blocked(r)).sort((a, b) => order[a.kind] - order[b.kind] || !!b.now - !!a.now
+    || b.priority - a.priority || a.at - b.at)[0] || null;
 }
 
 /** Why a request has to wait, or '' when it may go. */
@@ -2611,9 +2835,11 @@ function waitReason(req) {
   if (!$('approval').hidden) return 'after the permission prompt';
   if (req.kind === 'home') return '';
   if (pagePaused) return t('panel.pagePausedWait');
+  if (sheet || !$('overview').hidden) return 'waits until you are done';
+  // a macro's page: step was asked for on purpose, often by a tap on this panel: no touch grace, no dwell (#1248)
+  if (req.now) return '';
   const grace = (dsp().touchGraceSec ?? 20) * 1000;
   if (Date.now() - lastUserTouch < grace) return 'waits until you are done';
-  if (sheet || !$('overview').hidden) return 'waits until you are done';
   const dwell = (dsp().minDwellSec ?? 15) * 1000 - (Date.now() - lastAutoSwitch);
   if (dwell > 0) return `in ${Math.ceil(dwell / 1000)} s`;
   return '';
@@ -2853,7 +3079,10 @@ let dotsHoldTimer = 0, dotsHoldStart = null, heldDots = false;
 // ---- the page bar: the dots shown as buttons with each page's icon and name (Settings › Display › Page navigation)
 /** dots (default), auto (a bar while the dots are being used), bar (always, with its own space) or hidden (none). */
 export const pageBarMode = () => (['auto', 'bar', 'hidden'].includes(cfg.display?.pageBar) ? cfg.display.pageBar : 'dots');
-const pageBarSide = () => (['left', 'right'].includes(cfg.display?.pageBarSide) ? cfg.display.pageBarSide : 'bottom');
+/** The edge the dots and the Allow / Deny buttons are stacked on: left, right, or '' (bottom or top). */
+const controlsSide = () => (['left', 'right'].includes(cfg.display?.controlsSide) ? cfg.display.controlsSide : '');
+/** Left or right when chosen; otherwise the bar goes where the controls are, so it stays within reach. */
+const pageBarSide = () => (['left', 'right'].includes(cfg.display?.pageBarSide) ? cfg.display.pageBarSide : controlsSide() || 'bottom');
 let pageBarKey = '', pageBarTimer = 0, pageBarOpen = false;
 /** In "auto" mode, opens the bar and closes it again 5 s after the last touch on it. */
 function showPageBar() {
@@ -2868,10 +3097,10 @@ function showPageBar() {
   pageBarTimer = setTimeout(close, 5000);
 }
 export function applyPageBar() {
-  const mode = pageBarMode(), side = pageBarSide();
+  const mode = pageBarMode(), side = pageBarSide(), edge = controlsSide();
   const docked = mode === 'bar' && pages.length > 1;
   const shown = docked || (mode === 'auto' && pageBarOpen);
-  const key = `${mode}|${side}|${docked}|${shown}`;
+  const key = `${mode}|${side}|${docked}|${shown}|${edge}`;
   if (key === pageBarKey) return;
   const [wasMode, wasSide, wasDocked] = pageBarKey.split('|');
   const reflow = (wasDocked === 'true') !== docked || (docked && (wasMode !== mode || wasSide !== side));
@@ -2881,6 +3110,9 @@ export function applyPageBar() {
   b.toggle('dots-hidden', mode === 'hidden'); // swipes, the volume keys and a long press on an empty spot still work (#475)
   b.toggle('pagebar-left', side === 'left');
   b.toggle('pagebar-right', side === 'right');
+  b.toggle('controls-left', edge === 'left');
+  b.toggle('controls-right', edge === 'right');
+  $('dots').classList.toggle('dots-vertical', !!edge && !shown);
   $('dots').classList.toggle('pagebar', shown);
   $('dots').classList.toggle('pb-vertical', shown && side !== 'bottom');
   // a docked bar changes the size of the pages: keep the current one in place
@@ -2896,8 +3128,8 @@ export function fitPageBar() {
   const cut = [...d.querySelectorAll('.dot-nm')].some((n) => n.scrollWidth > n.clientWidth);
   if (cut || d.scrollWidth > d.clientWidth) d.classList.add('pb-tight');
 }
-/** Whether the dots show as a page bar down the left or right edge (slides then go up and down). */
-const barVertical = () => $('dots').classList.contains('pagebar') && $('dots').classList.contains('pb-vertical');
+/** Whether the dots, or their page bar, go down the left or right edge (slides then go up and down). */
+const barVertical = () => $('dots').classList.contains('pb-vertical') || $('dots').classList.contains('dots-vertical');
 /** Where a pointer is along the bar, and across it. */
 const along = (e) => (barVertical() ? e.clientY : e.clientX);
 const across = (e) => (barVertical() ? e.clientX : e.clientY);
@@ -3089,9 +3321,20 @@ function wrapTo(i, dir) {
     const back = pager.animate([{ transform: at(dir), opacity: 0 }, { transform: 'none', opacity: 1 }],
       { duration: 180, easing: 'ease-out' });
     out.cancel();
-    back.finished.catch(() => {}).finally(() => { wrapping = false; });
+    whenDone(back, () => { wrapping = false; });
   };
-  out.finished.then(swap, swap);
+  whenDone(out, swap);
+}
+
+// Runs [then] once [animation] has finished or been cancelled. Older WebViews (Chrome before 84, such as Android 10 on
+// MIUI 12, #1151) have Element.animate but no Animation.finished promise; reading .then of it threw, the page change
+// stopped half way and the panel stayed blank.
+function whenDone(animation, then) {
+  let ran = false;
+  const once = () => { if (!ran) { ran = true; then(); } };
+  if (animation.finished && typeof animation.finished.then === 'function') { animation.finished.then(once, once); return; }
+  animation.onfinish = once;
+  animation.oncancel = once;
 }
 
 pager.addEventListener('touchend', (e) => {
@@ -3299,6 +3542,8 @@ export function setNight(on) {
   refreshBatteryReminder?.();
   if (!on) setTorch(false); // the flashlight belongs to the night screen and never outlasts it
   applyBrightness(true);
+  if (on) invalidateMediaFlight();
+  else watchMedia(true);
 }
 
 /** Turns AOD on (the night screen now, until turned off) or off (back to the page, like a tap on the night screen). */
@@ -3527,7 +3772,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) undi
 export function tick() {
   if (lastHour12 !== null && hour12() !== lastHour12) { buildLayout(); renderRulesBtn(); }
   const now = new Date();
-  $('nClock').textContent = fmtNightClock(now);
+  showNightClock(now);
   $('nDate').textContent = now.toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' });
   if (aodOn && nightOn) renderAodWeather();
   const nowMs = now.getTime();
@@ -3543,7 +3788,7 @@ export function tick() {
     else { navQueue.push({ kind: 'home', at: Date.now(), priority: -1 }); pump(); }
   }
   applyBurnIn();
-  document.body.classList.toggle('controls-top', cfg.display?.controlsTop === true);
+  document.body.classList.toggle('controls-top', cfg.display?.controlsTop === true && !controlsSide());
   applyPageBar();
   if (!nightOn) { emit('tick'); updatePhotoBg(); }
   // AOD can stay up for hours: a timer or Pomodoro set before it must still go off (alarmWake lights the screen)
@@ -3554,12 +3799,40 @@ export function tick() {
 // ---------------------------------------------------------------- data from the agent
 // The wallpaper (Settings › Display): one picture behind every page, darkened and optionally blurred so the widgets
 // stay readable. Its revision is in the URL, so an unchanged picture comes from the cache and a new one is fetched.
-let wallpaperRev = null;
+let wallpaperRev = null;   // the revision drawn
+let wallpaperWant = null;  // the revision being loaded
+let wallpaperRetry = 0, wallpaperWait = 0;
+
+// The picture is loaded first and drawn only once it arrived. A load that fails (the phone started before its Wi-Fi
+// reached the computer) is tried again, later each time, instead of leaving the panel black until the picture
+// changes: the config the panel starts from is the same one, so nothing else would ask again (#1266).
+function loadWallpaper(rev) {
+  if (rev !== wallpaperWant) wallpaperWait = 0; // another picture starts from the shortest wait; a retry keeps its own
+  wallpaperWant = rev;
+  clearTimeout(wallpaperRetry);
+  const url = `${API}/wallpaper?v=${encodeURIComponent(String(rev))}`;
+  const img = new Image();
+  img.onload = () => {
+    if (wallpaperWant !== rev) return;
+    wallpaperWant = null;
+    wallpaperWait = 0;
+    const el = document.getElementById('wallpaper');
+    if (!el) return;
+    el.style.backgroundImage = `url("${url}")`;
+    wallpaperRev = rev;
+  };
+  img.onerror = () => {
+    if (wallpaperWant !== rev) return;
+    wallpaperWait = Math.min(300_000, wallpaperWait ? wallpaperWait * 2 : 5_000);
+    wallpaperRetry = setTimeout(() => { if (wallpaperWant === rev) loadWallpaper(rev); }, wallpaperWait);
+  };
+  img.src = url;
+}
 function applyWallpaper(w = {}) {
   const rev = cfg.wallpaperRev ?? null;
   let el = document.getElementById('wallpaper');
   document.body.classList.toggle('has-wallpaper', rev != null);
-  if (rev == null) { el?.remove(); wallpaperRev = null; return; }
+  if (rev == null) { el?.remove(); wallpaperRev = wallpaperWant = null; clearTimeout(wallpaperRetry); wallpaperWait = 0; return; }
   if (!el) {
     el = document.createElement('div');
     el.id = 'wallpaper';
@@ -3569,16 +3842,18 @@ function applyWallpaper(w = {}) {
   const num = (v, def, max) => (Number.isFinite(+v) && v !== null && v !== '' ? Math.min(max, Math.max(0, +v)) : def);
   el.style.setProperty('--wp-dim', String(num(w.dim, 45, 90) / 100));
   el.style.setProperty('--wp-blur', `${num(w.blur, 0, 20)}px`);
-  if (rev !== wallpaperRev) {
-    el.style.backgroundImage = `url("${API}/wallpaper?v=${encodeURIComponent(String(rev))}")`;
-    wallpaperRev = rev;
-  }
+  if (rev === wallpaperRev) {
+    // back to the picture on screen while another was loading: that load is no longer wanted
+    if (wallpaperWant != null) { wallpaperWant = null; clearTimeout(wallpaperRetry); wallpaperWait = 0; }
+  } else if (rev !== wallpaperWant) loadWallpaper(rev);
 }
 
 function applyTheme() {
   const theme = cfg.display?.theme;
-  const name = ['amoled', 'midnight', 'warm', 'graphite', 'white'].includes(theme) ? theme : 'default';
+  const name = ['amoled', 'midnight', 'warm', 'graphite', 'white', 'instrument', 'terminal'].includes(theme) ? theme : 'default';
   document.body.dataset.theme = name;
+  // on <html> too: theme-instrument.css sets its colours there, for everything under it (#1260)
+  document.documentElement.dataset.theme = name;
   return name;
 }
 
@@ -3587,16 +3862,23 @@ export function applyDisplay() {
   const langChanged = I18n ? I18n.setLang(d.language || 'auto') : false;
   LOCALE = I18n ? I18n.getLocale() : 'en-GB';
   I18n?.applyDom();
-  applyTheme();
+  const theme = applyTheme();
   applyEInk(d.eInk === true);
-  const accent = hexToRgb(d.accent);
+  // the default teal accent was picked for the default look; the instrument theme keeps its signal orange unless the
+  // user chose a colour of their own (#1260)
+  // and the terminal theme its phosphor green
+  const stock = !d.accent || d.accent.toLowerCase() === '#2dd4bf';
+  const accent = (theme === 'instrument' || theme === 'terminal') && stock ? null : hexToRgb(d.accent);
   const before = DEFAULT_AMBIENT;
   const beforeTint = artTint;
-  DEFAULT_AMBIENT = accent || '45, 212, 191';
+  DEFAULT_AMBIENT = accent || (theme === 'instrument' ? '255, 106, 43' : theme === 'terminal' ? '51, 255, 102' : '45, 212, 191');
   document.documentElement.style.setProperty('--accent', `rgb(${DEFAULT_AMBIENT})`);
   artTint = d.artTint !== false;
   if (before !== DEFAULT_AMBIENT || beforeTint !== artTint || !artTint) setAmbient(artTint ? currentArtColor : null);
   applyWallpaper(d.wallpaper);
+  const fill = d.widgetFill ?? 100;
+  document.body.style.setProperty('--global-tile-fill', String(Math.max(0, Math.min(100, fill)) / 100));
+  document.body.classList.toggle('no-shadows', d.noShadows === true);
   if (langChanged) { buildLayout(); renderApproval(); }
   renderRulesBtn();
   if (PREVIEW || !bridge) return;
@@ -3765,6 +4047,8 @@ export function setOnline(on) {
   if (on && changed) unreachableSince = 0;
   online = on;
   reconcileUnreachableNight();
+  if (!on && changed) invalidateMediaFlight();
+  if (on && changed) watchMedia(true);
   if (changed) emit('state');
 }
 
@@ -3847,11 +4131,11 @@ export const idle = () => appPaused || document.hidden;
 window.onAppPause = (paused) => {
   const was = idle();
   appPaused = !!paused;
-  if (appPaused) { clearActiveInput(); setTorch(false); }
+  if (appPaused) { clearActiveInput(); setTorch(false); invalidateMediaFlight(); }
   if (was && !idle()) wokeUp();
 };
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) clearActiveInput();
+  if (document.hidden) { clearActiveInput(); invalidateMediaFlight(); }
   else if (!appPaused) wokeUp();
 });
 // what the paused panel skipped is fetched at once, not at the next interval
@@ -3905,6 +4189,8 @@ function applyEInk(enabled) {
   if (fastTimer !== null && enabled === eInk) return;
   eInk = enabled;
   document.body.classList.toggle('e-ink', enabled);
+  // on <html> too: the terminal theme's scanlines are drawn there and leave out on e-ink
+  document.documentElement.classList.toggle('e-ink', enabled);
   if (enabled) {
     beatN = 0;
     document.documentElement.classList.remove('beat-2', 'beat-3', 'beat-4');
@@ -3944,7 +4230,7 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden && lastHour12 !== null && hour12() !== lastHour12) {
     buildLayout();
     renderRulesBtn();
-    $('nClock').textContent = fmtNightClock(new Date());
+    showNightClock(new Date());
   }
 });
 // the phone's song at once: with the computer off no state frame comes to ask for it, and the push from onResume runs before this

@@ -32,6 +32,7 @@ import android.view.Gravity
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.Surface
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
@@ -81,7 +82,7 @@ class MainActivity : Activity(), SensorEventListener {
         })
     }
     // Set first in onDestroy: dictation and stream callbacks already queued on the UI thread then skip the destroyed WebView.
-    private var destroyed = false
+    @Volatile private var destroyed = false
     private val dictation by lazy { Dictation(this) { script -> if (!destroyed) web.evaluateJavascript(script, null) } }
     private lateinit var link: AgentLink
     private lateinit var stream: AgentStream
@@ -102,7 +103,32 @@ class MainActivity : Activity(), SensorEventListener {
             // calls are still guarded by the key only the panel receives.
             .setHttpAllowed(true)
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
+            // Keep phone app icons on the panel's existing local HTTP origin.
+            .addPathHandler("/phoneicons/", PhoneApps.IconHandler(PhoneApps.iconDir(this)))
             .build()
+    }
+
+    /**
+     * The apps of the phone for a bridge call, or null once the activity is destroyed. A call that made the instance
+     * while onDestroy ran (and so found it not yet made) closes it here, so its package receiver never outlives the panel.
+     */
+    private fun livePhoneApps(): PhoneApps? {
+        if (destroyed) return null
+        val apps = phoneApps
+        if (destroyed) { apps.close(); return null }
+        return apps
+    }
+
+    /** The phone's own apps, icons and restricted launcher entry point; made when a widget first asks for the list. */
+    private val phoneAppsLazy = lazy {
+        PhoneApps(this) { runOnUiThread { if (!destroyed) web.evaluateJavascript("window.dispatchEvent(new Event('phoneapps'))", null) } }
+    }
+    private val phoneApps by phoneAppsLazy
+
+    /** The app's own update over the paired link (#1274); made when the panel's update notice is first tapped. */
+    private val appUpdateLazy = lazy {
+        AppUpdate.onState = { state -> runOnUiThread { if (!destroyed) web.evaluateJavascript("window.onAppUpdate && window.onAppUpdate(${JSONObject.quote(state)})", null) } }
+        AppUpdate(this, link)
     }
 
 
@@ -437,6 +463,12 @@ class MainActivity : Activity(), SensorEventListener {
         // once per process, not per activity, on a thread of its own: this activity's executor may be shut down before it runs
         if (lastRunLogged.compareAndSet(false, true)) Thread({ logLastRun() }, "fd-last-run").apply { isDaemon = true }.start()
         fdChecks.scheduleWithFixedDelay({ checkFds() }, 1, 1, TimeUnit.MINUTES)
+        // #1291: a main thread that stops answering puts where it (and the page's JavaBridge thread) is stuck in the log.
+        // Its clock is uptime, which stops while the phone sleeps: a nap is not a stall.
+        val watchdog = MainThreadWatchdog(now = { SystemClock.uptimeMillis() }, post = { standbyHandler.post(it) },
+            report = { silent -> logStall(silent) })
+        fdChecks.scheduleWithFixedDelay({ try { watchdog.tick() } catch (_: Throwable) {} },
+            MainThreadWatchdog.TICK_MS, MainThreadWatchdog.TICK_MS, TimeUnit.MILLISECONDS)
         // while the agent can't be reached, the stream asks less and less often, up to every 30 s (#1035): each
         // attempt costs a connection, and the panel's own poll still notices the computer coming back
         stream = AgentStream(link, retryMaxMs = PANEL_STREAM_RETRY_MAX_MS) { event, data ->
@@ -487,6 +519,9 @@ class MainActivity : Activity(), SensorEventListener {
                 val url = request.url
                 if (url.host == ASSET_HOST && url.path?.startsWith("/agent/") == true)
                     return if (fromPanel(request)) proxy(request) else FORBIDDEN()
+                // Require the panel header so sandboxed frames cannot probe installed apps through image loads.
+                if (url.host == ASSET_HOST && url.path?.startsWith("/phoneicons/") == true &&
+                    (request.method != "GET" || !fromPanel(request))) return FORBIDDEN()
                 val r = assetLoader.shouldInterceptRequest(url)
                 // the panel is made of ES modules, which need a JavaScript MIME type
                 if (r != null && url.path?.endsWith(".js") == true) r.mimeType = "text/javascript"
@@ -749,11 +784,13 @@ class MainActivity : Activity(), SensorEventListener {
         return super.dispatchGenericMotionEvent(event)
     }
 
-    /** Volume up / down flip to the previous / next page (unless turned off in the settings). */
+    /**
+     * Volume up / down flip to the previous / next page (unless turned off in the settings), swapped when the panel has
+     * turned over with the phone (#1319), so the key on the left still goes back.
+     */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val key = when (event.keyCode) {
-            KeyEvent.KEYCODE_VOLUME_UP -> "prev"
-            KeyEvent.KEYCODE_VOLUME_DOWN -> "next"
+            KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN -> VolumeKeys.page(event.keyCode, displayRotation())
             else -> null
         }
         if (key == null || !volumeKeysFlipPages || !hasWeb) return super.dispatchKeyEvent(event)
@@ -761,6 +798,11 @@ class MainActivity : Activity(), SensorEventListener {
             web.evaluateJavascript("window.onAndroidKey && window.onAndroidKey('$key')", null)
         return true
     }
+
+    /** The display's rotation now, read on each key press so it follows the panel when it flips. */
+    private fun displayRotation(): Int =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) display?.rotation ?: Surface.ROTATION_0
+        else @Suppress("DEPRECATION") windowManager.defaultDisplay.rotation
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
@@ -775,6 +817,16 @@ class MainActivity : Activity(), SensorEventListener {
             val counts = FdCensus.take()
             panelPreferences.edit().putString(FD_CENSUS_KEY, "${System.currentTimeMillis()} ${FdCensus.summary(counts)}").apply()
             fdWatch.check(counts)?.let { Log.w("PhoneBox", "open file descriptors: $it") }
+        } catch (_: Throwable) {}
+    }
+
+    /** #1291: the main thread has run nothing for [silentMs]: log its stack, the JavaBridge thread's and the descriptors. */
+    private fun logStall(silentMs: Long) {
+        try {
+            Log.w("PhoneBox", "main thread silent for ${silentMs / 1000} s\n" + MainThreadWatchdog.stack(Looper.getMainLooper().thread))
+            Thread.getAllStackTraces().keys.filter { it.name.startsWith("JavaBridge") }
+                .forEach { Log.w("PhoneBox", "page bridge: " + MainThreadWatchdog.stack(it)) }
+            Log.w("PhoneBox", "open file descriptors: ${FdCensus.summary(FdCensus.take())}")
         } catch (_: Throwable) {}
     }
 
@@ -799,6 +851,7 @@ class MainActivity : Activity(), SensorEventListener {
         ClipboardService.sync(applicationContext) // Phone bridge: starts, stops or reconnects it to match the switch
         if (!hasWeb) return
         resumed = true
+        AppUpdate.onPanelResumed() // back from the installer's dialog (#1274)
         if (standbyMode != "off") {
             standbyHandler.removeCallbacks(standbyTick)
             standbyHandler.post(standbyTick)
@@ -865,6 +918,8 @@ class MainActivity : Activity(), SensorEventListener {
         standbyProbes.shutdownNow()
         fdChecks.shutdownNow()
         dictation.cancel(0)
+        if (phoneAppsLazy.isInitialized()) phoneApps.close()
+        if (appUpdateLazy.isInitialized()) { AppUpdate.onState = null; appUpdateLazy.value.close() }
         sensors?.unregisterListener(this)
         sensorHandler.removeCallbacks(lightFlush)
         stream.stop()
@@ -1321,6 +1376,27 @@ class MainActivity : Activity(), SensorEventListener {
 
         @JavascriptInterface
         fun cancelListening(key: String, id: Int) { if (ok(key) && id > 0) dictation.cancel(id) }
+
+        /**
+         * The phone's launcher apps as [{id, name, iconVersion}], or "null" while the first list is being read (the page
+         * then gets a "phoneapps" event); icons are at /phoneicons/<id>.png. The list never leaves the phone.
+         */
+        @JavascriptInterface
+        fun phoneApps(key: String): String = if (ok(key)) livePhoneApps()?.list() ?: "[]" else "[]"
+
+        /** Start a launcher app by its package name only; [PhoneApps.launch] checks it against a fresh launcher query. */
+        @JavascriptInterface
+        fun launchApp(key: String, pkg: String): Boolean = ok(key) && livePhoneApps()?.launch(pkg) == true
+
+        /**
+         * The status line's update notice on a phone not on USB (#1274): gets the newer app from the agent and hands it
+         * to Android's installer, which asks the user. Takes nothing from the page; states arrive through
+         * window.onAppUpdate(state), see [AppUpdate]. Bridge calls arrive on a WebView thread, so the updater is made and
+         * started on the UI thread, in turn with onDestroy: a teardown can't then miss one made in between and leave its
+         * callback holding this activity. The download itself runs on the updater's own worker.
+         */
+        @JavascriptInterface
+        fun updateApp(key: String) { if (ok(key)) runOnUiThread { if (!destroyed) appUpdateLazy.value.start() } }
     }
 
     companion object {
@@ -1333,7 +1409,7 @@ class MainActivity : Activity(), SensorEventListener {
         private const val PANEL_HEADER = "X-PhoneBox-Panel"
         private const val TIMEOUT_HEADER = "X-PhoneBox-Timeout"
         /** Per process, so a recreated activity neither logs the same marks again nor eats the saved count (#1035). */
-        private val fdWatch = FdCensus.Watch()
+        private val fdWatch = FdCensus.Watch.forSdk(Build.VERSION.SDK_INT)
         private val lastRunLogged = java.util.concurrent.atomic.AtomicBoolean(false)
         /** The panel stream's longest wait between failed attempts (#1035); [AgentStream] starts at 2 s and doubles. */
         const val PANEL_STREAM_RETRY_MAX_MS = 30_000L

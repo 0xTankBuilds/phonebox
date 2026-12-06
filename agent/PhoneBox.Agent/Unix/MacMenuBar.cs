@@ -247,6 +247,14 @@ internal static class MacMenuBar
         using var _ = Process.Start(start);
     }
 
+    /// <summary>The status line: a phone over Wi-Fi counts as connected too, as in the settings (#1161).</summary>
+    internal static string PhoneTitle(string? via) => via switch
+    {
+        null => "Waiting for a phone…",
+        "USB" => "Phone connected",
+        _ => $"Phone connected ({via})",
+    };
+
     /// <summary>The menu: what the agent is doing, and what the user can ask of it.</summary>
     internal static MenuEntry[] Entries(AdbReverse adb, UpdateService updates, IHostApplicationLifetime life, string settingsUrl, string configDir)
     {
@@ -255,7 +263,7 @@ internal static class MacMenuBar
         return
         [
             new("PhoneBox " + AppPaths.Version),
-            new("Waiting for a phone…", DynamicTitle: () => adb.Connected ? "Phone connected" : "Waiting for a phone…"),
+            new("Waiting for a phone…", DynamicTitle: () => PhoneTitle(ApprovalStore.LinkVia(adb.Connected))),
             MenuEntry.Separator,
             new("Open Settings", () => Open(settingsUrl), Key: ","),
             MenuEntry.Separator,

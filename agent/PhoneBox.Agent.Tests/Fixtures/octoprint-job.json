@@ -1,0 +1,25 @@
+{
+  "job": {
+    "averagePrintTime": null,
+    "estimatedPrintTime": 8542.31,
+    "filament": { "tool0": { "length": 6512.4, "volume": 15.66 } },
+    "file": {
+      "date": 1764851230,
+      "display": "Benchy_0.2mm_PLA_2h22m.gcode",
+      "name": "Benchy_0.2mm_PLA_2h22m.gcode",
+      "origin": "local",
+      "path": "boats/Benchy_0.2mm_PLA_2h22m.gcode",
+      "size": 3145728
+    },
+    "lastPrintTime": null,
+    "user": "pi"
+  },
+  "progress": {
+    "completion": 42.7311,
+    "filepos": 1344210,
+    "printTime": 3640,
+    "printTimeLeft": 4890,
+    "printTimeLeftOrigin": "mixed-analysis"
+  },
+  "state": "Printing"
+}

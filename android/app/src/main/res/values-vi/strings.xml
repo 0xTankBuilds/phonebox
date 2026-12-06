@@ -11,7 +11,7 @@
     <!-- %1$s là tên máy tính, %2$s là các địa chỉ của máy đó. -->
     <string name="pair_failed_unreachable">Không kết nối được tới %1$s tại %2$s. Điện thoại và máy tính phải cùng một mạng (hoặc cùng dùng Tailscale), và tường lửa trên máy tính phải cho phép PhoneBox.</string>
     <string name="pair_failed_code">%1$s không chấp nhận mã này: mã chỉ dùng một lần và có hiệu lực 5 phút. Hãy bắt đầu ghép nối lại trên máy tính.</string>
-    <string name="pair_failed_answer">%1$s trả lời mã %2$d.</string>
+    <string name="pair_failed_answer">%1$s đã trả lời %2$d.</string>
     <string name="pair_failed_certificate">Máy tính này có chứng chỉ khác với mã QR. Hãy bắt đầu ghép nối lại.</string>
     <string name="ok">OK</string>
     <string name="webview_failed">Bảng điều khiển không thể chạy trên điện thoại này: Android không khởi động được WebView. Một số điện thoại Android 5 không chạy được các phiên bản WebView mà PhoneBox cần.</string>
@@ -30,14 +30,14 @@
     <string name="bridge_send_unreachable">Không thể kết nối với Mac</string>
     <string name="bridge_send_nothing">Không có gì để gửi: bộ nhớ tạm trống hoặc riêng tư</string>
     <string name="bridge_send_too_large">Quá dài để gửi (giới hạn 64 KiB)</string>
-    <string name="bridge_state_unsupported">Máy tính này không thể chia sẻ bộ nhớ tạm: cầu nối điện thoại cần tác nhân PhoneBox trên máy Mac</string>
+    <string name="bridge_state_unsupported">Máy tính này không thể chia sẻ bộ nhớ tạm: Cầu nối điện thoại cần PhoneBox Agent trên máy Mac</string>
     <string name="bridge_state_stopped">Android đã dừng. Hãy mở lại màn hình này, hoặc khởi động lại PhoneBox, để kết nối lại</string>
     <string name="bridge_confirm_title">Gửi văn bản này tới bộ nhớ tạm của Mac?</string>
     <string name="bridge_confirm_more">Còn văn bản phía sau không được hiển thị (ký tự: %1$s, dòng: %2$s).</string>
     <string name="bridge_pair_again">Mac không còn nhận ra điện thoại này: hãy nối USB một lần hoặc ghép nối lại.</string>
     <string name="bridge_send_unknown">Không có phản hồi từ Mac: văn bản có thể đã tới. Hãy kiểm tra trên Mac trước khi gửi lại.</string>
     <string name="bridge_notifications_switch">Hiện thông báo trên Mac</string>
-    <string name="bridge_notifications_help">Cuộc gọi, tin nhắn và thông báo ứng dụng hiển thị trên Mac cùng với nội dung. Chọn từng ứng dụng hoặc bật Tất cả ứng dụng. Hãy bật cả thông báo điện thoại trong phần cài đặt cầu nối trên Mac.</string>
+    <string name="bridge_notifications_help">Cuộc gọi, tin nhắn và thông báo ứng dụng hiển thị trên Mac cùng với nội dung. Chọn từng ứng dụng hoặc bật Tất cả ứng dụng. Hãy bật cả thông báo điện thoại trong phần cài đặt Cầu nối điện thoại trên Mac.</string>
     <string name="bridge_media_switch">Hiện nhạc của điện thoại trong Đang phát</string>
     <string name="bridge_media_help">Bài hát đang phát trên điện thoại này hiện trong tiện ích Đang phát khi máy tính không phát gì, và các nút của tiện ích điều khiển nó. Nó không bao giờ rời khỏi điện thoại. Cần quyền truy cập thông báo.</string>
     <string name="bridge_access_missing">Chưa cho phép truy cập thông báo. PhoneBox cần quyền này để xem thông báo của bạn.</string>
@@ -51,6 +51,6 @@
     <string name="bridge_last_ok">Thông báo gần nhất đã tới Mac</string>
     <string name="bridge_last_off">Thông báo gần nhất: công tắc thông báo của Mac đang tắt</string>
     <string name="bridge_last_failed">Thông báo gần nhất không tới được Mac; nó được giữ hai phút</string>
-    <string name="bridge_access_idle">Đã cho phép truy cập thông báo, nhưng Android chưa khởi động bộ lắng nghe. Hãy mở lại màn hình này hoặc kiểm tra cài đặt pin của PhoneBox.</string>
+    <string name="bridge_access_idle">Đã cho phép truy cập thông báo, nhưng Android chưa khởi động trình lắng nghe. Hãy mở lại màn hình này hoặc kiểm tra cài đặt pin của PhoneBox.</string>
     <string name="no_clock_app">Không tìm thấy ứng dụng đồng hồ</string>
 </resources>

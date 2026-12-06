@@ -8,7 +8,121 @@
   'use strict';
 
   var HANDLER = 'phoneboxProxy';
+  var NATIVE_HANDLER = 'phoneboxNative';
   var originalFetch = window.fetch ? window.fetch.bind(window) : null;
+  var bridgeState = window.__phoneboxBridgeState || {};
+
+  function bridgeAllowed(key) {
+    return window.__phoneboxIOS === true && key === window.__phoneboxBridgeKey;
+  }
+
+  function nativeMessage(method, values) {
+    try {
+      var handlers = window.webkit && window.webkit.messageHandlers;
+      var handler = handlers && handlers[NATIVE_HANDLER];
+      if (handler) {
+        Promise.resolve(handler.postMessage(Object.assign({
+          key: window.__phoneboxBridgeKey || '',
+          method: method
+        }, values || {}))).catch(function () {});
+      }
+    } catch (_) {}
+  }
+
+  function trackpad(key, type, dx, dy, delta) {
+    var allowed = ['move', 'click', 'rightClick', 'mousedown', 'mouseup', 'scroll', 'hscroll',
+      'swipe3up', 'swipe3down', 'swipe3left', 'swipe3right', 'swipe4up', 'swipe4down',
+      'swipe4left', 'swipe4right', 'spread', 'pinch'];
+    if (!bridgeAllowed(key) || allowed.indexOf(type) < 0) return;
+    var message = {
+      type: type,
+      dx: trackpadValue(dx),
+      dy: trackpadValue(dy),
+      delta: trackpadValue(delta)
+    };
+    var last = trackpadQueue.length ? trackpadQueue[trackpadQueue.length - 1] : null;
+    if (trackpadBusy && last && last.type === type && (type === 'move' || type === 'scroll')) {
+      var combined = {
+        type: type,
+        dx: last.dx + message.dx,
+        dy: last.dy + message.dy,
+        delta: last.delta + message.delta
+      };
+      trackpadQueue.splice(trackpadQueue.length - 1, 1);
+      trackpadQueue.push(combined);
+    } else {
+      trackpadQueue.push(message);
+    }
+    drainTrackpad();
+  }
+
+  // Keep a single input sample from creating unbounded deferred requests.
+  var MAX_TRACKPAD_SAMPLE_DELTA = 10000;
+  function trackpadValue(value) {
+    var number = Number(value);
+    if (!Number.isFinite(number)) return 0;
+    return Math.max(-MAX_TRACKPAD_SAMPLE_DELTA, Math.min(MAX_TRACKPAD_SAMPLE_DELTA, number));
+  }
+
+  function trackpadLimit(type) {
+    return type === 'move' ? 500 : (type === 'scroll' || type === 'hscroll' ? 1000 : 0);
+  }
+
+  function nextTrackpadChunk(remaining, limit) {
+    var chunk = {
+      type: remaining.type,
+      dx: Math.max(-limit, Math.min(limit, remaining.dx)),
+      dy: Math.max(-limit, Math.min(limit, remaining.dy)),
+      delta: Math.max(-limit, Math.min(limit, remaining.delta))
+    };
+    var next = {
+      type: remaining.type,
+      dx: remaining.dx - chunk.dx,
+      dy: remaining.dy - chunk.dy,
+      delta: remaining.delta - chunk.delta
+    };
+    if (next.dx === remaining.dx) next.dx = 0;
+    if (next.dy === remaining.dy) next.dy = 0;
+    if (next.delta === remaining.delta) next.delta = 0;
+    return { chunk: chunk, remaining: next };
+  }
+
+  var trackpadQueue = [];
+  var trackpadBusy = false;
+  function drainTrackpad() {
+    if (trackpadBusy || !trackpadQueue.length) return;
+    trackpadBusy = true;
+    var message = trackpadQueue.shift();
+    var limit = trackpadLimit(message.type);
+    if (limit) {
+      var split = nextTrackpadChunk(message, limit);
+      message = split.chunk;
+      if (split.remaining.dx !== 0 || split.remaining.dy !== 0 || split.remaining.delta !== 0) {
+        trackpadQueue.unshift(split.remaining);
+      }
+    }
+    window.fetch('/agent/api/trackpad', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-PhoneBox-Panel': '1' },
+      body: JSON.stringify(message),
+      cache: 'no-store'
+    }).catch(function () {}).finally(function () {
+      trackpadBusy = false;
+      drainTrackpad();
+    });
+  }
+
+  if (window.__phoneboxIOS === true && typeof window.Android === 'undefined') {
+    window.Android = {
+      pcs: function (key) { return bridgeAllowed(key) ? JSON.stringify(bridgeState.pcs || []) : '[]'; },
+      selectPc: function (key, id) {
+        if (bridgeAllowed(key) && typeof id === 'string') nativeMessage('selectPc', { id: id });
+      },
+      trackpad: trackpad,
+      version: function (key) { return bridgeAllowed(key) ? String(bridgeState.version || '') : ''; },
+      is24Hour: function (key) { return bridgeAllowed(key) ? bridgeState.is24Hour === true : true; }
+    };
+  }
 
   function bridge() {
     try {

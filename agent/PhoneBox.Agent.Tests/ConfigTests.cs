@@ -338,6 +338,66 @@ public class ConfigTests
         Assert.Equal(50, Load("""{ "display": { "finishSoundVolume": 50 } }""").Display.FinishSoundVolume);
     }
 
+    /// <summary>WorkBuddy's Allow always is a security switch: only a JSON true turns it on, and any other value reads
+    /// as off instead of failing the file (which would keep a previous true in force).</summary>
+    [Theory]
+    [InlineData("true", true)]
+    [InlineData("false", false)]
+    [InlineData("0", false)]
+    [InlineData("1", false)]
+    [InlineData("\"no\"", false)]
+    [InlineData("\"true\"", false)]
+    [InlineData("null", false)]
+    [InlineData("[true]", false)]
+    [InlineData("""{"on":true}""", false)]
+    public void WorkBuddyAlwaysAllowIsOnOnlyForTrue(string value, bool expected)
+    {
+        Assert.False(Load("{}").WorkBuddy.AlwaysAllow);
+        var path = Path.Combine(Path.GetTempPath(), $"phonebox-cfg-{Guid.NewGuid():N}.json");
+        try
+        {
+            var store = new ConfigStore(path);
+            Assert.Null(store.Save("""{ "workBuddy": { "alwaysAllow": true, "timeoutSec": 40 } }"""));
+            Assert.True(store.Get().WorkBuddy.AlwaysAllow);
+            // a later hand edit to any other value turns it off, and the rest of the file still counts
+            Assert.Null(store.Save($$"""{ "workBuddy": { "alwaysAllow": {{value}}, "timeoutSec": 41 } }"""));
+            Assert.Equal(expected, store.Get().WorkBuddy.AlwaysAllow);
+            Assert.Equal(41, store.Get().WorkBuddy.TimeoutSec);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Theory]
+    [InlineData("0", false)]
+    [InlineData("1", false)]
+    [InlineData("\"yes\"", false)]
+    [InlineData("null", false)]
+    [InlineData("[true]", false)]
+    [InlineData("{\"on\":true}", false)]
+    [InlineData("true", true)]
+    public void VibePhoneApprovalsIsOnOnlyForTrue(string value, bool expected)
+    {
+        var config = Load($$$"""{"vibe":{"phoneApprovals":{{{value}}},"timeoutSec":90}}""");
+        Assert.Equal(expected, config.Vibe.PhoneApprovals);
+        Assert.Equal(90, config.Vibe.TimeoutSec); // the rest of the section still loads
+    }
+
+    [Theory]
+    [InlineData("null", 90)]
+    [InlineData("\"soon\"", 90)]
+    [InlineData("{}", 90)]
+    [InlineData("[90]", 90)]
+    [InlineData("90", 90)]
+    [InlineData("120.4", 120)]
+    [InlineData("5", 10)]     // Normalize still clamps to 10–3600
+    [InlineData("9999", 3600)]
+    public void VibeTimeoutSecReadsAs90ForNonNumbers(string value, int expected)
+    {
+        var config = Load($$$"""{"vibe":{"phoneApprovals":true,"timeoutSec":{{{value}}}}}""");
+        Assert.True(config.Vibe.PhoneApprovals);
+        Assert.Equal(expected, config.Vibe.TimeoutSec);
+    }
+
     [Fact]
     public void DisplayApprovalSoundIsOffUntilTurnedOn()
     {
@@ -378,6 +438,75 @@ public class ConfigTests
         Assert.Equal(on, Load($$"""{ "display": { "notifySound": {{value}} } }""").Display.NotifySound);
         var rules = Load($$"""{ "rules": [ { "when": "always", "then": "notify" }, { "when": "always", "then": "notify", "sound": {{value}} } ] }""").Rules;
         Assert.Equal([false, on], rules.Select(r => r.Sound));
+    }
+
+    // #1220: a hand-edited Always allow countdown that is not a number keeps the rest of the file (and its switches) loading
+    [Theory]
+    [InlineData("null", 10)]
+    [InlineData("\"5\"", 10)]
+    [InlineData("{}", 10)]
+    [InlineData("4.6", 5)]
+    [InlineData("-3", 0)]
+    [InlineData("600", 60)]
+    public void WorkBuddyAlwaysCountdownThatIsNotANumberReadsAsTen(string value, int expected)
+    {
+        var c = Load($$"""{ "workBuddy": { "phoneApprovals": true, "alwaysCountdownSec": {{value}} } }""");
+        Assert.Equal(expected, c.WorkBuddy.AlwaysCountdownSec);
+        Assert.True(c.WorkBuddy.PhoneApprovals);
+    }
+
+    // #1210: a tone for each sound; a missing, unknown or non-text value is that sound's own default
+    [Theory]
+    [InlineData("\"bell\"", "bell")]
+    [InlineData("\" Falling \"", "falling")]
+    [InlineData("\"DINGDONG\"", "dingdong")]
+    [InlineData("\"trumpet\"", null)]
+    [InlineData("\"\"", null)]
+    [InlineData("null", null)]
+    [InlineData("3", null)]
+    [InlineData("true", null)]
+    [InlineData("[\"bell\"]", null)]
+    public void SoundTonesSnapToAKnownToneOrTheSoundsOwnDefault(string value, string? expected)
+    {
+        var defaults = Load("{}").Display;
+        Assert.Equal(("rising", "beeps", "beeps"), (defaults.FinishTone, defaults.ApprovalTone, defaults.NotifyTone));
+        var d = Load($$"""{ "display": { "finishTone": {{value}}, "approvalTone": {{value}}, "notifyTone": {{value}} } }""").Display;
+        Assert.Equal((expected ?? "rising", expected ?? "beeps", expected ?? "beeps"), (d.FinishTone, d.ApprovalTone, d.NotifyTone));
+    }
+
+    [Fact]
+    public void SavingAnUnknownToneKeepsTheDefaultAndPreservesOtherSettings()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"phonebox-cfg-{Guid.NewGuid():N}.json");
+        try
+        {
+            var store = new ConfigStore(path);
+            Assert.Null(store.Save("""{ "display": { "finishTone": 7, "approvalTone": "bell", "notifyTone": "nope", "finishSoundVolume": 41 } }"""));
+            var d = store.Get().Display;
+            Assert.Equal(("rising", "bell", "beeps", 41), (d.FinishTone, d.ApprovalTone, d.NotifyTone, d.FinishSoundVolume));
+        }
+        finally { File.Delete(path); }
+    }
+
+    // #1164: how long the finished-session message stays; 0 keeps it until it is tapped
+    [Theory]
+    [InlineData("10", 10)]
+    [InlineData("0", 0)]
+    [InlineData("1", 3)]
+    [InlineData("-5", 3)]
+    [InlineData("300", 30)]
+    [InlineData("7", 10)]
+    [InlineData("4.4", 5)]
+    [InlineData("3.25", 5)]
+    [InlineData("0.25", 3)]
+    [InlineData("-0.25", 3)]
+    [InlineData("null", 3)]
+    [InlineData("\"ten\"", 3)]
+    [InlineData("true", 3)]
+    public void FinishToastTimeIsClampedAndZeroMeansUntilTapped(string value, int expected)
+    {
+        Assert.Equal(3, Load("{}").Display.FinishToastSec);
+        Assert.Equal(expected, Load($$"""{ "display": { "finishToastSec": {{value}} } }""").Display.FinishToastSec);
     }
 
     [Fact]
@@ -1116,6 +1245,38 @@ public class Hour12ConfigTests
     }
 }
 
+public class ControlsSideConfigTests
+{
+    [Theory]
+    [InlineData("{}", "none")]
+    [InlineData("""{"display":{"controlsSide":"left"}}""", "left")]
+    [InlineData("""{"display":{"controlsTop":true,"controlsSide":"right"}}""", "right")]
+    [InlineData("""{"display":{"controlsSide":"top"}}""", "none")]
+    [InlineData("""{"display":{"controlsSide":null}}""", "none")]
+    [InlineData("""{"display":{"controlsSide":0}}""", "none")]
+    [InlineData("""{"display":{"controlsSide":true}}""", "none")]
+    [InlineData("""{"display":{"controlsSide":{"side":"left"}}}""", "none")]
+    [InlineData("""{"display":{"controlsSide":["left"]}}""", "none")]
+    [InlineData("""{"display":{"controlsTop":true,"controlsSide":0}}""", "none")]
+    public void ASideThePanelDoesNotKnowIsSavedAsNone(string inputJson, string side)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"phonebox-controls-{Guid.NewGuid():N}.json");
+        try
+        {
+            File.WriteAllText(path, "{}");
+            var store = new ConfigStore(path);
+            Assert.Null(store.Save(inputJson));
+            Assert.Equal(side, store.Get().Display.ControlsSide);
+            // a value the panel does not know must not stop the rest of the file from loading
+            Assert.Equal(inputJson.Contains("\"controlsTop\":true"), store.Get().Display.ControlsTop);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+}
+
 public class PageBarConfigTests
 {
     [Theory]
@@ -1165,6 +1326,8 @@ public class DisplayThemeConfigTests
     [Theory]
     [InlineData("""{"display":{"theme":"white"}}""", "white")]
     [InlineData("""{"display":{"theme":"graphite"}}""", "graphite")]
+    [InlineData("""{"display":{"theme":"instrument"}}""", "instrument")]
+    [InlineData("""{"display":{"theme":"terminal"}}""", "terminal")]
     [InlineData("""{"display":{"theme":"unknown"}}""", "default")]
     public void NormalizesThemeOnSave(string input, string expected) =>
         Assert.Equal(expected, SavedDisplay(input).Theme);
@@ -1203,6 +1366,7 @@ public class SharedProvidersConfigTests
 
     [Theory]
     [InlineData("""["claude","bogus","grok"]""", new[] { "claude", "grok" })] // unknown ids are dropped
+    [InlineData("""["opencode","ollama"]""", new[] { "opencode", "ollama" })] // OpenCode through CodexBar (#1295)
     [InlineData("""["codex","codex","claude","codex"]""", new[] { "codex", "claude" })] // duplicates are removed
     [InlineData("null", new string[0])] // null becomes an empty list
     [InlineData("[]", new string[0])] // an empty list stays empty
@@ -1272,5 +1436,48 @@ public class SharedProvidersConfigTests
         Assert.Null(quotas.Opt("providers"));
         Assert.False(c.ShowGrokQuota());
         Assert.False(c.ShowAntigravityQuota());
+    }
+}
+
+/// <summary>Which adb devices the agent sets up and updates (#1213): USB phones as before, network devices only by an exact pick.</summary>
+public sealed class DeviceChoiceTests
+{
+    private static AgentConfig With(string? serial, params string[] ignored) => new() { DeviceSerial = serial, IgnoredDeviceSerials = ignored };
+
+    [Theory]
+    [InlineData("192.168.1.20:41000", true)]
+    [InlineData("[fd00::7]:5555", true)]
+    [InlineData("vsock:3:5555", true)]
+    [InlineData("adb-R58M12345-AbCdEf._adb-tls-connect._tcp", true)]
+    [InlineData("adb-R58M12345-AbCdEf._adb._tcp", true)]
+    [InlineData("R58M12345XY", false)]
+    [InlineData("0123456789ABCDEF", false)]
+    [InlineData("emulator-5554", false)]
+    public void NetworkSerialsAreTold(string serial, bool network) => Assert.Equal(network, AgentConfig.IsNetworkSerial(serial));
+
+    [Theory]
+    [InlineData("192.168.1.20:41000")]
+    [InlineData("adb-R58M12345-AbCdEf._adb-tls-connect._tcp")]
+    public void ANetworkDeviceIsUsedOnlyWhenPhoneToUseNamesExactlyIt(string network)
+    {
+        Assert.False(With(null).UsesUsbDevice(network));
+        Assert.False(With("").UsesUsbDevice(network));
+        Assert.False(With("R58M12345XY").UsesUsbDevice(network));
+        Assert.False(With(null, "R58M12345XY").UsesUsbDevice(network)); // the same phone, ignored under its USB serial
+        Assert.False(With(network.Replace("41000", "41001").Replace("AbCdEf", "ZzZzZz")).UsesUsbDevice(network)); // a new port or name
+        Assert.False(With(network + " ").UsesUsbDevice(network));
+        Assert.True(With(network).UsesUsbDevice(network));
+        Assert.False(With(network, network).UsesUsbDevice(network)); // ignored wins
+    }
+
+    [Fact]
+    public void UsbPhonesAreUsedAsBefore()
+    {
+        Assert.True(With(null).UsesUsbDevice("R58M12345XY"));
+        Assert.True(With("").UsesUsbDevice("R58M12345XY"));
+        Assert.True(With("R58M12345XY").UsesUsbDevice("R58M12345XY"));
+        Assert.False(With("OTHER").UsesUsbDevice("R58M12345XY"));
+        Assert.False(With(null, "R58M12345XY").UsesUsbDevice("R58M12345XY"));
+        Assert.False(With("192.168.1.20:41000").UsesUsbDevice("R58M12345XY"));
     }
 }

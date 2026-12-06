@@ -33,6 +33,7 @@ public sealed record QuotaProvider(string Id, string Name, string Plan, IReadOnl
 ///  - Antigravity: a running local server, or the signed-in agy CLI's structured /usage command.
 ///  - Grok: cli-chat-proxy.grok.com with the bearer from ~/.grok/auth.json (GROK_HOME overrides that folder).
 ///    The token is only read and never refreshed; the Grok CLI refreshes it itself.
+///  - Ollama: ollama.com/api/balance with the API key in OLLAMA_API_KEY, only while a page shows Ollama quotas.
 /// </summary>
 public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonitor> log) : BackgroundService
 {
@@ -89,17 +90,36 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
     }
 
     /// <summary>
-    /// Reads Claude Code's macOS Keychain item; null uses the `security` tool, and only for the default credentials path
-    /// on macOS. Tests give a reader of their own so nothing here touches the real Keychain.
+    /// Reads Claude Code's macOS Keychain item; null uses the `security` tool on macOS, for the default credentials path or
+    /// a folder with its own <see cref="KeychainService"/>. Tests give a reader of their own so nothing here touches the
+    /// real Keychain.
     /// </summary>
     internal Func<string?>? ReadKeychain { get; init; }
+
+    /// <summary>
+    /// The Keychain item of another Claude Code folder (an extra account, #1189); null means the default folder's
+    /// "Claude Code-credentials", read only for the default credentials path.
+    /// </summary>
+    internal string? KeychainService { get; init; }
+
+    /// <summary>
+    /// The Keychain item Claude Code uses on macOS for a CLAUDE_CONFIG_DIR other than ~/.claude: "Claude Code-credentials-"
+    /// and the first 8 hex digits of the SHA-256 of the folder's full path, without a trailing slash (#1189).
+    /// </summary>
+    internal static string KeychainServiceFor(string configDir)
+    {
+        var dir = configDir.Length > 1 ? configDir.TrimEnd('/') : configDir;
+        var hash = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(dir)));
+        return "Claude Code-credentials-" + hash[..8];
+    }
 
     private Func<string?>? KeychainReader()
     {
         if (ReadKeychain is not null) return ReadKeychain;
 #if !WINDOWS
-        if (OperatingSystem.IsMacOS() && CredentialsPath == DefaultCredentialsPath)
-            return () => Sh.Run("security", "find-generic-password", "-s", "Claude Code-credentials", "-w")?.Trim();
+        var service = KeychainService ?? (CredentialsPath == DefaultCredentialsPath ? "Claude Code-credentials" : null);
+        if (OperatingSystem.IsMacOS() && service is not null)
+            return () => Sh.Run("security", "find-generic-password", "-s", service, "-w")?.Trim();
 #endif
         return null;
     }
@@ -237,11 +257,13 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
     private volatile QuotaOverview? _overview;
 
     /// <summary>Seeds quota state in unit tests without running background loops.</summary>
-    internal void SetStateForTest(QuotaProvider? claude = null, IReadOnlyList<QuotaProvider>? external = null, QuotaProvider? grok = null)
+    internal void SetStateForTest(QuotaProvider? claude = null, IReadOnlyList<QuotaProvider>? external = null, QuotaProvider? grok = null,
+        QuotaProvider? ollama = null)
     {
         _claude = claude;
         if (external is not null) _external = external;
         if (grok is not null) _grok = grok;
+        if (ollama is not null) _ollama = ollama;
     }
 
     public IReadOnlyList<QuotaProvider> Snapshot() => Snapshot(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
@@ -261,17 +283,19 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
     internal IReadOnlyList<QuotaProvider> Snapshot(long now)
     {
         var external = _external;
-        var core = new[] { "claude", "codex", "antigravity", "grok" }
+        var core = new[] { "claude", "codex", "antigravity", "grok", "ollama" }
             .Select(id => id switch
             {
                 "codex" => CodexSnapshot(now, external.FirstOrDefault(p => p.Id == id)),
                 "claude" => CodexBar.Select(_claude, external.FirstOrDefault(p => p.Id == id), now),
                 "grok" => GrokSelect(_grok, external.FirstOrDefault(p => p.Id == id), now),
+                // the same rule as Grok: a purchased-only reading (a balance, no limits) is a good reading
+                "ollama" => GrokSelect(_ollama, external.FirstOrDefault(p => p.Id == id), now),
                 _ => CodexBar.Select(_antigravity, external.FirstOrDefault(p => p.Id == id), now),
             })
             .OfType<QuotaProvider>();
         var extra = external
-            .Where(p => p.Id is not ("claude" or "codex" or "antigravity" or "grok"))
+            .Where(p => p.Id is not ("claude" or "codex" or "antigravity" or "grok" or "ollama"))
             .Select(p => CodexBar.Select(null, p, now))
             .OfType<QuotaProvider>();
         return core.Concat(_extraClaudeView).Concat(extra).Select(p => Rolled(p, now)).ToList();
@@ -500,7 +524,7 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
                 catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
                 catch (Exception ex)
                 {
-                    log.LogWarning("antigravity quota: {Msg}", ex.Message); // never end the loop for Claude, Codex and Grok
+                    log.LogWarning("antigravity quota: {Msg}", ex.Message); // never end the loop for Claude, Codex, Grok and Ollama
                     _nextAntigravity = Environment.TickCount64 + 30_000;
                 }
             }
@@ -511,10 +535,13 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
                 await ExtraClaudeTickAsync(config?.Get().Claude.ExtraCredentialDirs ?? [], DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), ct);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
-            catch (Exception ex) { log.LogWarning("claude quota: {Msg}", ex.Message); } // never end the loop for Codex, Antigravity and Grok
+            catch (Exception ex) { log.LogWarning("claude quota: {Msg}", ex.Message); } // never end the loop for Codex, Antigravity, Grok and Ollama
             try { await GrokTickAsync(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), ct); }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
             catch (Exception ex) { log.LogWarning("grok quota: {Msg}", ex.Message); }
+            try { await OllamaTickAsync(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), ct); }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
+            catch (Exception ex) { log.LogWarning("ollama quota: {Msg}", ex.Message); }
             // Zero when the CodexBar deadline has already passed (do not sleep another 30 s); otherwise min(30 s, remaining).
             var untilCodex = Math.Max(0L, _nextCodexBar - Environment.TickCount64);
             var wait = TimeSpan.FromMilliseconds(Math.Min(30_000L, untilCodex));
@@ -729,12 +756,18 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
             // one reader, schedule and cache per folder however it is spelled, so an equivalent edit keeps a Retry-After
             var key = d.Key();
             keep.Add(key);
-            if (!_extraClaude.TryGetValue(key, out var m))
+            var dir = Path.GetFullPath(d.FullPath());
+            // on macOS Claude Code keeps this folder's sign-in in its own Keychain item, not in the file (#1189); the
+            // item is named by the path as spelled, so a spelling the key folds together still needs its own reader
+            var service = OperatingSystem.IsMacOS() ? KeychainServiceFor(dir) : null;
+            if (!_extraClaude.TryGetValue(key, out var m) || m.KeychainService != service)
             {
                 // the cache file is named by a hash so the folder path itself is never written next to the readings
                 _extraClaude[key] = m = new QuotaMonitor(log)
                 {
-                    CredentialsPath = Path.Combine(Path.GetFullPath(d.FullPath()), ".credentials.json"),
+                    CredentialsPath = Path.Combine(dir, ".credentials.json"),
+                    KeychainService = service,
+                    ReadKeychain = ReadKeychain is null ? null : () => null, // a test's monitor never reaches the real Keychain
                     ClaudeCachePath = Path.Combine(Path.GetDirectoryName(ClaudeCachePath)!, $"claude-quota-{Fingerprint(key)}.json"),
                     HttpHandler = HttpHandler,
                 };

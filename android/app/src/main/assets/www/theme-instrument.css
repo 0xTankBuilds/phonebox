@@ -1,0 +1,190 @@
+/* Instrument theme (Settings › Display › Theme): the panel as a piece of desk equipment rather than a screen.
+   Warm graphite surfaces, cream ink, one signal orange for what needs attention, condensed type for labels and
+   readings, and no glow anywhere. The selectors sit on <html> because widgets read the metric colours with
+   getComputedStyle(document.documentElement), so a theme on <body> would not reach their charts.
+   This file targets Chromium 83 like the rest of the panel: no :is(), color-mix(), inset or container units without
+   a fallback. */
+
+html[data-theme="instrument"] {
+  --bg: #161512;
+  --card-rgb: 30, 28, 24;
+  --card-alpha: 1;
+  --card-hi: #26241f;
+  --line: rgba(236, 230, 216, 0.1);
+  --text: #ece6d8;
+  --muted: #a39b8b;
+  --dim: #6e675b;
+  /* the metric colours stay apart from each other but read as inks on paper, not as light */
+  --cpu: #e6dfcf;
+  --gpu: #c9b27c;
+  --ram: #9fb4a6;
+  --net: #d79a6a;
+  --up: #8fa5b9;
+  --ok: #95b981;
+  --err: #ff5b36;
+  --signal: #ff6a2b;
+  --ins-font: "Roboto Condensed", "sans-serif-condensed", "Arial Narrow", "Liberation Sans Narrow", Roboto, sans-serif;
+  /* a gauge settles like a needle: a short overshoot, then rest */
+  --ins-settle: cubic-bezier(.3, 1.35, .6, 1);
+}
+
+/* the ambient glow behind the pages is the most "screen" thing about the default look: not drawn here */
+html[data-theme="instrument"] body::before { display: none; }
+
+html[data-theme="instrument"] .card {
+  background: var(--tile-card, var(--card));
+  border-color: var(--line);
+  border-radius: 10px;
+  border-radius: clamp(6px, 4cqmin, 12px);
+  /* a printed panel edge: light from above, a hairline shadow below */
+  box-shadow: inset 0 1px 0 rgba(236, 230, 216, 0.04), 0 1px 0 rgba(0, 0, 0, 0.35);
+}
+
+/* ---------- type: labels are engraved legends, not tracked neon caps ---------- */
+html[data-theme="instrument"] .clock,
+html[data-theme="instrument"] .t-val b,
+html[data-theme="instrument"] .s-main b,
+html[data-theme="instrument"] .g-val,
+html[data-theme="instrument"] .w-title,
+html[data-theme="instrument"] .t-label,
+html[data-theme="instrument"] .s-label,
+html[data-theme="instrument"] .g-label,
+html[data-theme="instrument"] .m-app,
+html[data-theme="instrument"] .cd-l,
+html[data-theme="instrument"] .an-l,
+html[data-theme="instrument"] .gh-sec,
+html[data-theme="instrument"] .ag-day,
+html[data-theme="instrument"] .ac-title,
+html[data-theme="instrument"] .conv-h,
+html[data-theme="instrument"] .conv-who,
+html[data-theme="instrument"] .dc-kind,
+html[data-theme="instrument"] .dcf-cap,
+html[data-theme="instrument"] .wc-n,
+html[data-theme="instrument"] .session-cell span,
+html[data-theme="instrument"] .nu-when {
+  font-family: var(--ins-font);
+}
+
+html[data-theme="instrument"] .w-title,
+html[data-theme="instrument"] .t-label,
+html[data-theme="instrument"] .s-label,
+html[data-theme="instrument"] .g-label,
+html[data-theme="instrument"] .m-app,
+html[data-theme="instrument"] .cd-l,
+html[data-theme="instrument"] .an-l,
+html[data-theme="instrument"] .gh-sec,
+html[data-theme="instrument"] .ag-day,
+html[data-theme="instrument"] .ac-title,
+html[data-theme="instrument"] .conv-h,
+html[data-theme="instrument"] .conv-who,
+html[data-theme="instrument"] .dc-kind,
+html[data-theme="instrument"] .dcf-cap,
+html[data-theme="instrument"] .wc-n,
+html[data-theme="instrument"] .session-cell span {
+  text-transform: none;
+  letter-spacing: .01em;
+  font-weight: 500;
+  color: var(--muted);
+}
+html[data-theme="instrument"] .w-title,
+html[data-theme="instrument"] .t-label,
+html[data-theme="instrument"] .s-label { font-size: 12px; }
+
+/* the metric's colour moves from the whole label to a small legend mark in front of it, like the swatch beside a
+   trace on a chart recorder */
+html[data-theme="instrument"] .t-label::before,
+html[data-theme="instrument"] .s-label::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-inline-end: 6px;
+  vertical-align: .08em;
+  border-radius: 1px;
+  background: var(--c, var(--dim));
+}
+html[data-theme="instrument"] .g-label { color: var(--text); }
+html[data-theme="instrument"] .m-app { color: var(--muted); }
+
+/* readings: condensed, upright, set tight; the unit sits low and quiet */
+html[data-theme="instrument"] .clock { font-weight: 300; letter-spacing: -0.02em; }
+html[data-theme="instrument"] .t-val b,
+html[data-theme="instrument"] .s-main b { font-weight: 400; letter-spacing: -0.01em; }
+html[data-theme="instrument"] .g-val { font-weight: 400; letter-spacing: 0; }
+html[data-theme="instrument"] .t-val small,
+html[data-theme="instrument"] .s-main small,
+html[data-theme="instrument"] .g-val small { color: var(--dim); }
+
+/* ---------- metric tiles and charts ---------- */
+html[data-theme="instrument"] .w-stat .t-val,
+html[data-theme="instrument"] .w-stat .t-sub { text-shadow: none; }
+/* the trace stays legible behind the number without washing over it */
+html[data-theme="instrument"] .w-stat canvas { opacity: .38; }
+
+/* ---------- dials: no halo, a flat track, and a needle-like settle ---------- */
+html[data-theme="instrument"] .g-dial .bg,
+html[data-theme="instrument"] .q-dial .bg { stroke: rgba(236, 230, 216, 0.08); }
+html[data-theme="instrument"] .g-dial .fg,
+html[data-theme="instrument"] .q-dial .fg {
+  filter: none;
+  stroke-linecap: butt;
+  transition: stroke-dashoffset .7s var(--ins-settle);
+}
+html[data-theme="instrument"] .q-dial .pace { stroke: var(--text); }
+
+/* ---------- indicator lamps: lit or dark, never a halo ---------- */
+html[data-theme="instrument"] .dot.on,
+html[data-theme="instrument"] .sess.busy .st,
+html[data-theme="instrument"] .sess.shell .st,
+html[data-theme="instrument"] .sess.waiting .st,
+html[data-theme="instrument"] .key.toggle.on::before,
+html[data-theme="instrument"] .st-row.state-1 .st-dot,
+html[data-theme="instrument"] .st-event .st-dot.state-1,
+html[data-theme="instrument"] .dk-row.ok .dk-dot,
+html[data-theme="instrument"] .ru-row.on .ru-dot,
+html[data-theme="instrument"] .obs-pill.on .obs-led,
+html[data-theme="instrument"] .w-onair.on .oa-sign { box-shadow: none; }
+html[data-theme="instrument"] .key.k-cover.toggle.on::before { box-shadow: 0 0 0 2px rgba(0, 0, 0, .55); }
+html[data-theme="instrument"].beat-4 .obs-pill.on .obs-led,
+html[data-theme="instrument"].beat-4 .w-onair.on .oa-sign { box-shadow: none; }
+/* the beat that used to swell the glow now dims the lamp for a step, like a relay ticking (main.js drives it, no
+   CSS animation runs) */
+html[data-theme="instrument"].beat-4 .obs-pill.on .obs-led { opacity: .45; }
+html[data-theme="instrument"] .sess.busy .st { background: var(--signal); }
+html[data-theme="instrument"] .sess.shell .st { background: var(--up); }
+html[data-theme="instrument"] .sess.waiting .st { background: var(--err); }
+html[data-theme="instrument"] .sess.waiting { border-color: rgba(255, 91, 54, .5); background: rgba(255, 91, 54, .08); }
+html[data-theme="instrument"] .sess { border-radius: 6px; }
+html[data-theme="instrument"] .dot.on { background: var(--ok); }
+html[data-theme="instrument"] .sa-sun,
+html[data-theme="instrument"] .mo-lit { filter: none; }
+
+html[data-theme="instrument"] .status .smini { color: var(--err); }
+html[data-theme="instrument"] .status .upd { color: var(--up); }
+html[data-theme="instrument"] .ov-tile.on { border-color: var(--signal); box-shadow: none; }
+
+/* ---------- keys: a plain key cap, the shortcut's colour as a strip along its lower edge; pressing moves it down
+   instead of flashing it ---------- */
+html[data-theme="instrument"] .key {
+  border-radius: 8px;
+  background: var(--card-hi);
+  border: 1px solid var(--line);
+  box-shadow: inset 0 -3px 0 var(--k, var(--dim)), 0 1px 0 rgba(0, 0, 0, .4);
+  padding-bottom: 3px; /* the strip is drawn inside the key: keep the label off it */
+  transition: transform .08s cubic-bezier(.2, 0, 0, 1), box-shadow .08s cubic-bezier(.2, 0, 0, 1);
+}
+html[data-theme="instrument"] .key:active { transform: translateY(1px); filter: none; box-shadow: inset 0 -1px 0 var(--k, var(--dim)); }
+html[data-theme="instrument"] .key .k-label { color: var(--text); font-family: var(--ins-font); }
+html[data-theme="instrument"] .key.k-cover { box-shadow: none; }
+
+/* ---------- page change: a quick cut with a small shift, no blur ---------- */
+html[data-theme="instrument"] #pager { transition: opacity .18s cubic-bezier(.2, 0, 0, 1), transform .18s cubic-bezier(.2, 0, 0, 1); }
+html[data-theme="instrument"] #pager.fade { opacity: 0; filter: none; transform: translateX(6px); }
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme="instrument"] .g-dial .fg,
+  html[data-theme="instrument"] .q-dial .fg { transition: none; }
+  html[data-theme="instrument"] #pager { transition: none; }
+  html[data-theme="instrument"] .key { transition: none; }
+  html[data-theme="instrument"] #pager.fade { transform: none; }
+}

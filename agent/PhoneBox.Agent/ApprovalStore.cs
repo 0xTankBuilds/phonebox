@@ -45,6 +45,11 @@ public sealed class ApprovalStore(PushStore events, ILogger<ApprovalStore> log)
 
     public static bool PhoneConnected => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - Interlocked.Read(ref PhoneLastSeen) < 5000;
 
+    /// <summary>How the phone reaches the agent right now: "USB" (adb), "Wi-Fi" (a live stream from the phone in the last
+    /// few seconds, over Wi-Fi or Tailscale), or null when it does not. The settings badge, the tray and the macOS menu bar
+    /// all go by this, so none of them says "waiting for phone" while the panel runs over Wi-Fi (#1161).</summary>
+    public static string? LinkVia(bool usb) => usb ? "USB" : PhoneConnected ? "Wi-Fi" : null;
+
     /// <summary>The requests the phone can still answer; one past its expiry is left out even before it is cleaned up.</summary>
     public IReadOnlyList<Approval> Snapshot()
     {
@@ -61,6 +66,18 @@ public sealed class ApprovalStore(PushStore events, ILogger<ApprovalStore> log)
     /// <summary>Notes in the log why a coding agent's prompt was left to its own window instead of the phone.</summary>
     public void Skipped(string source, string reason) =>
         log.LogInformation("{Source} permission prompt left to the computer: {Reason}", source, reason);
+
+    /// <summary>The audit line for a request allowed without a card because the phone allowed it always before
+    /// (WorkBuddy's Allow always): the tool and the workspace's folder name, never what the request would do.</summary>
+    public void AllowedAlways(string source, string tool, string folder) =>
+        log.LogInformation("{Source} permission prompt allowed without a card: {Tool} in {Folder} was allowed always from the phone", source, tool, folder);
+
+    /// <summary>The audit line for a new Allow always: the tool and the workspace's folder name only.</summary>
+    public void NotRemembered(string source, string tool, string folder) =>
+        log.LogInformation("{Source} permission prompt allowed once: Allow always for {Tool} in {Folder} could not be saved", source, tool, folder);
+
+    public void RememberedAlways(string source, string tool, string folder) =>
+        log.LogInformation("{Source} Allow always remembered: {Tool} in {Folder}", source, tool, folder);
 
     public async Task<string?> AskAsync(Approval a, CancellationToken aborted)
     {

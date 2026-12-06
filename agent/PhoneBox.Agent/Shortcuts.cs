@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Text.Json;
 
 namespace PhoneBox.Agent;
 
@@ -308,11 +309,22 @@ public static class Shortcuts
                             case "clipboard": Clipboard.SetText(WithClipboard(value)); break;
                             case "paste": PasteThroughClipboard(WithClipboard(value)); break;
                             case "wait": Thread.Sleep(Math.Clamp(int.TryParse(value, out var ms) ? ms : 0, 0, 10_000)); break;
+                            case "page":
+                                // switches the phone to a page (an id, a 1-based number, next or prev), like POST /api/goto/{page}.
+                                // "now" skips the touch grace and the gap since the last switch (a tap on the phone may have run
+                                // this macro), never a paused panel, an open sheet or a permission prompt (#1248)
+                                if (value.Length == 0) throw new InvalidOperationException("page: needs a page id, a number, next or prev");
+                                if (push is null) break;
+                                var dir = value.ToLowerInvariant();
+                                push.Emit("goto", dir is "next" or "prev"
+                                    ? JsonSerializer.SerializeToElement(new { step = dir })
+                                    : JsonSerializer.SerializeToElement(new { page = value, countdown = 0, now = true }));
+                                break;
                             case "shortcut":
                                 var other = cfg?.Shortcuts.FirstOrDefault(s => s.Id == value) ?? throw new InvalidOperationException($"no such shortcut: {value}");
                                 if (RunCore(cfg, other, log, push, audio, depth + 1) is { } err) throw new InvalidOperationException(err);
                                 break;
-                            default: throw new InvalidOperationException($"unknown macro step \"{step}\" (use keys:, text:, clipboard:, paste:, wait:, shortcut: or if: … else … endif)");
+                            default: throw new InvalidOperationException($"unknown macro step \"{step}\" (use keys:, text:, clipboard:, paste:, wait:, page:, shortcut: or if: … else … endif)");
                         }
                         Thread.Sleep(40);
                     }

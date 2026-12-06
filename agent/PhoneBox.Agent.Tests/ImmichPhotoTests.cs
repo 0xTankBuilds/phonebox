@@ -57,10 +57,10 @@ public sealed class ImmichPhotoTests : IDisposable
         private static HttpResponseMessage Json(string body) => new(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
     }
 
-    private (PhotoFrame Frame, ConfigStore Store) Frame(HttpMessageHandler fake, bool widget = true, string album = Album, string key = Key, string source = "immich", string url = Server + "/", Func<long>? now = null)
+    private (PhotoFrame Frame, ConfigStore Store) Frame(HttpMessageHandler fake, bool widget = true, string album = Album, string key = Key, string source = "immich", string url = Server + "/", Func<long>? now = null, string options = "{}")
     {
         var path = Path.Combine(_dir, "config.json");
-        var widgets = widget ? """[{"id":"w","type":"photos","x":0,"y":0,"w":6,"h":4}]""" : "[]";
+        var widgets = widget ? $$"""[{"id":"w","type":"photos","x":0,"y":0,"w":6,"h":4,"options":{{options}}}]""" : "[]";
         File.WriteAllText(path, $$"""
             {"photos":{"source":"{{source}}","immichUrl":"{{url}}","immichKey":"{{key}}","immichAlbum":"{{album}}","immichAlbumName":"apple"},
              "pages":[{"id":"p","title":"P","widgets":{{widgets}}}]}
@@ -126,6 +126,35 @@ public sealed class ImmichPhotoTests : IDisposable
         Assert.Null(albums);
         Assert.NotNull(error);
         Assert.Empty(fake.Seen);
+    }
+
+    [Fact]
+    public void TheCaptionIsTheOriginalFileNameWithoutItsExtension()
+    {
+        const string NoName = "aaaaaaaa-0000-0000-0000-000000000009";
+        var fake = new FakeImmich(req => req.RequestUri!.AbsolutePath == "/api/search/metadata"
+            ? new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent($$$"""
+                    {"assets":{"items":[{"id":"{{{A1}}}","type":"IMAGE","originalFileName":"IMG_2041.HEIC"},
+                                        {"id":"{{{A2}}}","type":"IMAGE","originalFileName":"upload/library\\beach.day.jpg"},
+                                        {"id":"{{{NoName}}}","type":"IMAGE"}],"nextPage":null}}
+                    """, Encoding.UTF8, "application/json"),
+            }
+            : new HttpResponseMessage(HttpStatusCode.NotFound));
+        static string Id(string asset) => PhotoFrame.IdOf("immich:" + Album, asset);
+
+        var (frame, _) = Frame(fake, options: """{"filename":true}""");
+        frame.ScanNow();
+        Assert.Equal(3, frame.List().Ids.Count);
+        Assert.Equal("IMG_2041", frame.NameOf(Id(A1), null, "p/w"));
+        Assert.Equal("beach.day", frame.NameOf(Id(A2), null, "p/w")); // a server's name never brings a folder along
+        Assert.Null(frame.NameOf(Id(NoName), null, "p/w"));
+        Assert.Null(frame.NameOf(A1, null, "p/w")); // Immich's own asset id is not a photo id
+
+        var (off, _) = Frame(fake);
+        off.ScanNow();
+        Assert.Null(off.NameOf(Id(A1), null, "p/w"));
     }
 
     [Fact]
