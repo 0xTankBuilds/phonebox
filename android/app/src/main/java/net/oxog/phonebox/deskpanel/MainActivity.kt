@@ -48,6 +48,7 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebChromeClient
 import android.webkit.WebViewClient
+import android.webkit.RenderProcessGoneDetail
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
@@ -477,24 +478,26 @@ class MainActivity : Activity(), SensorEventListener {
             runOnUiThread { if (!destroyed) web.evaluateJavascript(js, null) }
         }
 
-        web = try { WebView(this) } catch (e: Exception) {
+        web = createPanelWebView() ?: run { showWebViewFailure(); return }
+        setContentView(web)
+
+        if (panelPreferences.getBoolean(STORAGE_MOVED, false)) loadPanel() else moveStorage()
+        hideSystemUi()
+        if (savedInstanceState == null) standbyNoteAgentWake(intent)   // not again after a configuration change
+        handlePairingLink(intent)
+    }
+
+    /** Builds the panel's WebView: its settings, the asset loader/proxy client, and the recovery from a dead renderer. */
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun createPanelWebView(): WebView? {
+        val panel = try { WebView(this) } catch (e: Exception) {
             // Some Android 5.1 vendor systems cannot start any WebView update ("Invalid reflection", #385): say so
             // instead of crashing at every launch.
             Log.e("PhoneBox", "WebView failed to start", e)
-            setContentView(TextView(this).apply {
-                text = getString(R.string.webview_failed)
-                setTextColor(0xFFFFFFFF.toInt())
-                setBackgroundColor(0xFF000000.toInt())
-                textSize = 20f
-                gravity = Gravity.CENTER
-                setPadding(48, 48, 48, 48)
-            })
-            return
+            return null
         }
-        web.setBackgroundColor(0xFF000000.toInt())
-        setContentView(web)
-
-        with(web.settings) {
+        panel.setBackgroundColor(0xFF000000.toInt())
+        with(panel.settings) {
             javaScriptEnabled = true
             domStorageEnabled = true
             mediaPlaybackRequiresUserGesture = false
@@ -504,17 +507,17 @@ class MainActivity : Activity(), SensorEventListener {
             // https page that loads http parts
             mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
         }
-        web.isVerticalScrollBarEnabled = false
-        web.isHorizontalScrollBarEnabled = false
-        web.isHapticFeedbackEnabled = false
-        web.webChromeClient = object : WebChromeClient() {
+        panel.isVerticalScrollBarEnabled = false
+        panel.isHorizontalScrollBarEnabled = false
+        panel.isHapticFeedbackEnabled = false
+        panel.webChromeClient = object : WebChromeClient() {
             override fun onConsoleMessage(message: ConsoleMessage): Boolean {
                 if (message.messageLevel() == ConsoleMessage.MessageLevel.ERROR)
                     Log.e("PhoneBoxWeb", "${message.sourceId()}:${message.lineNumber()} ${message.message()}")
                 return true
             }
         }
-        web.webViewClient = object : WebViewClient() {
+        panel.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                 val url = request.url
                 if (url.host == ASSET_HOST && url.path?.startsWith("/agent/") == true)
@@ -541,17 +544,47 @@ class MainActivity : Activity(), SensorEventListener {
             override fun onPageFinished(view: WebView, url: String?) {
                 if (storageMove != 0) moveStorageStep(view, url) else giveKey(view, url)
             }
+
+            // The renderer process is gone (crashed or killed for memory): this WebView cannot be used again, and
+            // returning false would let Android kill the app with it. Replace the view and load the panel again.
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                Log.w("PhoneBox", "panel renderer gone: rebuilding the WebView")
+                recoverPanelWebView(view)
+                return true
+            }
         }
         if (documentStartKey)
-            WebViewCompat.addDocumentStartJavaScript(web, panelBootstrap(), setOf(PANEL_ORIGIN))
-        web.addJavascriptInterface(Bridge(), "Android")
+            WebViewCompat.addDocumentStartJavaScript(panel, panelBootstrap(), setOf(PANEL_ORIGIN))
+        panel.addJavascriptInterface(Bridge(), "Android")
         // Lets you debug the panel from the computer via chrome://inspect.
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
+        return panel
+    }
 
-        if (panelPreferences.getBoolean(STORAGE_MOVED, false)) loadPanel() else moveStorage()
+    /** Says why there is no panel when Android cannot start its WebView at all (#385). */
+    private fun showWebViewFailure() {
+        setContentView(TextView(this).apply {
+            text = getString(R.string.webview_failed)
+            setTextColor(0xFFFFFFFF.toInt())
+            setBackgroundColor(0xFF000000.toInt())
+            textSize = 20f
+            gravity = Gravity.CENTER
+            setPadding(48, 48, 48, 48)
+        })
+    }
+
+    /** A dead renderer leaves its WebView unusable: destroy it, put a fresh one in the window, and load the panel again.
+     *  The page restores its own night screen from storage; immersive mode and the standby screen hold are re-applied. */
+    private fun recoverPanelWebView(gone: WebView) {
+        if (destroyed || isFinishing || isDestroyed || gone !== web) return // a late callback from an old view
+        (gone.parent as? ViewGroup)?.removeView(gone)
+        gone.destroy()
+        val fresh = createPanelWebView() ?: run { showWebViewFailure(); return }
+        web = fresh
+        setContentView(fresh)
         hideSystemUi()
-        if (savedInstanceState == null) standbyNoteAgentWake(intent)   // not again after a configuration change
-        handlePairingLink(intent)
+        standbyApplyKeepAwake()
+        loadPanel()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -982,7 +1015,7 @@ class MainActivity : Activity(), SensorEventListener {
      * evaluateJavascript, which only reaches the main frame (see giveKey).
      */
     private val bridgeKey = java.util.UUID.randomUUID().toString()
-    private val documentStartKey by lazy { WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT) }
+    private val documentStartKey by lazy { runCatching { WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT) }.getOrDefault(false) }
 
     private fun panelBootstrap(): String {
         val configuration = resources.configuration
