@@ -4025,52 +4025,104 @@ async function renderNetAdapters() {
 // ---------------------------------------------------------------- news feeds
 function parseFeedsInput(text, defaultCategory = '') {
   const list = [];
-  if (text.includes('<opml') || text.includes('<outline')) {
+  const isFeedUrl = (s) => /^(?:https?|feed):\/\/[^\s"]+$/i.test(s);
+  const attr = (el, names) => {
+    for (const want of names) {
+      for (const a of el.attributes) {
+        if (a.name.toLowerCase() === want) {
+          const val = a.value.trim();
+          if (val) return val;
+        }
+      }
+    }
+    return '';
+  };
+  if (/<(?:opml|outline)\b/i.test(text)) {
     try {
       const doc = new DOMParser().parseFromString(text, 'text/xml');
-      const outlines = doc.querySelectorAll('outline[xmlUrl], outline[xmlurl]');
+      const hasErr = !!doc.getElementsByTagName('parsererror').length;
+      const outlines = Array.from(doc.getElementsByTagName('*')).filter((el) => el.localName.toLowerCase() === 'outline');
+      const isOpmlDoc = !hasErr && (doc.documentElement?.localName.toLowerCase() === 'opml' || outlines.length > 0);
       outlines.forEach((o) => {
-        const url = (o.getAttribute('xmlUrl') || o.getAttribute('xmlurl') || '').trim();
-        if (!url) return;
-        const name = (o.getAttribute('title') || o.getAttribute('text') || '').trim();
+        const url = attr(o, ['xmlurl']);
+        if (!url || !isFeedUrl(url)) return;
+        const name = attr(o, ['title', 'text']);
         let cat = '';
         let p = o.parentElement;
-        while (p && p.tagName.toLowerCase() === 'outline') {
-          const pTitle = (p.getAttribute('title') || p.getAttribute('text') || '').trim();
+        while (p && p.localName.toLowerCase() === 'outline') {
+          const pTitle = attr(p, ['title', 'text']);
           if (pTitle) { cat = pTitle; break; }
           p = p.parentElement;
         }
         list.push({ name, url, category: cat || defaultCategory || '' });
       });
-      if (list.length > 0) return list;
+      if (list.length > 0 || isOpmlDoc) return list;
     } catch (_) {}
   }
+  const hasUnquoted = (s, ch) => {
+    let q = false, atStart = true;
+    for (let i = 0; i < s.length; i++) {
+      const c = s[i];
+      if (q) {
+        if (c === '"') { if (s[i + 1] === '"') i++; else q = false; }
+      } else if (atStart && c === '"') {
+        q = true; atStart = false;
+      } else if (c === ch) {
+        return true;
+      } else if (c === ',') {
+        atStart = true;
+      } else if (c !== ' ' && c !== '\t') {
+        atStart = false;
+      }
+    }
+    return false;
+  };
+  const fromParts = (parts, joinRest = false) => {
+    const clean = parts.map((p) => p.trim());
+    if (clean.length >= 3) {
+      const url = joinRest && clean.length > 3 && isFeedUrl(clean[2]) ? clean.slice(2).join(',') : clean[2];
+      if (isFeedUrl(url)) return { category: clean[0] || defaultCategory || '', name: clean[1], url };
+      if (joinRest && isFeedUrl(clean[1])) {
+        const joined = clean.slice(1).join(',');
+        if (isFeedUrl(joined)) return { category: defaultCategory || '', name: clean[0], url: joined };
+      }
+      return null;
+    }
+    if (clean.length === 2) {
+      if (isFeedUrl(clean[0])) return { category: defaultCategory || '', name: clean[1], url: clean[0] };
+      if (isFeedUrl(clean[1])) return { category: defaultCategory || '', name: clean[0], url: clean[1] };
+      return null;
+    }
+    if (clean.length === 1 && isFeedUrl(clean[0])) {
+      return { category: defaultCategory || '', name: '', url: clean[0] };
+    }
+    return null;
+  };
+  const splitCsv = (line) => line.match(/(?:^|,)("(?:[^"]|"")*"|[^,]*)/g)
+    ?.map((s) => s.replace(/^,/, '').trim().replace(/^"|"$/g, '').replace(/""/g, '"').trim()) || line.split(',');
   const lines = text.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
   for (const line of lines) {
-    let parts;
-    if (line.includes('|')) {
-      parts = line.split('|').map((p) => p.trim());
-    } else if (line.includes('\t')) {
-      parts = line.split('\t').map((p) => p.trim());
-    } else if (line.includes(',')) {
-      parts = line.match(/(?:^|,)("(?:[^"]|"")*"|[^,]*)/g)?.map((s) => s.replace(/^,/, '').trim().replace(/^"|"$/g, '').replace(/""/g, '"').trim()) || line.split(',').map((p) => p.trim());
-    } else {
-      parts = [line.trim()];
+    let entry = null;
+    if (line.includes('\t')) {
+      entry = fromParts(line.split('\t'));
     }
-    let category = defaultCategory || '', name = '', url = '';
-    if (parts.length >= 3) {
-      category = parts[0] || defaultCategory || ''; name = parts[1]; url = parts[2];
-    } else if (parts.length === 2) {
-      if (parts[0].startsWith('http://') || parts[0].startsWith('https://')) {
-        url = parts[0]; name = parts[1];
-      } else if (parts[1].startsWith('http://') || parts[1].startsWith('https://')) {
-        name = parts[0]; url = parts[1];
+    if (!entry && hasUnquoted(line, '|')) {
+      entry = fromParts(line.split('|'));
+    }
+    if (!entry && line.includes(',')) {
+      const comma = line.indexOf(',');
+      const q = line.search(/[?#]/);
+      const bareCommaUrl = isFeedUrl(line) && ((q !== -1 && q < comma) || line.indexOf('/', comma + 1) !== -1);
+      if (bareCommaUrl) {
+        entry = { category: defaultCategory || '', name: '', url: line };
+      } else {
+        entry = fromParts(splitCsv(line), true);
       }
-    } else {
-      url = parts[0];
     }
-    if (!url || (!url.startsWith('http://') && !url.startsWith('https://'))) continue;
-    list.push({ name, url, category });
+    if (!entry && isFeedUrl(line)) {
+      entry = { category: defaultCategory || '', name: '', url: line };
+    }
+    if (entry) list.push(entry);
   }
   return list;
 }
