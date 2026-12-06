@@ -17,7 +17,9 @@ final class PairingStore: ObservableObject {
     @Published private(set) var activeID: String?
     @Published private(set) var preferredID: String?
     @Published private(set) var isPairing = false
+    @Published var incomingPairLink: PairLink?
     @Published var errorMessage: String?
+    @Published var linkErrorMessage: String?
 
     private let keychain: KeychainStore
     /// The ids are not secret (they are certificate fingerprints), so they can live in defaults.
@@ -51,6 +53,23 @@ final class PairingStore: ObservableObject {
         return pick
     }
 
+    /// Handles phonebox:// and the pairing website's HTTPS link when iOS opens it.
+    func open(_ url: URL) {
+        guard let link = PairLink(url: url) else {
+            linkErrorMessage = "That is not a PhoneBox pairing link."
+            return
+        }
+        linkErrorMessage = nil
+        errorMessage = nil
+        incomingPairLink = link
+    }
+
+    func clearIncomingPairLink(_ link: PairLink) {
+        if incomingPairLink?.id == link.id {
+            incomingPairLink = nil
+        }
+    }
+
     func pair(with link: PairLink) async {
         guard !isPairing else { return }
         isPairing = true
@@ -74,8 +93,9 @@ final class PairingStore: ObservableObject {
 
     /// The user's own choice (a tap in the list, or pairing a computer): shown now, and returned to whenever another
     /// computer had to be shown while it didn't answer.
-    func choose(_ id: String) {
+    func choose(_ id: String, from expectedActiveID: String? = nil) {
         guard computers.contains(where: { $0.id == id }) else { return }
+        if let expectedActiveID, activeID != expectedActiveID { return }
         preferredID = id
         UserDefaults.standard.set(id, forKey: Self.preferredKey)
         show(id)

@@ -12,6 +12,23 @@ struct RootView: View {
                 UnpairedView()
             }
         }
+        .sheet(item: $pairing.incomingPairLink) { link in
+            PairConfirmationView(
+                link: link,
+                busy: pairing.isPairing,
+                errorMessage: pairing.errorMessage,
+                onCancel: { pairing.clearIncomingPairLink(link) },
+                onConfirm: {
+                    Task { @MainActor in
+                        await pairing.pair(with: link)
+                        if pairing.errorMessage == nil {
+                            pairing.clearIncomingPairLink(link)
+                        }
+                    }
+                }
+            )
+            .presentationDetentsCompat()
+        }
     }
 }
 
@@ -85,9 +102,14 @@ private struct PanelBody: View {
     }
 
     var body: some View {
-        PanelView(computer: computer, others: others, preferred: preferred, usb: usb) { from, found in
-            pairing.follow(from: from, to: found.id)
-        }
+        PanelView(
+            computer: computer,
+            others: others,
+            preferred: preferred,
+            usb: usb,
+            onSwitch: { from, found in pairing.follow(from: from, to: found.id) },
+            onSelect: { id in pairing.choose(id, from: computer.id) }
+        )
         .onReceive(usb.$isConnected) { status.isConnected = $0 }
     }
 }
@@ -102,10 +124,16 @@ private struct ComputerOptionsView: View {
     var body: some View {
         CompatNavigation {
             Form {
-                if let message = pairing.errorMessage {
+                if pairing.errorMessage != nil || pairing.linkErrorMessage != nil {
                     Section {
-                        Label(message, systemImage: "exclamationmark.triangle.fill")
-                            .foregroundStyle(.orange)
+                        if let message = pairing.errorMessage {
+                            Label(message, systemImage: "exclamationmark.triangle.fill")
+                                .foregroundStyle(.orange)
+                        }
+                        if let message = pairing.linkErrorMessage {
+                            Label(message, systemImage: "exclamationmark.triangle.fill")
+                                .foregroundStyle(.orange)
+                        }
                     }
                 }
                 Section {

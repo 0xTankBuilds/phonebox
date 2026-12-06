@@ -30,6 +30,11 @@ targets:
         CFBundleDisplayName: PhoneBox
         CFBundleShortVersionString: "0.1.0"
         CFBundleVersion: "1"
+        CFBundleURLTypes:
+          - CFBundleURLName: net.oxog.phonebox
+            CFBundleTypeRole: Editor
+            CFBundleURLSchemes:
+              - phonebox
         LSRequiresIPhoneOS: true
         UILaunchScreen: {}
         UIRequiresFullScreen: true
@@ -57,6 +62,7 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: NO
         CODE_SIGN_STYLE: Automatic
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # The panel is copied from the Android app's assets, outside this project directory.
         ENABLE_USER_SCRIPT_SANDBOXING: NO
     postBuildScripts:

@@ -333,8 +333,8 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   screen, and removing the widget or turning its page off turns it off. On Linux it reads the default output's monitor with `parec` (PipeWire only, never a
   microphone: the capture is never moved or first linked to another source), and KDE Plasma's tray shows it as
   microphone use while it runs; with the switch off nothing is read.
-- **Mouse control for the Trackpad widget**: touches and scroll gestures are sent directly from the phone to the agent
-  on your computer (over USB or pinned-TLS Wi-Fi) to control the cursor and scroll. No mouse or gesture data is ever
+- **Mouse control for the Trackpad widget**: touches and scroll gestures from the Android or iOS app are sent directly
+  to the agent on your computer (over USB or pinned-TLS Wi-Fi) to control the cursor and scroll. No mouse or gesture data is ever
   recorded, stored or sent outside your local connection. It is active only while an enabled page contains the Trackpad
   widget with **Allow controlling the mouse from the phone** enabled (off by default).
   On a Mac, a three-, four- or five-finger gesture from the phone opens Mission Control or Apps, signals the Dock, or
