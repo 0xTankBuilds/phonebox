@@ -192,7 +192,7 @@ W.media = {
     const top = q('.m-top'), appRow = q('.m-app');
     const counter = h('button', 'm-players');
     counter.type = 'button';
-    counter.setAttribute('aria-label', 'Next player');
+    counter.setAttribute('aria-label', t('w.upNext'));
     counter.style.cssText = 'margin-left:6px;opacity:.7;font-weight:600;cursor:pointer;padding:0 4px;background:none;border:0;color:inherit;font:inherit';
     appRow.append(counter);
     top.style.touchAction = 'pan-y';
