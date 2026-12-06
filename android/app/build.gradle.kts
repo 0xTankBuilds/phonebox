@@ -17,11 +17,18 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = if (repairBuild) "net.oxog.phonebox.deskpanel.scrollfix" else "net.oxog.phonebox.deskpanel"
+        applicationId = "net.oxog.phonebox.deskpanel"
+        if (repairBuild) {
+            applicationIdSuffix = ".scrollfix"
+        }
         minSdk = 21 // Android 5.0; see CONTRIBUTING.md before changing it
         targetSdk = 35
-        versionCode = if (repairBuild) 71 else 67
-        versionName = if (repairBuild) "0.10.13-repair.1" else "0.10.13"
+        versionCode = 67
+        versionName = "0.10.13"
+        if (repairBuild) {
+            versionCode = 71
+            versionNameSuffix = "-repair.1"
+        }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
