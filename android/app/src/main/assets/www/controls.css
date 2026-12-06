@@ -84,3 +84,5 @@ html.beat-3 .radio-eq i:nth-child(1),html.beat-2 .radio-eq i:nth-child(2),html.b
   .deck-media-header~.deck-toolbar{gap:3px}
   .deck-media-header~.deck-toolbar>.deck-button{flex:1;min-width:0;min-height:26px;padding:0}
 }
+/* Spotify library (#1283) */
+.spl-tabs{display:flex;gap:6px;margin-bottom:6px;flex:none}.spl-tabs .deck-button{flex:1;min-height:34px;padding:5px 8px}.spl-back{gap:6px}.spl-arrow{font-size:22px;line-height:1;width:16px;flex:none}.control-deck .deck-button.spl-more{min-height:38px;flex:none}

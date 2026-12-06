@@ -101,6 +101,26 @@ manifests on Windows, not playlist webpages.
 | Services | Configure the actual Windows service name and start/stop/restart | Reads real service state; restart waits for stop/start state transitions. Permission failures are reported. |
 | Docker / Home Assistant | Configure their existing integrations and widget control permissions | Existing container and entity/scene controls remain available; no duplicate daemon or account is introduced. |
 
+### Spotify library
+
+The Spotify library widget (off until you add it) shows your playlists and your liked songs. Tap a playlist to see its
+tracks and **Play playlist** to start it; tap a track to play it inside that playlist, so the rest of the playlist follows.
+A liked song plays with the liked songs after it on the same page.
+
+- Access: the widget needs three more Spotify scopes, `playlist-read-private`, `playlist-read-collaborative` and
+  `user-library-read`. They are asked for only while a Spotify library widget is on an enabled page, so an account
+  connected before shows "Reconnect Spotify to allow playlists" on the widget and in **Control Deck › Spotify connection**:
+  press **Connect Spotify** once more. A Spotify connection without the widget keeps its old scopes.
+- What reaches the phone: an id, a name, the artist (or the playlist's owner) and a cover from `i.scdn.co`, 50 items a
+  page, at most 250 playlists and 500 tracks in a list. The agent reuses a page for a minute and keeps it in memory for
+  up to 15 minutes for the play check below (less if the cache fills up or the account changes); nothing is written to
+  disk.
+- Playing: the phone sends back only ids. The agent plays a playlist or track only if it handed it out in the last
+  15 minutes, for the account connected now.
+- Since February 2026 Spotify lists the tracks only of playlists you own or collaborate on. Other playlists (such as the
+  ones made by Spotify) open with a note and can still be played as a whole.
+- No search yet.
+
 ### Plex (Caldera Amp)
 
 The Plex queue and Plex playlists widgets show what is playing on a Plex Companion player and start Plex playlists on it.

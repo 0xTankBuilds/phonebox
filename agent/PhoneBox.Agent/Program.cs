@@ -234,12 +234,14 @@ app.MapGet("/api/controls/radio-logo", async (string? id, ControlDeck deck, Http
     return Results.Bytes(logo.Value.Bytes, logo.Value.Mime);
 });
 app.MapGet("/api/controls/spotify/state", async (SpotifyControl spotify, CancellationToken ct) => Results.Json(await spotify.Snapshot(ct)));
-app.MapPost("/api/controls/spotify/action/{action}", async (string action, string? id, SpotifyControl spotify, ControlDeck deck, CancellationToken ct) =>
+app.MapGet("/api/controls/spotify/library", async (string? view, string? id, int? page, SpotifyControl spotify, CancellationToken ct) =>
+    Results.Json(await spotify.Library(view, id, page ?? 0, ct)));
+app.MapPost("/api/controls/spotify/action/{action}", async (string action, string? id, string? playlist, SpotifyControl spotify, ControlDeck deck, CancellationToken ct) =>
 {
-    var res = action is "play-queued" or "playlist"
+    var res = action is "play-queued" or "playlist" or "play-playlist" or "play-track"
         ? await deck.RunWithMediaFocusAsync(async token =>
         {
-            var result = await spotify.Act(action, id, token);
+            var result = await spotify.Act(action, id, token, playlist);
             if (result.Ok) deck.StopAllRadios();
             return result;
         }, ct)

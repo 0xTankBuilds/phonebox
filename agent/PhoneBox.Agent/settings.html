@@ -1349,6 +1349,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 <script src="../panel/locale-zz-tones.js"></script>
 <script src="../panel/locale-zz-appupdate.js"></script>
 <script src="../panel/locale-zz-pet.js"></script>
+<script src="../panel/locale-zz-spotify.js"></script>
 <script src="../panel/locale-zz-phone-oled.js"></script>
 <script src="../panel/i18n.js"></script>
 <script src="../panel/appearance.js"></script>
@@ -4966,10 +4967,18 @@ function renderControlSettings() {
       if(slot)slot.replaceChildren(h('a',{href:j.url,target:'_blank',rel:'noopener'},t('s.cd.continueSpotify')));
     }),btn(t('s.cd.checkConn'),async()=>{const j=await request('spotify/state','GET');
       // "Connect Spotify in desktop settings" is the phone's wording; here it just means not connected yet
-      $('spotifyResult').textContent=j.connected?t('s.cd.connected'):(!j.error || j.error === 'Connect Spotify in desktop settings')?t('s.cd.notConnected'):j.error;}),
+      $('spotifyResult').textContent=j.connected?t('s.cd.connected'):(!j.error || j.error === 'Connect Spotify in desktop settings')?t('s.cd.notConnected'):j.error;
+      $('spotifyLibraryNote').hidden=!j.libraryReconnect;}),
     btn(t('s.cd.disconnect'),async()=>{await request('spotify/disconnect');$('spotifyResult').textContent=t('s.cd.disconnected');}),
-    h('p',{class:'hint',id:'spotifyResult','aria-live':'polite'}));
+    h('p',{class:'hint',id:'spotifyResult','aria-live':'polite'}),
+    // library widget needs a reconnect (#1283)
+    h('p',{class:'hint',id:'spotifyLibraryNote',hidden:true},t('s.cd.spotifyLibraryReconnect')));
   root.append(spotify);
+  // Smart Stack children count too, like the agent's Widgets(enabledPagesOnly)
+  const kids=w=>{ if(w.type!=='stack') return []; let a=w.options?.widgets; if(typeof a==='string') try{ a=JSON.parse(a); }catch(e){ a=[]; }
+    return Array.isArray(a)?a.filter(x=>x && x.enabled!==false && x.active!==false):[]; };
+  if(cfg.pages?.some(p=>p.enabled!==false && (p.widgets||[]).some(w=>w.type==='spotify-library' || kids(w).some(x=>x.type==='spotify-library'))))
+    fetch('/api/controls/spotify/state').then(r=>r.ok?r.json():null).then(j=>{const n=$('spotifyLibraryNote');if(n&&j?.libraryReconnect){n.hidden=false;spotify.open=true;}}).catch(()=>{});
   // Plex: the server address and token stay on this computer; the token goes to the server only, never to the player
   const plexStatus=h('p',{class:'hint'});
   // The connection key is read from the current config (cfg, not the captured c), so Apply JSON counts as a change.

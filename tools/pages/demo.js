@@ -769,13 +769,24 @@
       return json({ ok: true });
     }
     if (path === '/api/controls/spotify/state') return json(deckSpotify());
+    // Spotify library (#1283)
+    if (path === '/api/controls/spotify/library') {
+      const playlists = [['Desk focus', 'You'], ['Late night', 'You']].map(([name, artist], i) => ({ id: 'spotify:playlist:' + String(i).padStart(22, '0'), name, artist, image: null }));
+      if (q.get('view') === 'playlists') return json({ connected: true, items: playlists, more: false });
+      if (q.get('view') === 'liked' || playlists.some((p) => p.id === q.get('id'))) return json({ connected: true, items: TRACKS.map((_, i) => spotifyTrack(i)), more: false });
+      return json({ connected: false, error: 'That item is no longer available; refresh the list' });
+    }
     if (path.startsWith('/api/controls/spotify/action/') && method === 'POST') {
       const action = path.split('/').pop();
       if (action === 'play-queued') {
         const i = TRACKS.findIndex((_, n) => spotifyId(n) === q.get('id'));
         if (i < 0 || i === player.track) return json({ ok: false, error: 'That queue item is no longer available' });
         Object.assign(player, { track: i, posMs: 0, at: now(), playing: true });
-      } else if (action !== 'favorite' && action !== 'playlist') return json({ ok: false, error: 'Unknown Spotify control' });
+      } else if (action === 'play-track') {
+        const i = TRACKS.findIndex((_, n) => spotifyId(n) === q.get('id'));
+        if (i < 0) return json({ ok: false, error: 'That item is no longer available; refresh the list' });
+        Object.assign(player, { track: i, posMs: 0, at: now(), playing: true });
+      } else if (!['favorite', 'playlist', 'play-playlist'].includes(action)) return json({ ok: false, error: 'Unknown Spotify control' });
       return json({ ok: true });
     }
     if (path === '/api/controls/spotify/connect') return json({ error: 'Spotify sign-in needs the installed computer agent' }, 400);

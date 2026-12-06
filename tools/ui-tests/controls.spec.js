@@ -247,6 +247,99 @@ test('Spotify queue starts the selected item through an ID-only request',async({
   await expect.poll(()=>page.evaluate(async()=>(await(await fetch('/agent/api/controls/spotify/state')).json()).current.name)).toBe('Paper Lanterns');
 });
 
+// #1283: a track plays inside its playlist
+test('Spotify library opens a playlist, plays a track inside it, and lists liked songs',async({page})=>{
+  await show(page,'spotify-library',{},{w:6,h:6});
+  // the demo mocks fetch in the page, record there
+  await page.evaluate(()=>{window.plays=[];const orig=window.fetch.bind(window);window.fetch=(url,init)=>{if(String(url).includes('/controls/spotify/action/'))window.plays.push(new URL(url,location.href).href);return orig(url,init);};});
+  await expect(page.getByRole('button',{name:'Playlists',exact:true})).toHaveClass(/selected/);
+  await page.getByRole('button',{name:'Desk focus · You',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Play playlist',exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Paper Lanterns · Neon Harbor',exact:true}).click();
+  await expect.poll(()=>page.evaluate(async()=>(await(await fetch('/agent/api/controls/spotify/state')).json()).current.name)).toBe('Paper Lanterns');
+  const sent=new URL(await page.evaluate(()=>window.plays.at(-1)));
+  expect(sent.pathname).toMatch(/\/play-track$/);
+  expect(sent.searchParams.get('playlist')).toBe('spotify:playlist:'+'0'.repeat(22));
+  expect(sent.searchParams.get('id')).toMatch(/^spotify:track:\d{22}$/);
+  await page.getByRole('button',{name:'Back',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Late night · You',exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Liked songs',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Liked songs',exact:true})).toHaveClass(/selected/);
+  await expect(page.getByRole('button',{name:'Paper Lanterns · Neon Harbor',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Play playlist',exact:true})).toHaveCount(0);
+});
+
+test('Spotify library asks to reconnect when the account has not allowed playlists, in the panel language',async({page})=>{
+  const reconnect=async()=>{
+    await page.evaluate(()=>{const orig=window.fetch.bind(window);window.fetch=(url,init)=>String(url).includes('/controls/spotify/library')
+      ?Promise.resolve(Response.json({connected:true,reconnect:true,error:'Reconnect Spotify to allow playlists'})):orig(url,init);});
+    await page.locator('.spl-tabs .deck-button').nth(1).click(); // re-read
+  };
+  await show(page,'spotify-library');
+  await reconnect();
+  await expect(page.locator('.w .deck-empty')).toHaveText('Reconnect Spotify in desktop settings to allow playlists');
+  await page.evaluate(()=>{const c=JSON.parse(localStorage.getItem('pb-demo-config'));c.display={language:'tr'};localStorage.setItem('pb-demo-config',JSON.stringify(c));});
+  await page.goto('/panel/');
+  await reconnect();
+  await expect(page.locator('.w .deck-empty')).toHaveText(/Spotify'ı masaüstü ayarlarından yeniden bağlayın/);
+  await expect(page.locator('.spl-tabs .deck-button').first()).toHaveText('Çalma listeleri');
+});
+
+test('Spotify library retries an error the agent answered and rereads a list left open',async({page})=>{
+  await page.clock.install();
+  await show(page,'spotify-library',{},{w:6,h:6});
+  await expect(page.getByRole('button',{name:'Desk focus · You',exact:true})).toBeVisible();
+  await page.evaluate(()=>{window.down=true;const orig=window.fetch.bind(window);window.fetch=(url,init)=>String(url).includes('/controls/spotify/library')&&window.down
+    ?Promise.resolve(Response.json({connected:false,error:'Spotify is unavailable'})):orig(url,init);});
+  // reread after 10 min
+  await page.clock.fastForward(11*60000);
+  await expect(page.locator('.w .deck-empty')).toHaveText('Spotify is unavailable');
+  await page.evaluate(()=>{window.down=false;});
+  await page.clock.fastForward(31000);
+  await expect(page.getByRole('button',{name:'Desk focus · You',exact:true})).toBeVisible();
+});
+
+test('Spotify library: Load more does not put off the reread of the pages already shown',async({page})=>{
+  await page.clock.install();
+  await show(page,'spotify-library',{},{w:6,h:6});
+  await page.evaluate(()=>{window.reads=[];const orig=window.fetch.bind(window);window.fetch=(url,init)=>{
+    if(!String(url).includes('/controls/spotify/library'))return orig(url,init);
+    const n=Number(new URL(url,location.href).searchParams.get('page'));window.reads.push(n);
+    return Promise.resolve(Response.json({connected:true,more:n===0,items:[{id:'spotify:track:'+String(n).padStart(22,'0'),name:'Song '+n,artist:'A'}]}));};});
+  await page.getByRole('button',{name:'Liked songs',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Song 0 · A',exact:true})).toBeVisible();
+  await page.clock.fastForward(9*60000);
+  await page.getByRole('button',{name:'Load more',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Song 1 · A',exact:true})).toBeVisible();
+  // page 0 is from minute 0, so the reread is still due at 10, not 19
+  const before=await page.evaluate(()=>window.reads.length);
+  await page.clock.fastForward(2*60000);
+  await expect.poll(()=>page.evaluate(()=>window.reads.length)).toBe(before+2);
+  await expect(page.getByRole('button',{name:'Song 1 · A',exact:true})).toBeVisible();
+});
+
+test('Spotify library: a failed Load more tapped again does not put off the reread either',async({page})=>{
+  await page.clock.install();
+  await show(page,'spotify-library',{},{w:6,h:6});
+  await page.evaluate(()=>{window.reads=[];window.failNext=false;const orig=window.fetch.bind(window);window.fetch=(url,init)=>{
+    if(!String(url).includes('/controls/spotify/library'))return orig(url,init);
+    const n=Number(new URL(url,location.href).searchParams.get('page'));window.reads.push(n);
+    if(n===1&&window.failNext){window.failNext=false;return Promise.reject(new Error('offline'));}
+    return Promise.resolve(Response.json({connected:true,more:n===0,items:[{id:'spotify:track:'+String(n).padStart(22,'0'),name:'Song '+n,artist:'A'}]}));};});
+  await page.getByRole('button',{name:'Liked songs',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Song 0 · A',exact:true})).toBeVisible();
+  await page.clock.fastForward(9*60000);
+  await page.evaluate(()=>{window.failNext=true;});
+  await page.getByRole('button',{name:'Load more',exact:true}).click();
+  await expect.poll(()=>page.evaluate(()=>window.failNext)).toBe(false);
+  // tapped again before the 10 s retry
+  await page.getByRole('button',{name:'Load more',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Song 1 · A',exact:true})).toBeVisible();
+  const before=await page.evaluate(()=>window.reads.length);
+  await page.clock.fastForward(2*60000);
+  await expect.poll(()=>page.evaluate(()=>window.reads.length)).toBe(before+2);
+});
+
 test('Plex queue shows the track and what is next without covers, and starts an item by id',async({page})=>{
   await show(page,'plex-queue');
   await expect(page.locator('.sq-now .sq-label')).toHaveText('Now playing');
