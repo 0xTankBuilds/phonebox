@@ -4508,6 +4508,7 @@ function renderControlsSide() {
 // a tone can be chosen and heard only while its sound is on (#1210); custom sounds (#1339) override the dropdown when uploaded
 const TONE_SOUNDS = ['finish', 'approval', 'notify'];
 let soundRevs = {};
+let soundGen = 0;
 const toneBufCache = new Map();
 function renderTones() {
   for (const sound of TONE_SOUNDS) {
@@ -4518,17 +4519,19 @@ function renderTones() {
   }
 }
 async function refreshSoundRevs() {
+  const gen = ++soundGen;
   try {
     const r = await fetch('/api/config');
-    if (!r.ok) return;
+    if (!r.ok || gen !== soundGen) return;
     const j = await r.json();
+    if (gen !== soundGen) return;
     soundRevs = j?.config?.soundRevs || {};
     toneBufCache.clear();
     renderTones();
   } catch (_) {}
 }
 function soundContentType(file) {
-  if (file.type) return file.type;
+  if (file.type && file.type !== 'application/octet-stream') return file.type;
   const n = (file.name || '').toLowerCase();
   if (n.endsWith('.mp3')) return 'audio/mpeg';
   if (n.endsWith('.wav')) return 'audio/wav';
@@ -4547,6 +4550,7 @@ async function uploadTone(sound, input) {
     const j = await res.json().catch(() => ({}));
     if (j.version) cfgVersion = j.version;
     if (!res.ok) { toast(j.error || t('s.js.saveFailed'), true); return; }
+    soundGen++;
     soundRevs[sound] = j.rev || String(Date.now());
     toneBufCache.delete(sound);
     renderTones();
@@ -4561,6 +4565,7 @@ async function clearTone(sound) {
     const j = await res.json().catch(() => ({}));
     if (j.version) cfgVersion = j.version;
     if (!res.ok) { toast(j.error || t('s.js.saveFailed'), true); return; }
+    soundGen++;
     delete soundRevs[sound];
     toneBufCache.delete(sound);
     renderTones();

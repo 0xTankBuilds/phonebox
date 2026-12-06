@@ -279,30 +279,36 @@ const playBuffer = (buf, volume) => {
   });
 };
 /** Plays the user's uploaded clip for a sound ('finish', 'approval', 'notify') when present, falling back to its built-in tone (#1339). */
-export const playConfiguredSound = (sound, volume) => {
+export const playConfiguredSound = (sound, volume, canPlay) => {
+  const allowed = () => !nightOn && (!canPlay || canPlay());
+  if (!allowed()) return;
   const rev = cfg.soundRevs?.[sound];
   if (!rev) { chime(volume, soundTone(sound)); return; }
   const cached = customSounds.get(sound);
   if (cached && cached.rev === rev && cached.buffer) { playBuffer(cached.buffer, volume); return; }
-  if (nightOn) return;
   const Ctx = window.AudioContext || window.webkitAudioContext;
   if (!Ctx) return;
   if (!chimeCtx) chimeCtx = new Ctx();
   const ctx = chimeCtx;
   if (!cached || cached.rev !== rev) {
-    const promise = fetch(`${API}/sound/${encodeURIComponent(sound)}?v=${encodeURIComponent(String(rev))}`, { headers: PANEL_HEADERS })
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 2500);
+    const deadline = new Promise((_, fail) => setTimeout(() => fail(new Error('timeout')), 2500));
+    const work = fetch(`${API}/sound/${encodeURIComponent(sound)}?v=${encodeURIComponent(String(rev))}`, { headers: PANEL_HEADERS, signal: ctl.signal })
       .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('HTTP ' + r.status))))
       .then((ab) => ctx.decodeAudioData(ab))
       .then((buf) => {
         if (customSounds.get(sound)?.promise === promise) customSounds.set(sound, { rev, buffer: buf });
         return buf;
       });
+    work.catch(() => {});
+    const promise = Promise.race([work, deadline]).finally(() => clearTimeout(timer));
     promise.catch(() => { if (customSounds.get(sound)?.promise === promise) customSounds.delete(sound); });
     customSounds.set(sound, { rev, promise });
   }
   customSounds.get(sound).promise.then(
-    (buf) => { if (!nightOn && cfg.soundRevs?.[sound] === rev) playBuffer(buf, volume); },
-    () => { if (!nightOn) chime(volume, soundTone(sound)); }
+    (buf) => { if (allowed() && cfg.soundRevs?.[sound] === rev) playBuffer(buf, volume); },
+    () => { if (allowed()) chime(volume, soundTone(sound)); }
   );
 };
 export const transport = () => { try { return bridge ? bridge.transport() : ''; } catch (_) { return ''; } };
@@ -1740,7 +1746,8 @@ export function handleNotify(d) {
   if ((typeof d.sound === 'boolean' ? d.sound : cfg.display?.notifySound === true) && !idle() && !nightOn
     && performance.now() - notifyChimeAt > 1500) {
     notifyChimeAt = performance.now();
-    playConfiguredSound('notify', cfg.display?.finishSoundVolume ?? 70);
+    const sentAt = notifyChimeAt;
+    playConfiguredSound('notify', cfg.display?.finishSoundVolume ?? 70, () => !idle() && notifyChimeAt === sentAt);
   }
   if (d.wake && nightOn) { wakeUntil = Date.now() + 30_000; setNight(false); }
   undim();

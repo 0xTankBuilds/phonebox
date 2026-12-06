@@ -88,7 +88,16 @@ public sealed class SoundUploads(string? soundsDir = null)
         if (bytes is null) return $"The sound is larger than {MaxBytes / 1024} KB";
         if (bytes.Length == 0) return "The file is empty";
         var type = contentType?.Split(';')[0].Trim() ?? "";
-        if (!ExtensionByContentType.TryGetValue(type, out var ext)) return "Only MP3, WAV or OGG sounds are supported";
+        string ext;
+        if (type.Equals("application/octet-stream", StringComparison.OrdinalIgnoreCase) || string.IsNullOrEmpty(type))
+        {
+            ext = SniffExtension(bytes) ?? "";
+            if (ext.Length == 0) return "Only MP3, WAV or OGG sounds are supported";
+        }
+        else if (!ExtensionByContentType.TryGetValue(type, out ext!))
+        {
+            return "Only MP3, WAV or OGG sounds are supported";
+        }
         if (!LooksValid(ext, bytes)) return $"That does not look like a valid {ext[1..].ToUpperInvariant()} file";
 
         Directory.CreateDirectory(_dir);
@@ -109,6 +118,7 @@ public sealed class SoundUploads(string? soundsDir = null)
             if (StoredExtensions.Any(other => other != ext && File.Exists(PathFor(kind, other))))
             {
                 try { File.Delete(target); } catch { }
+                _revisionCache.Remove(kind);
                 return "The previous sound is in use and could not be replaced. Try again in a moment.";
             }
             _revisionCache[kind] = ContentRevision(bytes);
@@ -151,6 +161,12 @@ public sealed class SoundUploads(string? soundsDir = null)
         ".ogg" => "audio/ogg",
         _ => "application/octet-stream",
     };
+
+    private static string? SniffExtension(byte[] bytes) =>
+        LooksValid(".wav", bytes) ? ".wav"
+        : LooksValid(".ogg", bytes) ? ".ogg"
+        : LooksValid(".mp3", bytes) ? ".mp3"
+        : null;
 
     private static bool LooksValid(string ext, byte[] bytes) => ext switch
     {
