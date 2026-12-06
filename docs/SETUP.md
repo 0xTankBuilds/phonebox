@@ -331,7 +331,8 @@ Then pair the phone in one of two ways:
   to confirm a code that the window also shows. No developer options, USB debugging or adb needed. The QR code holds
   the PC's addresses, its certificate fingerprint and a one-time code (5 minutes, single use), never the key itself.
   A phone paired this way only uses Wi-Fi: plugging it into the PC does not wake it or open the panel, there is no
-  USB fallback when Wi-Fi drops, and app updates are installed from the release page instead of over USB.
+  USB fallback when Wi-Fi drops, and app updates come over Wi-Fi when you tap the update notice (see [Updates](#updates))
+  instead of over USB.
 - **Over USB:** plug the phone in once.
 
 Either way the phone gets the PC's addresses, a secret key and the fingerprint of the agent's self-signed TLS
@@ -350,9 +351,17 @@ them over Wi-Fi.
 ## Updates
 
 The agent checks the latest GitHub release every 6 hours (or **Settings › General › Updates › Check now**) and, with
-automatic updates on, installs the new APK on the phone with `adb install -r` while it is plugged in (no prompt on the
-phone; over Wi-Fi the panel shows "plug in USB to update") and replaces its own files, then restarts. Android only
-accepts an update signed with the same key as the installed app; the agent never uninstalls to force one.
+automatic updates on, installs the new APK on the phone with `adb install -r` while it is plugged in or connected over
+[Wi-Fi ADB](#updating-the-app-over-wi-fi-adb-android-11-or-later) (no prompt on the phone) and replaces its own files,
+then restarts. Android only accepts an update signed with the same key as the installed app; the agent never
+uninstalls to force one.
+A phone on PhoneBox's own Wi-Fi link (one whose USB port only charges, for example) updates itself when you tap the
+update notice on the panel's status line: it gets the new APK from the agent over the paired connection, and Android
+asks you to allow PhoneBox to install apps (the first time) and to confirm the install. The agent fetches the APK from
+the release and checks it against the release checksums while an app update is pending; if it is not ready yet, the
+panel says so and you tap again a minute later. Unpin the panel first: while it is pinned, Android hides the install
+screens. An app from before this feature still shows "plug in USB to update"; update it once
+from the release page or over USB.
 **See changelog**, next to Check now, shows the release notes between the installed version (the older of the agent
 and the phone app) and the latest release, newest first; it asks GitHub for them only when you open it.
 When GitHub turns away anonymous requests (it answers 503 / 504 now and then), the agent asks again with the
@@ -361,6 +370,29 @@ A Mac agent running from `PhoneBox.app` (the `.dmg` of a release) updates the sa
 downloads the release's `PhoneBox-<version>-<rid>.dmg`, checks it against the release checksums and the new app's signature, swaps it
 in and restarts. The app must sit in a folder you can write to, such as `~/Applications`.
 See the [changelog](../CHANGELOG.md).
+
+### Updating the app over Wi-Fi ADB (Android 11 or later)
+
+A phone with Android 11 or later can take app updates without the cable through Android's own *Wireless debugging*.
+This is adb over Wi-Fi, separate from PhoneBox's own Wi-Fi pairing above (which needs no developer options):
+
+1. Put the phone on the same network as the computer and turn on *Developer options › Wireless debugging*.
+2. Tap *Pair device with pairing code*. In **Settings › Phone connection › Wi-Fi ADB**, enter the IP address and port
+   the phone shows under the code (for example `192.168.1.20:37000`) and the six-digit code, and click **Pair**.
+3. Enter the IP address and port shown on the *Wireless debugging* screen itself (the same IP, another port) and
+   click **Connect**. Pairing often connects by itself (by mDNS); then the phone is listed already.
+
+Then choose the phone under **Phone to use**: a phone that adb reaches over the network is set up and updated only
+when **Phone to use** names exactly its adb serial, never with **Phone to use** empty, and never because its USB
+serial is listed or ignored. USB phones work as before. Once chosen, the agent sets up the panel on it and **Updates**
+installs the app over Wi-Fi. adb lists the phone by its address (`192.168.1.20:41000`) or, when it found it by mDNS,
+by a name like `adb-<serial>-<id>._adb-tls-connect._tcp`, and may list it both ways; only the serial you chose is
+used. Addresses must be IP addresses on your network (or Tailscale), not host names. The phone picks a new port each
+time Wireless debugging is turned on: if you chose it by address, connect again and choose the new serial (until then
+the agent uses no phone over Wi-Fi). The pairing code is used once and never saved; adb keeps the pairing, and while
+mDNS discovery is on in adb (the default in current Platform Tools) it can reconnect to the phone by itself without
+**Pair** or **Connect**. To end that, remove this computer on the phone under *Paired devices*, or turn Wireless
+debugging off.
 
 ## FAQ & troubleshooting
 
@@ -456,7 +488,8 @@ Turn off **Settings › General › Display › The phone's volume keys switch p
 
 <details><summary><b>The update was not installed on the phone.</b></summary>
 
-App updates need USB (Android installs them through adb without a prompt). They also need to be signed with the same
+Automatic app updates need USB or Wi-Fi ADB (Android installs them through adb without a prompt); over PhoneBox's own
+Wi-Fi link, tap the update notice on the panel and confirm the install on the phone. Updates also need to be signed with the same
 key as the installed app — if you built the app yourself, keep using your own release key.
 </details>
 

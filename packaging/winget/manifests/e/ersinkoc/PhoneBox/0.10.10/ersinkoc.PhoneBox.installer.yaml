@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.6.0.schema.json
+PackageIdentifier: ersinkoc.PhoneBox
+PackageVersion: 0.10.10
+InstallerType: zip
+NestedInstallerType: portable
+NestedInstallerFiles:
+- RelativeFilePath: PhoneBoxAgent.exe
+  PortableCommandAlias: phonebox
+Dependencies:
+  PackageDependencies:
+  - PackageIdentifier: Google.PlatformTools
+Installers:
+- Architecture: x64
+  InstallerUrl: https://github.com/ersinkoc/phonebox/releases/download/v0.10.10/PhoneBoxAgent-0.10.10-win-x64.zip
+  InstallerSha256: 4EB9C85AC3328A3F5CDF0EF5CD9FBB2C2BA6498A4C9BB21BB0CE96BC4E303A6E
+ManifestType: installer
+ManifestVersion: 1.6.0

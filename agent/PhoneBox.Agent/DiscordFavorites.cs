@@ -48,6 +48,72 @@ public static class DiscordFavorites
         return [.. starred.Concat(rest).DistinctBy(c => c.Id).Take(MaxRooms)];
     }
 
+    /// <summary>Whether a Discord widget on an enabled page shows channels: only then may the phone have a server watched.</summary>
+    public static bool ChannelsShown(AgentConfig cfg) =>
+        cfg.Widgets(enabledPagesOnly: true).Any(w => w.Type == "discord" && w.Bool("channels") != false);
+
+    /// <summary>
+    /// The voice channels to read people for in one pass, at most <see cref="MaxRooms"/>, so watching adds no Discord
+    /// load, it only spreads the same reads over more channels. The servers open on a phone (<paramref name="watched"/>)
+    /// come first, the channels asked for longest ago (or never) before the others, so a big server is covered in turns;
+    /// the favourites (<see cref="WantedRooms"/>) fill what is left. The order goes by when a channel was asked
+    /// (<paramref name="asked"/>), answered or not: one that times out goes to the back instead of starting, and
+    /// ending, every pass.
+    /// </summary>
+    public static List<DiscordChannel> RoomsToRead(AgentConfig cfg, IReadOnlyCollection<DiscordChannel> known,
+        IReadOnlyCollection<string> watched, IReadOnlyDictionary<string, long> asked)
+    {
+        // asked longest ago (or never) first, otherwise in their own order
+        IEnumerable<DiscordChannel> ByAsked(IEnumerable<DiscordChannel> list) => list.Select((c, i) => (c, i))
+            .OrderBy(x => asked.TryGetValue(x.c.Id, out var at) ? at : long.MinValue).ThenBy(x => x.i).Select(x => x.c);
+        var open = ChannelsShown(cfg) ? ByAsked(known.Where(c => c.GuildId is { } g && watched.Contains(g))) : [];
+        // the favourites take turns the same way, or one that never answers would start, and end, every pass
+        return [.. open.Concat(ByAsked(WantedRooms(cfg, known))).DistinctBy(c => c.Id).Take(MaxRooms)];
+    }
+
+    /// <summary>The channels whose people the phone may see: every channel of a watched server, and the favourites.</summary>
+    public static HashSet<string> RoomsShown(AgentConfig cfg, IReadOnlyCollection<DiscordChannel> known, IReadOnlyCollection<string> watched) =>
+        [.. (ChannelsShown(cfg) ? known.Where(c => c.GuildId is { } g && watched.Contains(g)) : []).Concat(WantedRooms(cfg, known)).Select(c => c.Id)];
+
+    /// <summary>Who was in a voice channel when it was last read (<see cref="Environment.TickCount64"/>); empty when nobody was.</summary>
+    public sealed record RoomRead(IReadOnlyList<DiscordMember> People, long At);
+
+    /// <summary>A read older than this is dropped: a channel not read for that long (crowded out, or refused) shows nobody rather than old names.</summary>
+    public const long RoomStaleMs = 60_000;
+
+    /// <summary>
+    /// Keeps what a pass found: the channels Discord answered for get their people (or nobody) and when that answer came,
+    /// not when the pass ended, so a slow pass does not make its first answers look newer; the others keep their last
+    /// read until it is stale. Channels no longer shown, and answers already stale, are dropped.
+    /// </summary>
+    public static Dictionary<string, RoomRead> MergeRooms(IReadOnlyDictionary<string, RoomRead> before,
+        IReadOnlyDictionary<string, IReadOnlyList<DiscordMember>> found, IReadOnlyDictionary<string, long> answered, IReadOnlySet<string> shown, long now)
+    {
+        var next = before.Where(kv => shown.Contains(kv.Key)).ToDictionary();
+        foreach (var (id, at) in answered.Where(kv => shown.Contains(kv.Key)))
+            if (!next.TryGetValue(id, out var old) || old.At <= at) next[id] = new(found.TryGetValue(id, out var p) ? p : [], at);
+        return next.Where(kv => now - kv.Value.At <= RoomStaleMs).ToDictionary();
+    }
+
+    /// <summary>
+    /// The voice channels as the phone gets them: a favourite's people as today, and for any other channel read (one of a
+    /// server open on a phone) only how many are in it. A channel nobody is in, or not read, carries neither.
+    /// </summary>
+    public static List<DiscordChannel> Shown(AgentConfig cfg, IReadOnlyCollection<DiscordChannel> known, IReadOnlyDictionary<string, RoomRead> rooms)
+    {
+        var favourite = WantedRooms(cfg, known).Select(c => c.Id).ToHashSet();
+        return [.. known.Select(c => !rooms.TryGetValue(c.Id, out var r) || r.People.Count == 0 ? c
+            : favourite.Contains(c.Id) ? c with { People = r.People } : c with { Count = r.People.Count })];
+    }
+
+    /// <summary>
+    /// The server ids of a watch request: Discord snowflakes only (digits, as long as Discord's ids get), each once, at most
+    /// <paramref name="max"/>. Anything else is dropped, so a request can never name more than that.
+    /// </summary>
+    public static List<string> WatchIds(string? guilds, int max) =>
+        [.. (guilds ?? "").Split(',', max * 4 + 1).Select(id => id.Trim())
+            .Where(id => id.Length is >= 15 and <= 21 && id.All(char.IsAsciiDigit)).Distinct().Take(max)];
+
     /// <param name="kind">"guild" or "channel".</param>
     /// <param name="known">Whether the agent reported this id (a server or voice channel in its current list).</param>
     public static Result Apply(ConfigStore cfg, string pageId, string widgetId, string? kind, string? id, bool on,

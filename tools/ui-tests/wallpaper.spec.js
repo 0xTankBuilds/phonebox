@@ -29,7 +29,7 @@ test('a wallpaper is drawn behind the pages with its revision, darkening and blu
   const layer = page.locator('#wallpaper');
   await expect(layer).toHaveCount(1);
   await expect(page.locator('body')).toHaveClass(/has-wallpaper/);
-  expect(await layer.evaluate((el) => el.style.backgroundImage)).toContain('/agent/api/wallpaper?v=9019088123725100162');
+  await expect.poll(() => layer.evaluate((el) => el.style.backgroundImage)).toContain('/agent/api/wallpaper?v=9019088123725100162');
   expect(await layer.evaluate((el) => el.style.getPropertyValue('--wp-dim'))).toBe('0.6');
   expect(await layer.evaluate((el) => el.style.getPropertyValue('--wp-blur'))).toBe('4px');
   await expect.poll(() => asked.length).toBeGreaterThan(0);
@@ -65,4 +65,49 @@ test('the settings live preview shows the wallpaper with the darkening being edi
   await page.locator('[data-bind="display.wallpaper.dim"]').fill('20');
   await page.locator('[data-bind="display.wallpaper.dim"]').dispatchEvent('input');
   await expect.poll(() => frame.locator('#wallpaper').evaluate((el) => el.style.getPropertyValue('--wp-dim'))).toBe('0.2');
+});
+
+// #1266: the phone started before it could reach the computer, so the first load of the picture failed. The panel
+// tries again rather than staying black until the picture changes.
+test('a wallpaper that could not be loaded at first is loaded again later', async ({ page }) => {
+  await page.clock.install();
+  let fail = true, asked = 0;
+  await page.route('**/agent/api/wallpaper*', (route) => {
+    asked++;
+    return fail ? route.abort('internetdisconnected') : route.fulfill({ body: PNG, contentType: 'image/png' });
+  });
+  await show(page, { wallpaperRev: '42' });
+  const layer = page.locator('#wallpaper');
+  await expect(layer).toHaveCount(1);
+  await expect.poll(() => asked).toBeGreaterThan(0);
+  expect(await layer.evaluate((el) => el.style.backgroundImage)).toBe('');
+  fail = false;
+  // step the clock until the retry has loaded it: the failed load's handler may arm the 5 s retry a moment later
+  for (let t = 0; t < 30_000 && !(await layer.evaluate((el) => el.style.backgroundImage)); t += 1000) {
+    await page.clock.fastForward(1000);
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => r())));
+  }
+  expect(await layer.evaluate((el) => el.style.backgroundImage)).toContain('/agent/api/wallpaper?v=42');
+});
+
+test('going back to the picture on screen drops a load still on its way', async ({ page }) => {
+  let hold = null;
+  await page.route('**/agent/api/wallpaper*', (route) => {
+    if (route.request().url().includes('v=2')) { hold = route; return; } // Y never answers until released
+    return route.fulfill({ body: PNG, contentType: 'image/png' });
+  });
+  await show(page, { wallpaperRev: '1' });
+  const layer = page.locator('#wallpaper');
+  await expect.poll(() => layer.evaluate((el) => el.style.backgroundImage)).toContain('v=1');
+  await page.evaluate(async () => {
+    const m = await import('/panel/main.js');
+    m.cfg.wallpaperRev = '2'; m.applyDisplay();
+    m.cfg.wallpaperRev = '1'; m.applyDisplay();
+  });
+  await expect.poll(() => hold !== null).toBe(true);
+  await hold.fulfill({ body: PNG, contentType: 'image/png' });
+  // the dropped picture has arrived (its resource entry is there) and its load handler has had its turn
+  await expect.poll(() => page.evaluate(() => performance.getEntriesByType('resource').some((e) => e.name.includes('wallpaper?v=2')))).toBe(true);
+  await page.evaluate(() => new Promise((r) => setTimeout(r, 100)));
+  expect(await layer.evaluate((el) => el.style.backgroundImage)).toContain('v=1');
 });

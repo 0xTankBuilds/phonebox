@@ -184,6 +184,59 @@ public class UpdatePhoneBackoffTests
         }
     }
 
+    /// <summary>
+    /// A phone connected over Wi-Fi ADB (#1213) has its address as its adb serial. Chosen as the phone to use, it is the
+    /// only one updated, and a USB phone also on adb is left alone; every install names its phone with -s.
+    /// </summary>
+    [Fact]
+    public async Task AWifiPhoneChosenAsThePhoneToUseIsTheOnlyOneUpdated()
+    {
+        using var rig = new Rig(deviceSerial: "192.168.1.20:41000");
+        rig.Plug("SERA", "192.168.1.20:41000");
+        await rig.Svc.CheckAsync();
+        await rig.Svc.ApplyAsync();
+        Assert.Equal(["192.168.1.20:41000"], rig.Installs());
+    }
+
+    /// <summary>
+    /// With "Phone to use" empty, only USB phones are updated: a phone adb reaches over the network, under its address or
+    /// the name adb found it by through mDNS, is left alone, also when its USB serial is ignored.
+    /// </summary>
+    [Fact]
+    public async Task WithNoPhoneChosenANetworkPhoneIsNotUpdated()
+    {
+        using var rig = new Rig();
+        rig.Plug("SERA", "192.168.1.20:41000", "adb-R58M12345-AbCdEf._adb-tls-connect._tcp");
+        await rig.Svc.CheckAsync();
+        await rig.Svc.ApplyAsync();
+        Assert.Equal(["SERA"], rig.Installs());
+    }
+
+    [Fact]
+    public async Task APhoneFoundByMdnsChosenAsThePhoneToUseIsUpdated()
+    {
+        const string mdns = "adb-R58M12345-AbCdEf._adb-tls-connect._tcp";
+        using var rig = new Rig(deviceSerial: mdns);
+        rig.Plug("SERA", "192.168.1.20:41000", mdns);
+        await rig.Svc.CheckAsync();
+        await rig.Svc.ApplyAsync();
+        Assert.Equal([mdns], rig.Installs());
+    }
+
+    /// <summary>
+    /// Wireless debugging picks a new port each time it is turned on, so the phone comes back under another serial. The
+    /// choice is an exact match: the updater then installs on no phone rather than on whichever other one adb lists.
+    /// </summary>
+    [Fact]
+    public async Task AStaleWifiChoiceUpdatesNoOtherPhone()
+    {
+        using var rig = new Rig(deviceSerial: "192.168.1.20:41000");
+        rig.Plug("SERA", "192.168.1.20:45555");
+        await rig.Svc.CheckAsync();
+        await rig.Svc.ApplyAsync();
+        Assert.Empty(rig.Installs());
+    }
+
     internal sealed class CaptureLog : ILogger<UpdateService>
     {
         public readonly List<string> Lines = [];
@@ -260,7 +313,8 @@ public class UpdatePhoneBackoffTests
         public readonly UpdateService Svc;
         public DateTime Now = T0;
 
-        public Rig()
+        /// <param name="deviceSerial">Settings › Phone connection › Phone to use, or null for every phone.</param>
+        public Rig(string? deviceSerial = null)
         {
             Directory.CreateDirectory(_dir);
             Refuse("none");
@@ -276,7 +330,7 @@ public class UpdatePhoneBackoffTests
                     if "%4"=="dumpsys" ( echo     versionName=%APP%& exit /b 0 )
                     if "%4"=="am" ( echo 0& exit /b 0 )
                     if not "%3"=="install" ( echo ok& exit /b 0 )
-                    if not "%7"=="--no-streaming" echo %2>>"%~dp0installs.txt"
+                    if not "%7"=="--no-streaming" >>"%~dp0installs.txt" echo %2
                     if "%MODE%"=="offline" ( echo error: device offline& exit /b 1 )
                     if "%MODE%"=="%2" (
                       echo adb: failed to install PhoneBox.apk: Failure [INSTALL_FAILED_USER_RESTRICTED: Install canceled by user]
@@ -301,7 +355,7 @@ public class UpdatePhoneBackoffTests
                 File.SetUnixFileMode(fakeAdb, (UnixFileMode)0b111_101_101);
             }
             var cfgPath = Path.Combine(_dir, "config.json");
-            File.WriteAllText(cfgPath, JsonSerializer.Serialize(new { adbPath = fakeAdb, updates = new { auto = false } }));
+            File.WriteAllText(cfgPath, JsonSerializer.Serialize(new { adbPath = fakeAdb, deviceSerial, updates = new { auto = false } }));
             var cfg = new ConfigStore(cfgPath);
             Adb = new AdbReverse(cfg, NullLogger<AdbReverse>.Instance);
 

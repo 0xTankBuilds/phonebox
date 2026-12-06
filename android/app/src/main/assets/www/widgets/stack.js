@@ -83,7 +83,7 @@ W.stack = {
       itemEl.setAttribute('aria-hidden', String(i !== 0));
       itemEl.inert = i !== 0;
       const subBox = h('div', `w w-${item.type}${def?.bare ? ' bare' : ' card'}`);
-      PhoneBoxAppearance.widget(subBox, ctx.appearance);
+      PhoneBoxAppearance.widget(subBox, ctx.appearance, ctx.w.appearance);
       itemEl.appendChild(subBox);
       wrap.appendChild(itemEl);
 
@@ -93,6 +93,7 @@ W.stack = {
         w: subW,
         o: subW.options,
         box: subBox,
+        at: ctx.at,
       };
 
       let inst = {};

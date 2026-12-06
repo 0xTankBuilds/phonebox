@@ -294,6 +294,29 @@ public sealed class CodexLiveQuotaTests
     }
 
     [Theory]
+    [InlineData(-32600)]
+    [InlineData(-32602)]
+    public async Task QuotaRetriesWithoutParamsWhenAppServerRejectsThem(int errorCode)
+    {
+        var transcript = Path.Combine(Path.GetTempPath(), "pb-codex-rpc-" + Guid.NewGuid());
+        var rejected = $"{{\"id\":2,\"error\":{{\"code\":{errorCode}}}}}";
+        var response = "{\"id\":3,\"result\":{\"rateLimits\":" + Rate + "}}";
+        try
+        {
+            var start = Shell(
+                $"[Console]::ReadLine() | Out-Null; [Console]::WriteLine('{{\"id\":1,\"result\":{{}}}}'); [Console]::ReadLine() | Out-Null; [Console]::ReadLine() | Out-Null; [Console]::WriteLine('{rejected}'); [IO.File]::WriteAllText('{transcript}', [Console]::ReadLine()); [Console]::WriteLine('{response}')",
+                $"read -r a; printf '%s\\n' '{{\"id\":1,\"result\":{{}}}}'; read -r b; read -r c; printf '%s\\n' '{rejected}'; read -r retry; printf '%s' \"$retry\" > '{transcript}'; printf '%s\\n' '{response}'");
+            var result = await CodexQuota.ReadAsync(start, TimeSpan.FromSeconds(30), default);
+            Assert.Equal(82, result.Limits[0].Percent);
+            using var request = JsonDocument.Parse(File.ReadAllText(transcript));
+            Assert.Equal(3, request.RootElement.GetProperty("id").GetInt32());
+            Assert.Equal("account/rateLimits/read", request.RootElement.GetProperty("method").GetString());
+            Assert.False(request.RootElement.TryGetProperty("params", out _));
+        }
+        finally { File.Delete(transcript); }
+    }
+
+    [Theory]
     [InlineData("{\"id\":1,\"error\":{\"message\":\"unsupported\"}}")]
     [InlineData("{\"id\":1,\"result\":null}")]
     [InlineData("")]

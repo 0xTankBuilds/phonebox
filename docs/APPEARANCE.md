@@ -50,6 +50,41 @@ retaining meaningful content such as album art, signal-meter colors and circular
 choices take precedence over a preset. Page edge padding always reserves the device safe area and page-navigation
 space. Grid spacing uses CSS grid gap, keeping widget coordinates unchanged.
 
+## Terminal theme
+
+**Settings › Display › Theme › Terminal** turns the panel into an old green-phosphor terminal.
+
+![Terminal theme: clock, media and PC stats](screenshots/terminal-theme-home.png)
+
+- **Type.** Three monospace fonts ship with the panel, so no network is needed: JetBrains Mono for text, VT323 for the
+  big pixel numerals (clock, stats, quota percentages) and Share Tech Mono for labels. All three are under the SIL
+  Open Font License; the licences are next to the fonts in `fonts/`.
+- **Colours.** Text and lines are phosphor green with a soft glow. Each metric gets its own phosphor shade, so CPU,
+  GPU and memory still tell apart. Status colours keep their meaning: warnings are amber, errors and a session waiting
+  for an answer are red, and information is cyan. An AI quota dial still turns amber at 80 % and red at 95 %.
+- **Screen.** Static scanlines and a vignette lie over the panel. They are drawn once, without an animation and
+  without a filter. Album art
+  and shortcut icons are tinted green.
+- **Loading bars.** Memory, disk, media progress and volume bars become a framed track of green blocks with a black
+  gap, like an old "LOADING…" screen. Sliders use the same blocks.
+- **Prompts.** Widget titles start with `>`, stat labels with `$`, shortcut keys with `./`, AI quota names are wrapped
+  in `[ ]`, the date ends in a blinking block cursor and the clock's colon blinks. With no album art the media card
+  shows `[ NO SIGNAL ]`.
+- **Cards.** Square cards with corner ticks. A pressed key inverts to dark on green.
+
+| AI quotas | Sessions (status colours kept) |
+|---|---|
+| ![AI quotas in the Terminal theme](screenshots/terminal-theme-ai-quotas.png) | ![Sessions in the Terminal theme: waiting in red, working in amber](screenshots/terminal-theme-sessions.png) |
+| **System** | **Shortcuts** |
+| ![System page in the Terminal theme](screenshots/terminal-theme-system.png) | ![Shortcuts in the Terminal theme](screenshots/terminal-theme-shortcuts.png) |
+
+The screenshots use the web demo's sample data.
+
+It goes best with the **Seamless panel** preset, the **Mono** font and square corners (radius 0). With the accent left
+at the default teal the theme uses phosphor green; a chosen accent is kept. With reduced motion on (Android: Remove
+animations) nothing blinks and the scanlines are left out. With **e-ink** on (Settings › Display), the scanlines,
+vignette and glow are left out.
+
 ## Wallpaper
 
 **Settings › Display › Wallpaper** puts a picture of your own (JPEG, PNG or WEBP, up to 4 MB) behind every page.
@@ -63,6 +98,33 @@ its revision in the address: a browser keeps it until the picture changes, while
 time the panel reloads (over USB or Wi-Fi), so a picture about the size of the phone's screen is the better choice.
 Blur is redrawn by the phone; on older phones keep it at 0. In `config.json` the look is `display.wallpaper`:
 `{ "dim": 45, "blur": 0 }`.
+
+## Page photo background
+
+A page can have a background of its own: in **Settings › Pages**, turn on **Photo background** under the page's name
+and choose its **Picture**:
+
+- **Photo frame pictures** (the default): the pictures of the Photo frame's source (Settings › General › Photo frame),
+  a new one fading in every minute, only on the page being shown.
+- **A picture for this page**: one JPEG, PNG or WEBP picture (up to 4 MB, no SVG) for this page only, saved as soon as
+  you choose it, like the wallpaper. The page must have been saved once first, so the agent knows it. Until a picture
+  is chosen the page keeps the wallpaper. Turning the photo background off keeps the picture and its options for
+  when it is turned on again; removing the page deletes its picture when the settings are saved, also when a new page
+  saved at the same time gets the removed page's id. A picture that can't be deleted at once (a file held open by
+  another program on Windows) is no longer shown, and the deletion is retried the next time the picture is requested or
+  the settings are saved. If even a marker for it can't be written, it is still not shown for the rest of that run.
+
+**Dim** (0–90 %, default 45) lays black over the picture and **Blur** (0–20 px, default 0) softens it, as for the
+wallpaper; both are saved with the other settings. On a page with its own picture, the picture covers the wallpaper.
+
+Page pictures are kept next to the settings as `page-pictures/<page id>.<ext>`. The panel asks the agent for one with
+the page and its revision in the address (`/api/wallpaper?page=<id>&v=<revision>`), like the wallpaper: a browser
+keeps it until the picture changes, while the Android app loads it again each time the panel reloads. The panel asks
+for the pictures of all its pages that use one when it builds its pages, not only for the page on screen. Uploading
+and removing stay on this computer
+(`/api/settings/wallpaper?page=<id>`). In `config.json` the options are the page's `photoBg`:
+`{ "enabled": true, "dim": 45, "blur": 0, "source": "photos" }`, where `source` is `photos` or `image`; any other
+value reads as `photos`.
 
 ## Configuration
 

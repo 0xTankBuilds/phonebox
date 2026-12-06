@@ -152,7 +152,7 @@ async function stubAudio(page) {
         const o = { freq: 0, gain: null, stop() {} };
         o.frequency = param((v) => { o.freq = v; });
         o.connect = (g) => { o.gain = g; };
-        o.start = () => window.__tones.push({ freq: o.freq, peak: o.gain ? o.gain.peak : 0 });
+        o.start = (at) => window.__tones.push({ freq: o.freq, peak: o.gain ? o.gain.peak : 0, at });
         return o;
       }
     };
@@ -266,6 +266,57 @@ test('the audio output is let go a moment after the chime, and the next chime ta
   expect((await tones(page)).length).toBeGreaterThan(0);
 });
 
+// A slow phone's output plays only 0.3 to 0.4 s after the context is resumed: tones scheduled before the resume has
+// finished, or right after it, were lost and the whole chime stayed silent.
+test('a chime on the resumed audio output waits for the resume and starts later, so a slow phone plays all of it', async ({ page }) => {
+  await stubAudio(page);
+  await show(page, { focus: 1, break: 1, sound: true });
+  await page.evaluate(async () => (await import('/panel/main.js')).chime(60));
+  expect((await tones(page)).map(t => t.at)).toEqual([0.02, 0.27]); // already running: right away
+  await page.clock.fastForward(2000);
+  expect(await page.evaluate(() => window.__audio.state)).toBe('suspended');
+
+  await page.evaluate(async () => {
+    const audio = window.__audio;
+    window.__tones = [];
+    audio.currentTime = 10;
+    audio.resume = () => new Promise((done) => { window.__resumed = () => { audio.state = 'running'; done(); }; });
+    (await import('/panel/main.js')).chime(60);
+  });
+  expect(await tones(page)).toEqual([]); // nothing is scheduled on an output that isn't running yet
+  await page.evaluate(() => window.__resumed());
+  const at = (await tones(page)).map(t => t.at);
+  expect(at.length).toBe(2);
+  expect(at[0]).toBeCloseTo(10.4);
+  expect(at[1]).toBeCloseTo(10.65);
+  // and the output is let go again after the later tones
+  await page.clock.fastForward(1700);
+  expect(await page.evaluate(() => window.__audio.state)).toBe('running');
+  await page.clock.fastForward(300);
+  expect(await page.evaluate(() => window.__audio.state)).toBe('suspended');
+});
+
+// A resume that takes over 3 s (a browser waiting for a tap) drops the chime, and still lets the output sleep again.
+test('a chime whose resume comes too late is dropped and the output is let go again', async ({ page }) => {
+  await stubAudio(page);
+  await show(page, { focus: 1, break: 1, sound: true });
+  await page.evaluate(async () => (await import('/panel/main.js')).chime(60));
+  await page.clock.fastForward(2000);
+  expect(await page.evaluate(() => window.__audio.state)).toBe('suspended');
+  await page.evaluate(async () => {
+    const audio = window.__audio;
+    window.__tones = [];
+    audio.resume = () => new Promise((done) => { window.__resumed = () => { audio.state = 'running'; done(); }; });
+    (await import('/panel/main.js')).chime(60);
+  });
+  await page.clock.fastForward(3500);
+  await page.evaluate(() => window.__resumed());
+  expect(await tones(page)).toEqual([]);
+  expect(await page.evaluate(() => window.__audio.state)).toBe('running');
+  await page.clock.fastForward(1100);
+  expect(await page.evaluate(() => window.__audio.state)).toBe('suspended');
+});
+
 test('Pomodoro widgets with the same sequence share one timer across pages, and another sequence keeps its own (#741)', async ({ page }) => {
   await page.clock.install({ time: NOON });
   await page.goto('/panel/style.css');
@@ -294,4 +345,76 @@ test('Pomodoro widgets with the same sequence share one timer across pages, and 
   await page.reload();
   await expect(page.locator('.page').nth(0).locator('.w-pomodoro .g-val')).toHaveText('24:00');
   await expect(page.locator('.page').nth(0).locator('.w-pomodoro')).not.toHaveClass(/\brun\b/);
+});
+
+// ---- "Start each step with a tap" (#1072): when a step ends the timer waits on the next one until ▶ is tapped
+
+test('with "Start each step with a tap" it waits after focus, break and long break until ▶ starts the next step', async ({ page }) => {
+  const p = await show(page, { focus: 1, break: 1, longEvery: 2, longBreak: 1, tapToStart: true });
+  const time = p.w.locator('.g-val');
+  const waitsOn = async (label) => {
+    await expect(p.label).toHaveText(label);
+    await expect(p.w).not.toHaveClass(/\brun\b/);
+    await expect(time).toHaveText('1:00');
+    await page.clock.fastForward(5 * MIN); // nobody is there: it still waits
+    await expect(p.label).toHaveText(label);
+    await expect(time).toHaveText('1:00');
+    await expect(p.w.getByRole('button', { name: 'Start', exact: true })).toBeVisible();
+  };
+  await p.play();
+  await page.clock.fastForward(MIN + 1500);
+  await expect(page.locator('#toast')).toContainText('Time for a break'); // it still says what comes next
+  await waitsOn('Break');
+  await expect(p.sub.locator('.sr-only')).toHaveText('Sessions completed today: 1');
+  await p.play();
+  await expect(p.w).toHaveClass(/\brun\b/);
+  await page.clock.fastForward(MIN + 1500);
+  await waitsOn('Focus 2/2');
+  await p.play();
+  await page.clock.fastForward(MIN + 1500);
+  await waitsOn('Long break');
+  await p.play();
+  await page.clock.fastForward(MIN + 1500);
+  await waitsOn('Focus 1/2');
+});
+
+test('with "Start each step with a tap" off, the next step starts by itself, as before', async ({ page }) => {
+  const p = await show(page, { focus: 1, break: 1, tapToStart: false });
+  await p.play();
+  await page.clock.fastForward(MIN + 1500);
+  await expect(p.label).toHaveText('Break');
+  await expect(p.w).toHaveClass(/\brun\b/);
+});
+
+test('a step waiting for a tap still waits after the panel restarts', async ({ page }) => {
+  const p = await show(page, { focus: 1, break: 1, tapToStart: true });
+  await p.play();
+  await page.clock.fastForward(MIN + 1500);
+  await expect(p.label).toHaveText('Break');
+  await page.reload();
+  const w = page.locator('.w-pomodoro');
+  await expect(w.locator('.g-label')).toHaveText('Break');
+  await page.clock.fastForward(5 * MIN);
+  await expect(w).not.toHaveClass(/\brun\b/);
+  await expect(w.locator('.g-val')).toHaveText('1:00');
+});
+
+test('a Pomodoro that waits for a tap and one that does not keep their own timers, even with the same sequence', async ({ page }) => {
+  await page.clock.install({ time: NOON });
+  await page.goto('/panel/style.css');
+  await page.evaluate(() => {
+    localStorage.clear();
+    const pomo = (id, x, options) => ({ id, type: 'pomodoro', x, y: 0, w: 6, h: 6, options });
+    localStorage.setItem('pb-demo-config', JSON.stringify({
+      night: { enabled: false }, rules: [], shortcuts: [], display: { idleReturnSec: 0 },
+      pages: [{ id: 'a', title: 'A', widgets: [pomo('auto', 0, { focus: 25, break: 5 }), pomo('tap', 6, { focus: 25, break: 5, tapToStart: true })] }],
+    }));
+  });
+  await page.goto('/panel/');
+  const auto = page.locator('.w-pomodoro').nth(0), tap = page.locator('.w-pomodoro').nth(1);
+  await auto.locator('.pb.main').click();
+  await page.clock.fastForward(MIN);
+  await expect(auto.locator('.g-val')).toHaveText('24:00');
+  await expect(tap).not.toHaveClass(/\brun\b/);
+  await expect(tap.locator('.g-val')).toHaveText('25:00');
 });

@@ -17,7 +17,8 @@ internal sealed class ImmichClient(HttpClient http, Uri server, string key)
     private const long MaxJsonBytes = 16L * 1024 * 1024, MaxImageBytes = 12L * 1024 * 1024;
     private const int PageSize = 1000, MaxPages = 10, MaxForbiddenBytes = 4096;
 
-    internal sealed record Asset(string Id, long Ticks);
+    /// <summary>An image of the album; <c>Name</c> is Immich's original file name (only shown as a caption, without its extension).</summary>
+    internal sealed record Asset(string Id, long Ticks, string? Name = null);
 
     internal const string BadKey = "The Immich API key has characters that are not allowed";
     internal const string Unreachable = "The Immich server can't be reached", TimedOut = "The Immich server didn't answer in time";
@@ -88,7 +89,7 @@ internal sealed class ImmichClient(HttpClient http, Uri server, string key)
                     if (a.ValueKind != JsonValueKind.Object || Str(a, "type") != "IMAGE" || Str(a, "id") is not { } id || !Guid.TryParse(id, out _) || !seen.Add(id)) continue;
                     if (a.TryGetProperty("isTrashed", out var trashed) && trashed.ValueKind == JsonValueKind.True) continue;
                     var ticks = Str(a, "updatedAt") is { } t && DateTimeOffset.TryParse(t, null, System.Globalization.DateTimeStyles.AssumeUniversal, out var at) ? at.UtcTicks : 0;
-                    assets.Add(new(id, ticks));
+                    assets.Add(new(id, ticks, Str(a, "originalFileName")));
                     if (assets.Count >= PhotoFrame.MaxFiles) break;
                 }
                 if (Str(found, "nextPage") is not { Length: > 0 }) break;
@@ -213,7 +214,7 @@ public sealed partial class PhotoFrame
             var (assets, error) = Client.AlbumAssets(album, ct).GetAwaiter().GetResult();
             if (assets is null) return new(Key, [], 0, error, ImmichClient.IsTransient(error));
             // Path holds the asset id: the phone only ever sees the keyed id
-            var photos = assets.Select(a => new Photo(IdOf("immich:" + album, a.Id), a.Id, 0, a.Ticks)).ToList();
+            var photos = assets.Select(a => new Photo(IdOf("immich:" + album, a.Id), a.Id, 0, a.Ticks, CaptionOf(a.Name))).ToList();
             return new(Key, photos, 0, photos.Count == 0 ? "No photos in the album" : null);
         }
 

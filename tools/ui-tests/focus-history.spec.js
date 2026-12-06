@@ -294,3 +294,18 @@ test('a focus step shows its minutes as it goes, and a restarted or skipped step
   await expect(p.line).toHaveAttribute('data-minutes', '0,0,0,0,0,0,0');
   expect(await saved(page)).toBeNull();
 });
+
+test('with "Start each step with a tap", a focus step waiting for the tap adds nothing (#1072)', async ({ page }) => {
+  const p = await show(page, { options: { focus: 1, break: 1, tapToStart: true } });
+  await p.play();
+  await page.clock.fastForward(MIN + 1500);
+  await expect(p.label).toHaveText('Break');
+  await expect(p.line).toHaveAttribute('data-minutes', '0,0,0,0,0,0,1');
+  await p.play(); // the break
+  await page.clock.fastForward(MIN + 1500);
+  await expect(p.label).toHaveText('Focus');
+  await page.clock.fastForward(10 * MIN); // the next focus step waits, nobody is there
+  await expect(p.line).toHaveAttribute('data-minutes', '0,0,0,0,0,0,1');
+  await expect(p.total).toHaveText('1 min');
+  expect(await saved(page)).toEqual({ '2026-01-15': 1 });
+});

@@ -59,6 +59,7 @@ h2 { font-size: 20px; margin: 0 0 4px; }
 /* a widget's options in groups: an option with a "section" starts a new one under a small heading */
 .opt-section { margin: 18px 0 10px; padding-top: 12px; border-top: 1px solid var(--line, #e5e7eb); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
 .field .hint { font-size: 12px; color: var(--muted); }
+.field .hint.macro-help { white-space: pre-line; font-family: ui-monospace, Consolas, monospace; line-height: 1.5; padding: 8px 10px; background: rgba(255, 255, 255, .04); border-radius: 8px; }
 #adbFound { overflow-wrap: anywhere; }
 input[type=text], input[type=number], input[type=time], select, textarea {
   background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; outline: none; min-width: 0;
@@ -67,9 +68,13 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
 .check { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; user-select: none; margin-inline-end: 14px; }
 .check input { accent-color: var(--accent); width: 16px; height: 16px; }
+.check:has(input:disabled) { opacity: .55; cursor: default; }
+.tone-row { gap: 8px; margin-bottom: 8px; }
+.tone-row .check { margin-inline-end: 6px; }
+.tone-row .btn:disabled { opacity: .55; }
 .ha-row { padding: 8px 0; border-bottom: 1px solid var(--line, rgba(255,255,255,.08)); }
 .ha-row input[type=text] { min-width: 0; }
-.klipper-printer input[type=password] { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; outline: none; }
+.klipper-printer input[type=password], .octoprint-printer input[type=password] { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; outline: none; }
 #mqttSubs input[aria-invalid="true"] { border-color: var(--danger); }
 
 /* switch */
@@ -851,6 +856,23 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <button class="btn sm" id="bambuAdd" data-i18n="s.bambu.add">＋ Add a printer</button>
       </div>
 
+      <div class="card" data-status="octoPrint.enabled" data-area="connections" id="octoprintCard">
+        <h3 data-i18n="s.octoprint.title">OctoPrint printers</h3>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="octoPrint.enabled" aria-labelledby="octoprintEnabledLabel"><span></span></label> <span id="octoprintEnabledLabel" data-i18n="s.octoprint.enable">Read OctoPrint printers (for the OctoPrint printer widget)</span></div>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.octoprint.hint">For printers run by OctoPrint, such as OctoPi on a Raspberry Pi. The agent only reads the job and the temperatures over your local network, only while a widget shows it; it never sends a command, so it cannot start, stop or change a print. Enter the IP address (port 80 on OctoPi, 5000 for a hand install) and an API key from OctoPrint › Settings › Application Keys, then press Test. The key never reaches the phone. See docs/OCTOPRINT.md.</p>
+        <div id="octoprintPrinters"></div>
+        <button class="btn sm" id="octoprintAdd" data-i18n="s.klipper.add">＋ Add a printer</button>
+      </div>
+
+      <div class="card" data-status="websites.enabled" data-area="connections" id="websitesCard">
+        <h3 data-i18n="s.websites.title">Website status</h3>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="websites.enabled" aria-labelledby="websitesEnabledLabel"><span></span></label> <span id="websitesEnabledLabel" data-i18n="s.websites.enable">Check websites (for the Website status widget and the "a website is down" rule)</span></div>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.websites.hint">Checked from this computer with a plain GET, only while a Website status widget or an enabled rule uses the site: no cookies, at most 3 redirects, the certificate always checked. Up means a 2xx or 3xx answer (or the status you expect) and the word you enter, if any. For a self-signed site press Test, then Pin this certificate. The addresses never reach the phone. See docs/WEBSITES.md.</p>
+        <div class="field" style="max-width:220px"><label for="websitesEvery" data-i18n="s.websites.every">Check every (seconds, at least 30)</label><input id="websitesEvery" type="number" min="30" max="3600" data-bind="websites.everySec" data-type="int"></div>
+        <div id="websitesSites"></div>
+        <button class="btn sm" id="websitesAdd" data-i18n="s.websites.add">＋ Add a site</button>
+      </div>
+
       <div class="card" data-status="obs.enabled" data-area="connections">
         <h3 data-i18n="s.obs.title">OBS Studio</h3>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="obs.enabled"><span></span></label> <span data-i18n-html="s.obs.enable">Connect to OBS (for the <b>OBS</b> widget, the On air widget and rules)</span></div>
@@ -896,11 +918,16 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
           <div class="field" style="margin:0"><label data-i18n="lang.label">Language</label>
             <select data-bind="display.language" id="displayLangSel"></select></div>
           <div class="field" style="margin:0"><label data-i18n="s.display.theme">Theme</label>
-            <select data-bind="display.theme"><option value="default" data-i18n="s.display.theme.default">Default</option><option value="amoled" data-i18n="s.display.theme.amoled">AMOLED black</option><option value="midnight" data-i18n="s.display.theme.midnight">Midnight blue</option><option value="warm" data-i18n="s.display.theme.warm">Warm</option><option value="graphite" data-i18n="s.display.theme.graphite">Graphite</option><option value="white" data-i18n="s.display.theme.white">White</option></select></div>
+            <select data-bind="display.theme"><option value="default" data-i18n="s.display.theme.default">Default</option><option value="amoled" data-i18n="s.display.theme.amoled">AMOLED black</option><option value="midnight" data-i18n="s.display.theme.midnight">Midnight blue</option><option value="warm" data-i18n="s.display.theme.warm">Warm</option><option value="graphite" data-i18n="s.display.theme.graphite">Graphite</option><option value="white" data-i18n="s.display.theme.white">White</option><option value="instrument" data-i18n="s.display.theme.instrument">Instrument</option><option value="terminal" data-i18n="s.display.theme.terminal">Terminal</option></select></div>
           <div class="field" style="margin:0"><label data-i18n="s.display.accent">Accent colour</label><input type="color" data-bind="display.accent" style="width:56px;height:36px;padding:2px"></div>
           <label class="check" style="margin-bottom:8px"><input type="checkbox" data-bind="display.artTint"> <span data-i18n="s.display.artTint">Tint the background with the album art</span></label>
         </div>
         <label class="check" style="margin-bottom:12px"><input type="checkbox" data-bind="display.eInk"> <span data-i18n="s.display.eInk">E-ink screen</span></label>
+        <label class="check" style="margin-bottom:12px"><input type="checkbox" data-bind="display.noShadows"> <span data-i18n="s.display.noShadows">Disable shadows</span></label>
+        <div class="field" style="max-width:420px">
+          <label for="widgetFill"><span data-i18n="s.display.widgetFill">Widget background fill</span> <output id="widgetFillValue" for="widgetFill">100%</output></label>
+          <input id="widgetFill" type="range" min="0" max="100" value="100" data-bind="display.widgetFill" data-type="int">
+        </div>
         <div class="field" style="max-width:640px"><label data-i18n="s.display.wallpaper">Wallpaper</label>
           <div class="row" style="align-items:center;gap:8px;flex-wrap:wrap">
             <img id="wallpaperPreview" alt="" style="width:96px;height:54px;object-fit:cover;border-radius:6px;border:1px solid var(--line);display:none">
@@ -937,9 +964,17 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <label class="check"><input type="checkbox" data-bind="display.showSeconds"> <span data-i18n="s.display.showSeconds">Show seconds on the clock</span></label>
         <label class="check"><input type="checkbox" data-bind="display.vibrate"> <span data-i18n="s.display.vibrate">Vibrate when a session finishes or needs input</span></label>
         <label class="check"><input type="checkbox" data-bind="display.finishToast"> <span data-i18n="s.display.finishToast">Show a message when a session finishes</span></label>
-        <label class="check"><input type="checkbox" data-bind="display.finishSound"> <span data-i18n="s.display.finishSound">Sound when a session finishes</span></label>
-        <label class="check"><input type="checkbox" data-bind="display.approvalSound"> <span data-i18n="s.display.approvalSound">Sound when a permission prompt appears</span></label>
-        <label class="check"><input type="checkbox" data-bind="display.notifySound"> <span data-i18n="s.display.notifySound">Sound when a notification arrives</span></label>
+        <div class="field" style="max-width:420px"><label data-i18n="s.display.finishToastSec">How long the finished message stays (seconds)</label>
+          <select data-bind="display.finishToastSec" data-type="int"><option value="3">3</option><option value="5">5</option><option value="10">10</option><option value="20">20</option><option value="30">30</option><option value="0" data-i18n="s.display.finishToastSec.tap">Until tapped</option></select></div>
+        <div class="row tone-row"><label class="check"><input type="checkbox" data-bind="display.finishSound"> <span id="finishSoundLbl" data-i18n="s.display.finishSound">Sound when a session finishes</span></label>
+          <select id="finishTone" data-bind="display.finishTone" aria-label="Tone" data-i18n-aria="s.display.tone" aria-describedby="finishSoundLbl"><option value="beeps" data-i18n="s.display.tone.beeps">Two beeps</option><option value="rising" data-i18n="s.display.tone.rising">Rising</option><option value="falling" data-i18n="s.display.tone.falling">Falling</option><option value="dingdong" data-i18n="s.display.tone.dingdong">Ding-dong</option><option value="bell" data-i18n="s.display.tone.bell">Soft bell</option></select>
+          <button type="button" class="btn sm" id="finishTonePlay" aria-describedby="finishSoundLbl" onclick="playTone('finish')" data-i18n="s.display.tone.play">Play</button></div>
+        <div class="row tone-row"><label class="check"><input type="checkbox" data-bind="display.approvalSound"> <span id="approvalSoundLbl" data-i18n="s.display.approvalSound">Sound when a permission prompt appears</span></label>
+          <select id="approvalTone" data-bind="display.approvalTone" aria-label="Tone" data-i18n-aria="s.display.tone" aria-describedby="approvalSoundLbl"><option value="beeps" data-i18n="s.display.tone.beeps">Two beeps</option><option value="rising" data-i18n="s.display.tone.rising">Rising</option><option value="falling" data-i18n="s.display.tone.falling">Falling</option><option value="dingdong" data-i18n="s.display.tone.dingdong">Ding-dong</option><option value="bell" data-i18n="s.display.tone.bell">Soft bell</option></select>
+          <button type="button" class="btn sm" id="approvalTonePlay" aria-describedby="approvalSoundLbl" onclick="playTone('approval')" data-i18n="s.display.tone.play">Play</button></div>
+        <div class="row tone-row"><label class="check"><input type="checkbox" data-bind="display.notifySound"> <span id="notifySoundLbl" data-i18n="s.display.notifySound">Sound when a notification arrives</span></label>
+          <select id="notifyTone" data-bind="display.notifyTone" aria-label="Tone" data-i18n-aria="s.display.tone" aria-describedby="notifySoundLbl"><option value="beeps" data-i18n="s.display.tone.beeps">Two beeps</option><option value="rising" data-i18n="s.display.tone.rising">Rising</option><option value="falling" data-i18n="s.display.tone.falling">Falling</option><option value="dingdong" data-i18n="s.display.tone.dingdong">Ding-dong</option><option value="bell" data-i18n="s.display.tone.bell">Soft bell</option></select>
+          <button type="button" class="btn sm" id="notifyTonePlay" aria-describedby="notifySoundLbl" onclick="playTone('notify')" data-i18n="s.display.tone.play">Play</button></div>
         <div class="field" style="max-width:420px"><label data-i18n="s.display.finishSoundVolume">Sound volume (% of the phone's media volume)</label><input type="number" min="10" max="100" data-bind="display.finishSoundVolume" data-type="int"></div>
         <label class="check"><input type="checkbox" data-bind="display.volumeKeys"> <span data-i18n="s.display.volumeKeys">The phone's volume keys switch pages</span></label>
         <label class="check"><input type="checkbox" data-bind="display.autoBrightness"> <span data-i18n="s.display.autoBrightness">Brightness follows the room (light sensor)</span></label>
@@ -947,7 +982,10 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <label class="check"><input type="checkbox" data-bind="display.nightWhenUnreachable"> <span data-i18n="s.display.nightWhenUnreachable">Show the night screen when the computer is unreachable</span></label>
         <div class="field" style="max-width:420px"><label data-i18n="s.display.unreachableNightDelay">Minutes before the night screen comes on</label><input type="number" min="1" max="30" data-bind="display.unreachableNightDelayMin" data-type="int"></div>
         <label class="check"><input type="checkbox" data-bind="display.proximityWake"> <span data-i18n="s.display.proximityWake">A hand near the phone wakes the night screen</span></label>
-        <label class="check"><input type="checkbox" data-bind="display.controlsTop"> <span data-i18n="s.display.controlsTop">Page dots and the Allow / Deny buttons at the top of the screen</span></label>
+        <label class="check"><input type="checkbox" id="controlsTopOpt" data-bind="display.controlsTop"> <span data-i18n="s.display.controlsTop">Page dots and the Allow / Deny buttons at the top of the screen</span></label>
+        <div class="field" style="max-width:420px"><label for="controlsSide" data-i18n="s.display.controlsSide">Page dots and the Allow / Deny buttons on a side of the screen</label>
+          <select id="controlsSide" aria-describedby="controlsSideHint" data-bind="display.controlsSide"><option value="none" data-i18n="s.display.controlsSide.none">No</option><option value="left" data-i18n="s.display.pageBarSide.left">Left</option><option value="right" data-i18n="s.display.pageBarSide.right">Right</option></select>
+          <span class="hint" id="controlsSideHint" data-i18n="s.display.controlsSideHint">Left or Right wins over the top option above. A page bar set to Bottom goes to the same side.</span></div>
         <div class="row" style="gap:16px;margin-top:8px;align-items:flex-end;flex-wrap:wrap">
           <div class="field" style="margin:0"><label data-i18n="s.display.pageBar">Page navigation</label>
             <select data-bind="display.pageBar"><option value="dots" data-i18n="s.display.pageBar.dots">Dots</option><option value="auto" data-i18n="s.display.pageBar.auto">Page bar when you touch the dots</option><option value="bar" data-i18n="s.display.pageBar.bar">Page bar, always shown</option><option value="hidden" data-i18n="s.display.pageBar.hidden">Hidden</option></select></div>
@@ -963,6 +1001,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <label class="check"><input type="checkbox" data-bind="display.pixelShift"> <span data-i18n="s.oled.pixelShift">Move the panel by a few pixels every 2 minutes, and the night clock around the screen</span></label>
         <div class="field" style="max-width:420px;margin-top:8px"><label data-i18n="s.oled.idleDim">Dim the panel after (minutes without a touch, 0 = never)</label><input type="number" min="0" max="1440" data-bind="display.idleDimMin" data-type="int">
           <span class="hint" data-i18n="s.oled.idleDimHint">A touch brightens it again without pressing anything; so do a page switch, a notification and a permission prompt.</span></div>
+        <span class="hint" style="display:block;margin-top:6px" data-i18n="s.oled.perDeviceHint">Each device can override these (Settings › Phones).</span>
       </div>
 
       <div class="card" data-area="device">
@@ -1054,6 +1093,13 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <label class="check"><input type="checkbox" data-bind="antigravity.shareSessionTitles"> <span data-i18n="s.antigravity.shareSessionTitles">Show Antigravity chat titles on the phone (Antigravity draws them from the conversation)</span></label>
       </div>
 
+      <div class="card" data-status="vibe.sessions" data-area="ai">
+        <h3 data-i18n="s.vibe.title">Vibe sessions</h3>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.vibe.hint">Show recent Mistral Vibe sessions on the AI sessions widget (off by default). Vibe keeps its sessions under ~/.vibe/logs/session (or $VIBE_HOME/logs/session). Only session metadata and token counters are kept; prompts, replies and tool arguments are never shown, stored or sent.</p>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="vibe.sessions" aria-labelledby="vibeSessionsLabel"><span></span></label> <span id="vibeSessionsLabel" data-i18n="s.vibe.sessions">Show Vibe sessions</span></div>
+        <label class="check"><input type="checkbox" data-bind="vibe.shareSessionTitles"> <span data-i18n="s.vibe.shareSessionTitles">Show Vibe session titles on the phone (Vibe writes a title for each session)</span></label>
+      </div>
+
       <div class="card" data-area="device" id="bridgeCard" style="display:none">
         <h3 data-i18n="s.bridge.title">Phone bridge</h3>
         <p class="hint" style="margin:0 0 12px" data-i18n="s.bridge.hint">Share what you copy between this Mac and the paired phone (off by default). The text goes only to your own phone over the PhoneBox link and is not stored. The PhoneBox app has its own Phone bridge switch, and both must be on.</p>
@@ -1100,6 +1146,13 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <label class="check"><input type="checkbox" data-bind="workBuddy.onlyWhenAway"> <span data-i18n="s.claude.onlyWhenAway">Only when I am away from the PC (no keyboard or mouse for a minute)</span></label>
         <div class="field" style="max-width:260px;margin-top:12px"><label for="workBuddyTimeout" data-i18n="s.claude.timeout">Seconds to answer before the terminal takes over</label><input id="workBuddyTimeout" type="number" min="10" max="3600" data-bind="workBuddy.timeoutSec" data-type="int"></div>
         <p class="hint" data-i18n="s.claude.timeoutReinstall">Each hook keeps the seconds it was installed with: after changing them, remove the hook and install it again.</p>
+        <label class="check"><input type="checkbox" data-bind="workBuddy.alwaysAllow"> <span data-i18n="s.workbuddy.alwaysAllow">Offer Always allow on the phone for requests that only read files on this computer (reading, listing and searching them). The workspace and tool are remembered on this computer, and later requests that match are allowed without a card.</span></label>
+        <div class="field" style="max-width:260px"><label for="workBuddyAlwaysCountdown" data-i18n="s.opencode.countdown">Seconds before Allow always can be pressed (0 = at once)</label><input id="workBuddyAlwaysCountdown" type="number" min="0" max="60" data-bind="workBuddy.alwaysCountdownSec" data-type="int"></div>
+        <div id="workBuddyAlways" style="margin:4px 0 14px">
+          <div class="row" style="margin-bottom:4px"><b data-i18n="s.workbuddy.alwaysList">Allowed always (workspace and tool)</b><button class="btn sm" id="workBuddyAlwaysClear" hidden data-i18n="s.workbuddy.alwaysForgetAll">Forget all</button></div>
+          <p class="hint" id="workBuddyAlwaysNone" style="margin:0" data-i18n="s.workbuddy.alwaysNone">Nothing is remembered.</p>
+          <div id="workBuddyAlwaysList"></div>
+        </div>
         <label class="check"><input type="checkbox" data-bind="workBuddy.sessions"> <span data-i18n="s.workbuddy.sessions">Show WorkBuddy sessions</span></label>
         <label class="check"><input type="checkbox" data-bind="workBuddy.showProgress"> <span data-i18n="s.workbuddy.showProgress">Show task progress and what the last turn changed</span></label>
         <label class="check"><input type="checkbox" data-bind="workBuddy.shareSessionTitles"> <span data-i18n="s.workbuddy.shareSessionTitles">Show step and file names (they are read from your chat)</span></label>
@@ -1109,6 +1162,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
             <option value="compact" data-i18n="s.workbuddy.progressDetail.compact">Compact — a segment bar on the row</option>
             <option value="full" data-i18n="s.workbuddy.progressDetail.full">Full — every step expanded under the row</option>
           </select></div>
+        <label class="check"><input type="checkbox" data-bind="workBuddy.showUsage"> <span data-i18n="s.workbuddy.showUsage">Show token and credit totals in the session details (today, this month, busiest models)</span></label>
 
         <div class="row" style="margin:14px 0 4px"><b style="min-width:92px">OpenCode</b></div>
         <p class="hint" style="margin:-2px 0 12px" data-i18n="s.opencode.hint">OpenCode permission prompts and agent questions reach the phone while its background service is running. Off until you turn it on here. Allow always saves the requested pattern for the project, so it arms only after a short countdown.</p>
@@ -1117,6 +1171,12 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <label class="check"><input type="checkbox" data-bind="opencode.shareSessionTitles"> <span data-i18n="s.opencode.shareSessionTitles">Show OpenCode session titles on the phone (OpenCode draws them from the conversation)</span></label>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="opencode.watchWsl"><span></span></label> <span data-i18n="s.opencode.watchWsl">Also watch OpenCode in WSL</span></div>
         <div class="field" style="max-width:260px"><label data-i18n="s.opencode.countdown">Seconds before Allow always can be pressed (0 = at once)</label><input type="number" min="0" max="60" data-bind="opencode.alwaysCountdownSec" data-type="int"></div>
+
+        <div class="row" style="margin:14px 0 8px"><b style="min-width:92px">Vibe</b></div>
+        <p class="hint" style="margin:-2px 0 12px" data-i18n="s.vibe.approvalsHint">Mistral Vibe permission prompts reach the phone through the agent's loopback connection to the local Vibe app server. Off until you turn it on here. The same per-widget gate as the other approvals applies.</p>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="vibe.phoneApprovals" aria-labelledby="vibeAskOnPhoneLabel"><span></span></label> <span id="vibeAskOnPhoneLabel" data-i18n="s.vibe.askOnPhone">Ask on the phone for Vibe</span></div>
+        <div class="field" style="max-width:260px"><label for="vibeTimeout" data-i18n="s.vibe.timeout">Seconds to answer before the terminal takes over</label><input id="vibeTimeout" type="number" min="10" max="3600" data-bind="vibe.timeoutSec" data-type="int"></div>
+        <p class="hint" style="margin:4px 0 0" data-i18n="s.vibe.timeoutReinstall">Changing this takes effect for new prompts; existing prompts use the value when they appeared.</p>
 
         <div class="row" style="margin:14px 0 8px"><b style="min-width:92px">Pi</b><button class="btn" id="piHookBtn" data-i18n="s.claude.installHook">Install hook</button><span class="hint" id="piHookState"></span></div>
         <p class="hint" style="margin:-2px 0 12px" data-i18n="s.pi.approvalsHint">Every bash, write and edit tool call reaches the phone, a read-only command like pwd included. With no phone, no answer, or PhoneBox closed, the call goes ahead as usual. Install hook writes a small Pi extension into each agent folder it finds; Remove hook deletes it.</p>
@@ -1133,9 +1193,16 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
             <label class="check"><input type="checkbox" id="cb_codex"> Codex</label>
             <label class="check"><input type="checkbox" id="cb_antigravity"> Antigravity</label>
             <label class="check"><input type="checkbox" id="cb_grok"> Grok</label>
+            <label class="check"><input type="checkbox" id="cb_ollama"> Ollama</label>
+            <label class="check"><input type="checkbox" id="cb_opencode"> OpenCode</label>
           </div>
           <span class="hint" data-i18n="s.quotas.sharedHint">Clock, AI quotas and CodexBar widgets follow this list unless a widget has its own Providers list. The Quota ring picker offers only these (plus Cursor), and a ring keeps the provider it already shows.</span>
           <span class="hint" data-i18n="s.quotas.grokHint">Grok uses the Grok CLI sign-in on this computer (grok login). PhoneBox reads that token without refreshing it, and asks Grok only while an enabled page shows Grok quotas.</span>
+          <span class="hint" data-i18n="s.quotas.ollamaHint">Ollama (off by default) needs an API key: create one at ollama.com/settings/keys and paste it below, or set the OLLAMA_API_KEY environment variable. The key is write-only: this page never shows it again. PhoneBox asks ollama.com only while an enabled page shows Ollama quotas, and never sends the key to the phone or the log.</span>
+        </div>
+        <div class="grid2" style="margin-top:8px">
+          <div class="field"><label for="ollamaKey" data-i18n="s.quotas.ollamaKey">Ollama API key</label><input id="ollamaKey" type="password" autocomplete="new-password" spellcheck="false">
+            <button class="btn sm" id="ollamaKeyRemove" data-i18n="s.quotas.ollamaRemoveKey" hidden>Remove the saved key</button></div>
         </div>
         <div class="field" style="margin-top:10px">
           <label class="check"><input type="checkbox" data-bind="codexBar.rotate"> <span data-i18n="s.quotas.rotate">Rotate providers automatically</span></label>
@@ -1157,6 +1224,24 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
             <div class="row" id="appMissing" hidden style="margin-top:8px"><button class="btn primary sm" id="installApp" data-i18n="s.conn.installApp">Install the phone app</button><span class="hint" id="appMissingText"></span></div></div>
           <div class="field"><label data-i18n="s.conn.adbPath">Path to adb.exe (empty = auto-detect)</label><input type="text" data-bind="adbPath" placeholder="auto-detected"><span class="hint" id="adbFound"></span></div>
         </div>
+        <div class="opt-section" data-i18n="s.conn.wifiAdb">Wi-Fi ADB</div>
+        <p class="hint" style="margin:0 0 10px" data-i18n="s.conn.wifiAdbHint">Android 11 or later, on the same network as this computer: open Developer options › Wireless debugging and tap “Pair device with pairing code”. Enter the IP address, port and code it shows, then connect with the IP address and port on the Wireless debugging screen itself (another port). A connected phone is an ADB device like one on USB: choose it under “Phone to use”, and Updates installs the app over Wi-Fi.</p>
+        <div class="grid2" id="wifiAdb">
+          <div class="field">
+            <label for="wifiAdbPairAddress" data-i18n="s.conn.wifiPairAddress">Pairing IP address and port</label>
+            <input type="text" id="wifiAdbPairAddress" placeholder="192.168.1.20:37000" autocomplete="off" spellcheck="false" maxlength="64">
+            <label for="wifiAdbCode" data-i18n="s.conn.wifiPairCode">Pairing code</label>
+            <!-- text, not password: a one-time code that a password manager must not offer to save -->
+            <input type="text" id="wifiAdbCode" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" spellcheck="false" placeholder="123456">
+            <div><button class="btn sm" type="button" id="wifiAdbPair" data-i18n="s.conn.wifiPair">Pair</button></div>
+          </div>
+          <div class="field">
+            <label for="wifiAdbAddress" data-i18n="s.conn.wifiAddress">Connection IP address and port</label>
+            <input type="text" id="wifiAdbAddress" placeholder="192.168.1.20:41000" autocomplete="off" spellcheck="false" maxlength="64">
+            <div><button class="btn sm" type="button" id="wifiAdbConnect" data-i18n="s.conn.wifiConnect">Connect</button></div>
+          </div>
+        </div>
+        <p class="hint" id="wifiAdbStatus" role="status" aria-live="polite"></p>
         <div class="field">
           <label for="ignoredDeviceSerials" data-i18n="s.conn.ignoredDevices">Ignored USB devices</label>
           <div class="row" style="gap:8px">
@@ -1263,10 +1348,23 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 <script src="../panel/locale-zz-bambu.js"></script>
 <script src="../panel/locale-zz-torch.js"></script>
 <script src="../panel/locale-zz-klipper.js"></script>
+<script src="../panel/locale-zz-octoprint.js"></script>
+<script src="../panel/locale-zz-websites.js"></script>
+<script src="../panel/locale-zz-pagepicture.js"></script>
 <script src="../panel/locale-zz-changelog.js"></script>
 <script src="../panel/locale-zz-ghstars.js"></script>
+<script src="../panel/locale-zz-clipboard.js"></script>
+<script src="../panel/locale-zz-ghnotes.js"></script>
+<script src="../panel/locale-zz-phoneapps.js"></script>
+<script src="../panel/locale-zz-wifiadb.js"></script>
+<script src="../panel/locale-zz-tones.js"></script>
+<script src="../panel/locale-zz-appupdate.js"></script>
+<script src="../panel/locale-zz-pet.js"></script>
+<script src="../panel/locale-zz-spotify.js"></script>
+<script src="../panel/locale-zz-phone-oled.js"></script>
 <script src="../panel/i18n.js"></script>
 <script src="../panel/appearance.js"></script>
+<script src="../panel/tones.js"></script>
 <script>
 'use strict';
 // Declared before any other top-level statement runs: when the saved stage is "live", setStage() below calls
@@ -1507,6 +1605,7 @@ const PRESETS = [
 
 let cfg = null;        // settings being edited
 let saved = '';        // last saved JSON (dirty check)
+const pagePics = new Map(); // page id -> { url, shown, refresh }: a page's own picture, for the preview and the thumbnail
 let cfgVersion = null; // version of the settings file this page loaded; a save over a newer one is refused
 let spotifyOpen = false; // the Spotify connection section stays open across the re-render a save does
 let selKey = 0;
@@ -1653,6 +1752,14 @@ const gridCols = () => editorScreen().cols;
 const gridRows = () => editorScreen().rows;
 let selPage = 0;
 let selWidget = -1;
+let widgetTab = 'settings';
+/** Switch the inspector's settings/appearance tab and keep focus on the selected tab. */
+function selectWidgetTab(tab) {
+  if (widgetTab === tab) return;
+  widgetTab = tab;
+  renderInspector();
+  $('widget-tab-' + tab)?.focus();
+}
 let activeStackSubIdx = -1;
 const widgetDef = (type) => catalog.widgets.find((w) => w.type === type) || { type, name: type, icon: '◻', options: [], minW: 1, minH: 1, w: 2, h: 2 };
 const curPage = () => cfg.pages[selPage];
@@ -1665,8 +1772,11 @@ function deckCols() {
 // A Clock or AI quotas widget without a Providers list of its own follows the shared one in AI quotas › Tracked AI
 // services (#351): new widgets and templates are saved without one, and the panel and the agent read it the same way.
 const FOLLOWS_SHARED = new Set(['clock', 'quotas', 'codexbar']);
-const ALL_PROVIDERS = ['claude', 'codex', 'antigravity', 'grok'];
-const sharedProviders = () => Array.isArray(cfg.codexBar?.providers) ? cfg.codexBar.providers : ALL_PROVIDERS;
+// The providers ticked when nothing is saved yet. Ollama is known but not among them: it needs an API key and asks an
+// online service, so it is off until someone ticks it (Config.cs keeps the same default).
+const DEFAULT_PROVIDERS = ['claude', 'codex', 'antigravity', 'grok'];
+const ALL_PROVIDERS = [...DEFAULT_PROVIDERS, 'ollama', 'opencode'];
+const sharedProviders = () => Array.isArray(cfg.codexBar?.providers) ? cfg.codexBar.providers : DEFAULT_PROVIDERS;
 const followsShared = (w) => FOLLOWS_SHARED.has(w.type) && !Array.isArray(w.options?.providers);
 function optVal(w, o) {
   if (o.key === 'providers' && followsShared(w)) return sharedProviders();
@@ -1937,6 +2047,9 @@ function renderPageEditor() {
   const pbDim = pb?.dim ?? 45;
   const pbOutput = h('output', { style: { fontVariantNumeric: 'tabular-nums' } }, pbDim + '%');
   const pbRange = h('input', { type: 'range', min: 0, max: 90, step: 5, value: pbDim, 'aria-label': t('s.js.photoBgDim'), style: { flex: '1', minWidth: '120px' }, oninput: (e) => { p.photoBg.dim = Number(e.target.value); pbOutput.textContent = e.target.value + '%'; changed(); } });
+  const pbBlur = pb?.blur ?? 0;
+  const pbBlurOutput = h('output', { style: { fontVariantNumeric: 'tabular-nums' } }, pbBlur + ' px');
+  const pbBlurRange = h('input', { type: 'range', min: 0, max: 20, step: 1, value: pbBlur, 'aria-label': t('s.js.photoBgBlur'), style: { flex: '1', minWidth: '120px' }, oninput: (e) => { p.photoBg.blur = Number(e.target.value); pbBlurOutput.textContent = e.target.value + ' px'; changed(); } });
   $('peHead').replaceChildren(
     h('div', { class: 'card' },
       h('div', { class: 'row', style: { gap: '10px' } },
@@ -1969,10 +2082,19 @@ function renderPageEditor() {
       h('div', { class: 'row', style: { gap: '10px', alignItems: 'center', marginTop: '10px' } },
         h('label', { class: 'check', title: t('s.js.photoBgHint') }, h('label', { class: 'switch' },
           h('input', { type: 'checkbox', checked: pbEnabled, 'aria-label': t('s.js.photoBg'), onchange: (e) => {
-            p.photoBg = { enabled: e.target.checked, dim: pb?.dim ?? 45 };
+            p.photoBg = { enabled: e.target.checked, dim: pb?.dim ?? 45, blur: pb?.blur ?? 0, source: pb?.source === 'image' ? 'image' : 'photos' };
+            // the agent keeps a page picture's options while it is off, so they come back when it is turned on
             changed(); renderPageEditor();
           } }), h('span')), t('s.js.photoBg')),
-        ...(pbEnabled ? [h('span', { class: 'spacer' }), h('label', {}, t('s.js.photoBgDim')), pbRange, pbOutput] : []))));
+        ...(pbEnabled ? [h('span', { class: 'spacer' }), h('label', {}, t('s.js.photoBgDim')), pbRange, pbOutput] : [])),
+      ...(pbEnabled ? [
+        h('div', { class: 'row', style: { gap: '10px', alignItems: 'center', marginTop: '10px' } },
+          h('label', {}, t('s.js.photoBgSource')),
+          h('select', { 'aria-label': t('s.js.photoBgSource'), onchange: (e) => { p.photoBg.source = e.target.value; changed(); renderPageEditor(); } },
+            h('option', { value: 'photos', selected: pb.source !== 'image' }, t('s.js.photoBgPhotos')),
+            h('option', { value: 'image', selected: pb.source === 'image' }, t('s.js.photoBgImage'))),
+          h('span', { class: 'spacer' }), h('label', {}, t('s.js.photoBgBlur')), pbBlurRange, pbBlurOutput),
+        ...(pb.source === 'image' ? [pagePictureRow(p)] : [])] : [])));
   $('peHead').append(appearanceEditor(p, () => [cfg.display?.appearance], t('s.js.pageAppearance')));
   $('peRest').replaceChildren(
     h('p', { class: 'hint layout-hint', style: { margin: '6px 0 14px' } }, t('s.js.layoutHint')),
@@ -2029,6 +2151,14 @@ function sendPreview() {
   // the settings file has no wallpaper revision (the agent adds it for the phone): the preview gets the picture shown
   // here, so the darkening and blur being edited can be seen on it
   config.wallpaperRev = wallpaperShown;
+  // and each page's own picture the same way (the agent adds pictureRev for the phone)
+  const known = savedPageIds();
+  for (const page of config.pages || []) {
+    // a page's picture is fetched the first time the preview needs it; it calls back here when it arrives
+    if (page.photoBg?.source === 'image' && known.has(page.id) && pagePictureStale(page.id)) refreshPagePicture(page.id);
+    const shown = pagePics.get(page.id)?.shown;
+    if (shown) page.pictureRev = shown; else delete page.pictureRev;
+  }
   if (previewFrame && previewReady && stageMode === 'live')
     previewFrame.contentWindow.postMessage({ type: 'phonebox-preview', config, page: selPage }, location.origin);
   if (appearancePreviewFrame && appearancePreviewReady)
@@ -2337,10 +2467,25 @@ function renderInspector() {
           p.widgets.splice(selWidget, 1); tidyUpright(p); selWidget = -1; changed(); renderCanvas(); renderInspector();
         } }, t('s.js.remove')))),
     h('p', { class: 'hint', style: { margin: '0 0 12px' } }, d.desc),
-    ...d.options.filter((o) => optionShown(w, d, o)).flatMap((o) => [...(o.section ? [h('h4', { class: 'opt-section' }, o.section)] : []), optionField(w, o)]),
-    appearanceEditor(w, () => [cfg.display?.appearance, p.appearance], t('s.js.widgetAppearance'), true),
-    h('div', { class: 'row', style: { gap: '8px' } }, num('x', t('s.js.col'), 0, gridCols() - 1), num('y', t('s.js.row'), 0, gridRows() - 1),
-      num('w', t('s.js.width'), d.minW, gridCols()), num('h', t('s.js.height'), d.minH, gridRows())));
+    h('div', { class: 'row', role: 'tablist', 'aria-label': t('s.js.widget'), style: { gap: '6px', marginBottom: '12px' } },
+      ...[['settings', t('s.ap.widgetSettingsTab')], ['appearance', t('s.ap.widgetAppearanceTab')]].map(([tab, title]) =>
+        h('button', { type: 'button', role: 'tab', class: 'btn sm' + (widgetTab === tab ? ' primary' : ''),
+          id: 'widget-tab-' + tab, 'aria-selected': String(widgetTab === tab), 'aria-controls': 'widget-panel-' + tab,
+          tabindex: widgetTab === tab ? '0' : '-1',
+          onclick: () => selectWidgetTab(tab),
+          onkeydown: (e) => {
+            const tabs = ['settings', 'appearance'], at = tabs.indexOf(tab);
+            const next = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? tabs[(at + 1) % tabs.length]
+              : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? tabs[(at - 1 + tabs.length) % tabs.length]
+              : e.key === 'Home' ? tabs[0] : e.key === 'End' ? tabs[tabs.length - 1] : null;
+            if (next) { e.preventDefault(); selectWidgetTab(next); }
+          } }, title))),
+    h('div', { role: 'tabpanel', id: 'widget-panel-' + widgetTab, 'aria-labelledby': 'widget-tab-' + widgetTab },
+      ...(widgetTab === 'appearance'
+        ? [appearanceEditor(w, () => [cfg.display?.appearance, p.appearance], t('s.js.widgetAppearance'), true)]
+        : [...d.options.filter((o) => optionShown(w, d, o)).flatMap((o) => [...(o.section ? [h('h4', { class: 'opt-section' }, o.section)] : []), optionField(w, o)]),
+          h('div', { class: 'row', style: { gap: '8px' } }, num('x', t('s.js.col'), 0, gridCols() - 1), num('y', t('s.js.row'), 0, gridRows() - 1),
+            num('w', t('s.js.width'), d.minW, gridCols()), num('h', t('s.js.height'), d.minH, gridRows()))])))
 }
 
 function renderStackWidgetsOption(w, o) {
@@ -2663,6 +2808,39 @@ function optionField(w, o, onValChange) {
       };
       load();
       return field(h('div', { class: 'row', style: { gap: '8px' } }, select, h('button', { class: 'btn sm', onclick: load }, t('s.js.refresh'))));
+    }
+    case 'device-list': {
+      // The audio devices of the option's direction (o.group): the ticked ones are the only ones the widget shows,
+      // and none ticked shows them all.
+      // A picked device that is not connected now stays in the list, ticked and marked unavailable, so saving does not
+      // drop it and it can still be unticked. Before the agent answers (or when it cannot), the saved ids are listed.
+      const cur = () => { const x = optVal(w, o); return Array.isArray(x) ? [...new Set(x.filter((id) => typeof id === 'string' && id))] : []; };
+      const list = h('div', { class: 'opts' });
+      // read the stored value on every change: the inspector is not rebuilt between two ticks
+      const row = (id, text) => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: cur().includes(id), onchange: (e) => {
+        const next = cur().filter((x) => x !== id);
+        if (e.target.checked) next.push(id);
+        set(o.key, next);
+      } }), text);
+      const render = (items) => {
+        const live = new Set((items || []).map((item) => item.id));
+        list.replaceChildren(...(items || []).map((item) => row(item.id, item.name || item.id)),
+          ...cur().filter((id) => !live.has(id)).map((id) => row(id, items ? t('s.js.unavailable') + ' ' + id : id)));
+      };
+      let seq = 0;
+      const load = async () => {
+        const mine = ++seq;
+        try {
+          const response = await fetch('/api/controls/state');
+          if (!response.ok || mine !== seq) return;
+          const data = await response.json();
+          if (mine !== seq) return;
+          render((data.audio?.devices || []).filter((d) => d && typeof d.id === 'string' && (!o.group || d.direction === o.group)));
+        } catch (_) { }
+      };
+      render(null);
+      load();
+      return field(h('div', { class: 'row', style: { gap: '8px', alignItems: 'flex-start' } }, list, h('button', { class: 'btn sm', onclick: load }, t('s.js.refresh'))));
     }
     case 'number':
       return field(h('input', { type: 'number', min: o.min, max: o.max, step: o.step, value: v ?? '', style: { maxWidth: '140px' }, onchange: (e) => set(o.key, e.target.value === '' ? o.default : Number(e.target.value)) }));
@@ -3043,12 +3221,13 @@ function renderPhones() {
   const ago = (ms) => { if (!ms) return tc('not seen since the agent started'); const s = (Date.now() - ms) / 1000; return s < 15 ? tc('connected now') : s < 3600 ? tcv('seen {n} min ago', { n: Math.round(s / 60) }) : tcv('seen {n} h ago', { n: Math.round(s / 3600) }); };
   const list = phonesSeen.length ? phonesSeen : [];
   if (!list.length) { $('phoneList').replaceChildren(h('p', { class: 'hint', 'data-i18n': 's.phones.empty' }, t('s.phones.empty'))); return; }
-  const entry = (id) => { let e = cfg.phones.find((x) => x.id === id); if (!e) { e = { id, name: '', pages: null, homePage: null }; cfg.phones.push(e); } return e; };
-  $('phoneList').replaceChildren(...list.map((ph) => {
+  const entry = (id) => { let e = cfg.phones.find((x) => x.id === id); if (!e) { e = { id, name: '', pages: null, homePage: null, idleDimMin: null, pixelShift: null }; cfg.phones.push(e); } return e; };
+  $('phoneList').replaceChildren(...list.map((ph, idx) => {
     const conf = cfg.phones.find((x) => x.id === ph.id);
     const chosen = conf?.pages || null;
     const all = !chosen?.length;
     const wvMajor = ph.webView ? ph.webView.split('/')[1]?.split(/[.-]/)[0] : '';
+    const fid = (name) => `phone-${idx}-${String(ph.id).replace(/[^a-zA-Z0-9_-]/g, '_')}-${name}`;
     return h('div', { class: 'phone-row' },
       h('div', { class: 'row' },
         h('input', { type: 'text', value: conf?.name || '', placeholder: ph.model || 'Phone', style: { maxWidth: '220px' }, oninput: (e) => { entry(ph.id).name = e.target.value; changed(); } }),
@@ -3068,13 +3247,41 @@ function renderPhones() {
           // the list was rebuilt: keep the keyboard on the box just changed
           [...$('phoneList').querySelectorAll('input[data-page]')].find((x) => x.dataset.phone === ph.id && x.dataset.page === p.id)?.focus();
         } }), rich(`${p.icon || ''} ${p.title}`.trim())))),
-      // this device's own home page: empty follows the global one (Pages › page switching)
-      h('div', { class: 'field', style: { maxWidth: '260px', marginTop: '8px' } },
-        h('label', {}, t('s.pageSwitch.homePage')),
-        h('select', { onchange: (e) => { entry(ph.id).homePage = e.target.value || null; changed(); } },
-          h('option', { value: '' }, t('s.phones.homeDefault')),
-          ...cfg.pages.filter((p) => p.id && (all || chosen.includes(p.id))).map((p) =>
-            h('option', { value: p.id, selected: p.id === conf?.homePage }, plain(`${p.icon || ''} ${p.title}`))))));
+      // per-device overrides: empty follows the global setting (Pages › page switching / Screen protection)
+      h('div', { class: 'row', style: { flexWrap: 'wrap', gap: '12px', marginTop: '8px', alignItems: 'flex-start' } },
+        h('div', { class: 'field', style: { flex: '1 1 200px', maxWidth: '260px' } },
+          h('label', { for: fid('homePage') }, t('s.pageSwitch.homePage')),
+          h('select', { id: fid('homePage'), 'data-field': 'homePage', onchange: (e) => { entry(ph.id).homePage = e.target.value || null; changed(); } },
+            h('option', { value: '' }, t('s.phones.homeDefault')),
+            ...cfg.pages.filter((p) => p.id && (all || chosen.includes(p.id))).map((p) =>
+              h('option', { value: p.id, selected: p.id === conf?.homePage }, plain(`${p.icon || ''} ${p.title}`))))),
+        h('div', { class: 'field', style: { flex: '1 1 180px', maxWidth: '240px' } },
+          h('label', { for: fid('idleDimMin') }, t('s.phones.idleDim')),
+          h('input', {
+            id: fid('idleDimMin'), type: 'number', min: '0', max: '1440', 'data-field': 'idleDimMin',
+            value: conf?.idleDimMin ?? '', placeholder: t('s.phones.homeDefault'),
+            oninput: (e) => {
+              const raw = e.target.value.trim();
+              if (raw === '') { entry(ph.id).idleDimMin = null; changed(); return; }
+              const n = Number(raw);
+              if (Number.isFinite(n)) { entry(ph.id).idleDimMin = Math.max(0, Math.min(1440, Math.trunc(n))); changed(); }
+            },
+          }),
+          h('span', { class: 'hint' }, t('s.phones.idleDimHint'))),
+        h('div', { class: 'field', style: { flex: '1 1 160px', maxWidth: '220px' } },
+          h('label', { for: fid('pixelShift') }, t('s.phones.pixelShift')),
+          h('select', {
+            id: fid('pixelShift'),
+            'data-field': 'pixelShift',
+            onchange: (e) => {
+              const v = e.target.value;
+              entry(ph.id).pixelShift = v === 'true' ? true : v === 'false' ? false : null;
+              changed();
+            },
+          },
+            h('option', { value: '', selected: conf?.pixelShift == null }, t('s.phones.homeDefault')),
+            h('option', { value: 'true', selected: conf?.pixelShift === true }, t('s.phones.on')),
+            h('option', { value: 'false', selected: conf?.pixelShift === false }, t('s.phones.off'))))));
   }));
 }
 
@@ -3158,6 +3365,44 @@ $('installApp').onclick = async () => {
   $('installApp').disabled = false;
   setTimeout(loadInfo, 4000);
 };
+// Settings › Phone connection › Wi-Fi ADB (#1213): pair with Wireless debugging, or connect adb to it. The agent answers
+// with a kind of error, never adb's own text; the fields stay disabled until it answers (it runs one adb at a time).
+const WIFI_ADB_ERRORS = ['address', 'code', 'adb', 'busy', 'wrongCode', 'unreachable', 'notPaired', 'pairFailed', 'connectFailed'];
+async function wifiAdb(pair) {
+  const controls = [...$('wifiAdb').querySelectorAll('input, button')];
+  if (controls.some((c) => c.disabled)) return;
+  const status = $('wifiAdbStatus');
+  const address = $(pair ? 'wifiAdbPairAddress' : 'wifiAdbAddress').value.trim();
+  const codeInput = $('wifiAdbCode');
+  const code = pair ? codeInput.value.trim() : undefined;
+  if (pair) codeInput.value = ''; // a code works once: it is not kept in the page either
+  controls.forEach((c) => { c.disabled = true; });
+  status.textContent = t('s.conn.wifiWorking');
+  try {
+    const response = await fetch('/api/adb/wifi/' + (pair ? 'pair' : 'connect'), {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ address, code }),
+    });
+    const answer = await response.json().catch(() => ({}));
+    if (response.ok) {
+      status.textContent = t(pair ? 's.conn.wifiPaired' : 's.conn.wifiConnected');
+      // the connection address has the same IP and another port: start it off with the IP
+      const next = $('wifiAdbAddress');
+      if (pair && !next.value.trim()) next.value = address.replace(/\d+$/, '');
+      setTimeout(loadInfo, 2500);
+    } else {
+      const kind = WIFI_ADB_ERRORS.includes(answer.errorKind) ? answer.errorKind : (pair ? 'pairFailed' : 'connectFailed');
+      status.textContent = t('s.conn.wifiErr.' + kind);
+    }
+  } catch {
+    status.textContent = t('s.phoneMic.setupFailed'); // "Could not reach the agent."
+  } finally {
+    controls.forEach((c) => { c.disabled = false; });
+  }
+}
+$('wifiAdbPair').onclick = () => wifiAdb(true);
+$('wifiAdbConnect').onclick = () => wifiAdb(false);
+for (const [id, pair] of [['wifiAdbPairAddress', true], ['wifiAdbCode', true], ['wifiAdbAddress', false]])
+  $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); wifiAdb(pair); } });
 // Photo frame: show the fields of the chosen source; the Immich album list is only fetched on request
 let immichAlbums = [];   // the last list the agent sent; the chosen album is shown against it, also after Apply JSON or Revert
 let immichFor = '';      // the address and key that list was loaded with (compared in memory, never put in the page)
@@ -3222,6 +3467,7 @@ $('haTest').onclick = async () => {
 // without one keeps the stored one. "Remove" sends an empty one.
 function renderMqtt() {
   const saved = !!cfg.mqtt.passwordSet && cfg.mqtt.password !== '';
+  if (cfg.mqtt.passwordSet && cfg.mqtt.password === '') markRemoving(cfg.mqtt);
   // what is on the page is what is sent: after Revert the field shows a typed password again, or nothing
   $('mqttPassword').value = typeof cfg.mqtt.password === 'string' ? cfg.mqtt.password : '';
   $('mqttPassword').placeholder = saved ? '••••••••' : '';
@@ -3341,10 +3587,12 @@ $('mqttSubAdd').onclick = () => {
 };
 $('mqttPassword').oninput = () => {
   if ($('mqttPassword').value) cfg.mqtt.password = $('mqttPassword').value;
-  else delete cfg.mqtt.password; // emptied again: the stored one stays
+  // emptied again: the stored one stays, unless it was removed first, and then it stays removed
+  else if (cfg.mqtt.passwordSet && cfg.mqtt.removing) cfg.mqtt.password = '';
+  else delete cfg.mqtt.password;
   changed();
 };
-$('mqttPasswordRemove').onclick = () => { cfg.mqtt.password = ''; $('mqttPassword').value = ''; renderMqtt(); changed(); };
+$('mqttPasswordRemove').onclick = () => { markRemoving(cfg.mqtt); cfg.mqtt.password = ''; $('mqttPassword').value = ''; renderMqtt(); changed(); };
 // Slack: the token is write-only like the MQTT password ("tokenSet" instead); "Remove" sends an empty one
 function renderSlack() {
   const saved = !!cfg.slack.tokenSet && cfg.slack.token !== '';
@@ -3355,11 +3603,30 @@ function renderSlack() {
 $('slackToken').oninput = () => {
   if ($('slackToken').value) cfg.slack.token = $('slackToken').value;
   // emptied again: the stored one stays, unless it was removed first (Remove is hidden then) and stays removed
-  else if (cfg.slack.tokenSet && $('slackTokenRemove').hidden) cfg.slack.token = '';
+  else if (cfg.slack.tokenSet && cfg.slack.removing) cfg.slack.token = '';
   else delete cfg.slack.token;
   changed();
 };
-$('slackTokenRemove').onclick = () => { cfg.slack.token = ''; $('slackToken').value = ''; renderSlack(); changed(); };
+$('slackTokenRemove').onclick = () => { markRemoving(cfg.slack); cfg.slack.token = ''; $('slackToken').value = ''; renderSlack(); changed(); };
+// Remove was pressed for this section's saved secret: kept on the object but never saved (not enumerable), and gone with
+// it when the settings are loaded again. A redraw that shows Remove again (typing a new key, then something else
+// redrawing the form) must not turn an emptied field back into "keep the stored one".
+function markRemoving(section) { Object.defineProperty(section, 'removing', { value: true, writable: true, configurable: true, enumerable: false }); }
+// Ollama: the API key is write-only like the Slack token ("apiKeySet" instead); "Remove" sends an empty one
+function renderOllamaKey() {
+  const saved = !!cfg.ollama.apiKeySet && cfg.ollama.apiKey !== '';
+  $('ollamaKey').value = typeof cfg.ollama.apiKey === 'string' ? cfg.ollama.apiKey : '';
+  $('ollamaKey').placeholder = saved ? '••••••••' : '';
+  $('ollamaKeyRemove').hidden = !saved;
+}
+$('ollamaKey').oninput = () => {
+  if ($('ollamaKey').value) cfg.ollama.apiKey = $('ollamaKey').value;
+  // emptied again: the stored one stays, unless it was removed first, and then it stays removed
+  else if (cfg.ollama.apiKeySet && cfg.ollama.removing) cfg.ollama.apiKey = '';
+  else delete cfg.ollama.apiKey;
+  changed();
+};
+$('ollamaKeyRemove').onclick = () => { markRemoving(cfg.ollama); cfg.ollama.apiKey = ''; $('ollamaKey').value = ''; renderOllamaKey(); changed(); };
 // a token with scopes outside the manifest: the agent lists them in /api/slack/scopes (local only) once it has asked Slack about the token
 async function renderSlackScopes() {
   if (document.hidden || !cfg?.slack) return;
@@ -3386,11 +3653,11 @@ function renderKlipper() {
       oninput: (e) => { p.port = Number(e.target.value) || 7125; edited(); changed(); } });
     // the saved key is never sent back: left out, the agent keeps it; "" (Remove the saved key) removes it
     const saved = !!p.apiKeySet && p.apiKey !== '';
-    const removed = !!p.apiKeySet && p.apiKey === '';
+    if (p.apiKeySet && p.apiKey === '') markRemoving(p);
     const key = h('input', { type: 'password', autocomplete: 'new-password', spellcheck: 'false', maxlength: 128, value: typeof p.apiKey === 'string' ? p.apiKey : '',
       placeholder: saved ? '••••••••' : t('s.klipper.key'), 'aria-label': t('s.klipper.key'), style: { flex: '1 1 140px', minWidth: '0' },
-      oninput: (e) => { if (e.target.value) p.apiKey = e.target.value; else if (removed) p.apiKey = ''; else delete p.apiKey; edited(); changed(); } });
-    const removeKey = saved ? h('button', { class: 'btn sm klipper-remove-key', onclick: () => { p.apiKey = ''; renderKlipper(); changed(); } }, t('s.klipper.removeKey')) : null;
+      oninput: (e) => { if (e.target.value) p.apiKey = e.target.value; else if (p.apiKeySet && p.removing) p.apiKey = ''; else delete p.apiKey; edited(); changed(); } });
+    const removeKey = saved ? h('button', { class: 'btn sm klipper-remove-key', onclick: () => { markRemoving(p); p.apiKey = ''; renderKlipper(); changed(); } }, t('s.klipper.removeKey')) : null;
     const state = h('span', { class: 'hint klipper-state', role: 'status' });
     const runTest = async () => {
       klipperTested.set(p, Date.now());
@@ -3434,6 +3701,140 @@ async function renderKlipperState() {
   } catch (_) {}
 }
 setInterval(renderKlipperState, 3000);
+// OctoPrint printers: one row per printer, as the Klipper printers. The API key is write-only ("apiKeySet" instead); Test
+// asks OctoPrint's /api/version and /api/job once, at the address typed in the row
+const OCTOPRINT_MAX = 4;
+const octoprintError = (kind) => t(['auth', 'notOctoPrint'].includes(kind) ? 'w.octoprint.err.' + kind
+  : 'w.klipper.err.' + (['dns', 'refused', 'timeout'].includes(kind) ? 'network' : kind === 'notLocal' ? kind : 'other'));
+const octoprintTested = new WeakMap(); // row → when its test answered, so the live state does not overwrite the answer at once
+function renderOctoPrint() {
+  const rows = cfg.octoPrint.printers ??= [];
+  $('octoprintPrinters').replaceChildren(...rows.map((p, i) => {
+    const edited = () => { row.octoprintEdited = true; testRun++; state.textContent = ''; };
+    let testRun = 0;
+    const text = (key, label, flex, max) => h('input', { type: 'text', value: p[key] ?? '', placeholder: label, 'aria-label': label, maxlength: max, spellcheck: 'false', autocomplete: 'off', style: { flex, minWidth: '0' }, oninput: (e) => { p[key] = e.target.value; edited(); changed(); } });
+    const port = h('input', { type: 'number', min: 1, max: 65535, value: p.port ?? 80, placeholder: '80', 'aria-label': t('s.klipper.port'), title: t('s.klipper.port'), style: { flex: '0 0 84px', minWidth: '0' },
+      oninput: (e) => { p.port = Number(e.target.value) || 80; edited(); changed(); } });
+    // the saved key is never sent back: left out, the agent keeps it; "" (Remove the saved key) removes it
+    const saved = !!p.apiKeySet && p.apiKey !== '';
+    if (p.apiKeySet && p.apiKey === '') markRemoving(p);
+    const key = h('input', { type: 'password', autocomplete: 'new-password', spellcheck: 'false', maxlength: 128, value: typeof p.apiKey === 'string' ? p.apiKey : '',
+      placeholder: saved ? '••••••••' : t('s.octoprint.key'), 'aria-label': t('s.octoprint.key'), style: { flex: '1 1 140px', minWidth: '0' },
+      oninput: (e) => { if (e.target.value) p.apiKey = e.target.value; else if (p.apiKeySet && p.removing) p.apiKey = ''; else delete p.apiKey; edited(); changed(); } });
+    const removeKey = saved ? h('button', { class: 'btn sm', onclick: () => { markRemoving(p); p.apiKey = ''; renderOctoPrint(); changed(); } }, t('s.klipper.removeKey')) : null;
+    const state = h('span', { class: 'hint octoprint-state', role: 'status' });
+    const runTest = async () => {
+      octoprintTested.set(p, Date.now());
+      const run = ++testRun;
+      state.textContent = t('panel.connecting');
+      let text;
+      try {
+        const { apiKeySet, ...sent } = p; // a typed key goes along; otherwise the agent uses the stored one for this printer
+        const r = await (await fetch('/api/octoprint/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(sent) })).json();
+        text = r.ok ? t('s.octoprint.testOk', { version: r.version || '?', state: r.state || '?' }) : octoprintError(r.errorKind);
+      } catch (_) { text = octoprintError('other'); }
+      if (run === testRun) state.textContent = text;
+    };
+    const row = h('div', { class: 'ha-row octoprint-printer' },
+      h('div', { class: 'row', style: { gap: '6px', flexWrap: 'wrap' } }, text('name', t('s.klipper.name'), '1 1 120px', 40), text('host', t('s.klipper.host'), '1 1 140px', 253), port, key,
+        h('button', { class: 'btn sm', title: t('s.ha.remove'), 'aria-label': t('s.ha.remove'), onclick: () => { rows.splice(i, 1); renderOctoPrint(); changed(); } }, '✕')),
+      h('div', { class: 'row', style: { gap: '8px', marginTop: '6px', flexWrap: 'wrap', alignItems: 'center' } }, h('button', { class: 'btn sm', onclick: runTest }, t('s.test')), removeKey, state));
+    row.octoprintPrinter = p;
+    return row;
+  }));
+  $('octoprintAdd').disabled = rows.length >= OCTOPRINT_MAX;
+}
+$('octoprintAdd').onclick = () => {
+  const rows = cfg.octoPrint.printers ??= [];
+  if (rows.length >= OCTOPRINT_MAX) return;
+  rows.push({ name: '', host: '', port: 80 });
+  renderOctoPrint();
+  $('octoprintPrinters').querySelector('.octoprint-printer:last-child input')?.focus();
+  changed();
+};
+// each printer's live state, while the section is on; matched by name, which the agent keeps unique
+async function renderOctoPrintState() {
+  if (document.hidden || !cfg?.octoPrint?.enabled) return;
+  try {
+    const r = await (await fetch('/api/octoprint', { cache: 'no-store' })).json();
+    for (const row of $('octoprintPrinters').children) {
+      const p = row.octoprintPrinter, s = (r.printers || []).find((x) => x.name === String(p?.name || '').trim());
+      if (!p || !s || row.octoprintEdited || Date.now() - (octoprintTested.get(p) || 0) < 15000) continue;
+      row.querySelector('.octoprint-state').textContent = s.state === 'connected' ? t('s.cd.connected') : s.state === 'connecting' ? t('panel.connecting') : s.state === 'error' ? octoprintError(s.errorKind) : '';
+    }
+  } catch (_) {}
+}
+setInterval(renderOctoPrintState, 3000);
+// Website status: one row per site. Test checks the address typed in the row once; a certificate it refused can be pinned
+// with one press (there is no switch to skip the check)
+const WEBSITES_MAX = 8;
+const websiteResult = (r) => r.ok ? t('s.websites.testOk', { code: r.code ?? '?', ms: r.ms ?? '?' })
+  : (r.code != null ? r.code + ' · ' : '') + t('w.websites.err.' + (['status', 'word', 'tls', 'dns', 'refused', 'timeout', 'config'].includes(r.errorKind) ? r.errorKind : 'other'));
+const websitesTested = new WeakMap(); // site → when its test answered (Infinity while it runs), so the live state does not overwrite the answer at once
+const websiteBaselines = new WeakMap(); // site → its saved name and id, kept across row rebuilds
+const websiteEdits = new WeakMap(); // site → whether it has unsaved edits, kept across row rebuilds
+function renderWebsites() {
+  const rows = cfg.websites.sites ??= [];
+  $('websitesSites').replaceChildren(...rows.map((p, i) => {
+    let testRun = 0;
+    if (!websiteBaselines.has(p)) websiteBaselines.set(p, { name: p.name, id: p.id });
+    const { name: savedName, id: savedId } = websiteBaselines.get(p);
+    const edited = () => { websiteEdits.set(p, true); testRun++; websitesTested.delete(p); state.textContent = ''; pin.hidden = true; };
+    const text = (key, label, flex, max) => h('input', { type: 'text', value: p[key] ?? '', placeholder: label, 'aria-label': label, maxlength: max, spellcheck: 'false', autocomplete: 'off', style: { flex, minWidth: '0' },
+      oninput: (e) => { const v = e.target.value.trim() ? e.target.value : null; p[key] = v; if (key === 'name') { if (savedId && v === savedName) p.id = savedId; else delete p.id; } edited(); changed(); } }); // a renamed site gets a new id, but undoing the edit keeps the saved one
+    const expect = h('input', { type: 'number', min: 100, max: 599, value: p.expectStatus ?? '', placeholder: t('s.websites.expect'), 'aria-label': t('s.websites.expect'), title: t('s.websites.expect'), style: { flex: '0 0 110px', minWidth: '0' },
+      oninput: (e) => { p.expectStatus = Number(e.target.value) || null; edited(); changed(); } });
+    const state = h('span', { class: 'hint website-state', role: 'status' });
+    let seen = null;
+    const pin = h('button', { class: 'btn sm', hidden: true, onclick: () => { p.fingerprint = seen; fingerprint.value = seen; pin.hidden = true; changed(); runTest(); } }, t('s.websites.pin'));
+    const fingerprint = text('fingerprint', t('s.websites.fingerprint'), '1 1 100%', 95);
+    const runTest = async () => {
+      websitesTested.set(p, Infinity); // while the test runs, the live state leaves "connecting" alone
+      const run = ++testRun;
+      state.textContent = t('panel.connecting');
+      pin.hidden = true;
+      let r;
+      try {
+        r = await (await fetch('/api/websites/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p) })).json();
+      } catch (_) { r = { ok: false, errorKind: 'other' }; }
+      if (run !== testRun) return;
+      websitesTested.set(p, Date.now()); // the answer stays 15 s from when it is shown
+      state.textContent = websiteResult(r);
+      if (r.errorKind === 'tls' && r.fingerprint) { seen = r.fingerprint; pin.hidden = false; state.textContent += ' · ' + t('s.websites.pinHint', { fp: r.fingerprint }); }
+    };
+    const row = h('div', { class: 'ha-row website-site' },
+      h('div', { class: 'row', style: { gap: '6px', flexWrap: 'wrap' } },
+        text('name', t('s.websites.name'), '1 1 120px', 40), text('url', t('s.websites.url'), '3 1 240px', 2048),
+        h('button', { class: 'btn sm', title: t('s.ha.remove'), 'aria-label': t('s.ha.remove'), onclick: () => { rows.splice(i, 1); renderWebsites(); changed(); } }, '✕')),
+      h('div', { class: 'row', style: { gap: '6px', flexWrap: 'wrap', marginTop: '6px' } }, expect, text('contains', t('s.websites.contains'), '1 1 140px', 100), fingerprint),
+      h('div', { class: 'row', style: { gap: '8px', marginTop: '6px', flexWrap: 'wrap', alignItems: 'center' } }, h('button', { class: 'btn sm', onclick: runTest }, t('s.test')), pin, state));
+    row.websiteSite = p;
+    return row;
+  }));
+  $('websitesAdd').disabled = rows.length >= WEBSITES_MAX;
+}
+$('websitesAdd').onclick = () => {
+  const rows = cfg.websites.sites ??= [];
+  if (rows.length >= WEBSITES_MAX) return;
+  rows.push({ name: '', url: '' });
+  renderWebsites();
+  $('websitesSites').querySelector('.website-site:last-child input')?.focus();
+  changed();
+};
+// each site's last check, while the section is on; matched by name, which the agent keeps unique
+async function renderWebsitesState() {
+  if (document.hidden || !cfg?.websites?.enabled) return;
+  try {
+    const r = await (await fetch('/api/websites', { cache: 'no-store' })).json();
+    for (const row of $('websitesSites').children) {
+      const p = row.websiteSite, s = (r.sites || []).find((x) => x.name === String(p?.name || '').trim());
+      if (!p || !s || websiteEdits.get(p) || Date.now() - (websitesTested.get(p) || 0) < 15000) continue;
+      row.querySelector('.website-state').textContent = s.state === 'up' || s.state === 'down' ? websiteResult({ ok: s.state === 'up', ...s })
+        : s.state === 'checking' ? t('panel.connecting') : t('w.websites.notUsed');
+    }
+  } catch (_) {}
+}
+setInterval(renderWebsitesState, 3000);
 // Bambu Lab printers: one row per printer. The access code is write-only like the MQTT password ("accessCodeSet" instead);
 // Test with no pin only reads the printer's certificate and fills in its fingerprint, which the agent needs to connect;
 // the access code goes on the next Test, to that certificate only
@@ -3624,52 +4025,104 @@ async function renderNetAdapters() {
 // ---------------------------------------------------------------- news feeds
 function parseFeedsInput(text, defaultCategory = '') {
   const list = [];
-  if (text.includes('<opml') || text.includes('<outline')) {
+  const isFeedUrl = (s) => /^(?:https?|feed):\/\/[^\s"]+$/i.test(s);
+  const attr = (el, names) => {
+    for (const want of names) {
+      for (const a of el.attributes) {
+        if (a.name.toLowerCase() === want) {
+          const val = a.value.trim();
+          if (val) return val;
+        }
+      }
+    }
+    return '';
+  };
+  if (/<(?:opml|outline)\b/i.test(text)) {
     try {
       const doc = new DOMParser().parseFromString(text, 'text/xml');
-      const outlines = doc.querySelectorAll('outline[xmlUrl], outline[xmlurl]');
+      const hasErr = !!doc.getElementsByTagName('parsererror').length;
+      const outlines = Array.from(doc.getElementsByTagName('*')).filter((el) => el.localName.toLowerCase() === 'outline');
+      const isOpmlDoc = !hasErr && (doc.documentElement?.localName.toLowerCase() === 'opml' || outlines.length > 0);
       outlines.forEach((o) => {
-        const url = (o.getAttribute('xmlUrl') || o.getAttribute('xmlurl') || '').trim();
-        if (!url) return;
-        const name = (o.getAttribute('title') || o.getAttribute('text') || '').trim();
+        const url = attr(o, ['xmlurl']);
+        if (!url || !isFeedUrl(url)) return;
+        const name = attr(o, ['title', 'text']);
         let cat = '';
         let p = o.parentElement;
-        while (p && p.tagName.toLowerCase() === 'outline') {
-          const pTitle = (p.getAttribute('title') || p.getAttribute('text') || '').trim();
+        while (p && p.localName.toLowerCase() === 'outline') {
+          const pTitle = attr(p, ['title', 'text']);
           if (pTitle) { cat = pTitle; break; }
           p = p.parentElement;
         }
         list.push({ name, url, category: cat || defaultCategory || '' });
       });
-      if (list.length > 0) return list;
+      if (list.length > 0 || isOpmlDoc) return list;
     } catch (_) {}
   }
+  const hasUnquoted = (s, ch) => {
+    let q = false, atStart = true;
+    for (let i = 0; i < s.length; i++) {
+      const c = s[i];
+      if (q) {
+        if (c === '"') { if (s[i + 1] === '"') i++; else q = false; }
+      } else if (atStart && c === '"') {
+        q = true; atStart = false;
+      } else if (c === ch) {
+        return true;
+      } else if (c === ',') {
+        atStart = true;
+      } else if (c !== ' ' && c !== '\t') {
+        atStart = false;
+      }
+    }
+    return false;
+  };
+  const fromParts = (parts, joinRest = false) => {
+    const clean = parts.map((p) => p.trim());
+    if (clean.length >= 3) {
+      const url = joinRest && clean.length > 3 && isFeedUrl(clean[2]) ? clean.slice(2).join(',') : clean[2];
+      if (isFeedUrl(url)) return { category: clean[0] || defaultCategory || '', name: clean[1], url };
+      if (joinRest && isFeedUrl(clean[1])) {
+        const joined = clean.slice(1).join(',');
+        if (isFeedUrl(joined)) return { category: defaultCategory || '', name: clean[0], url: joined };
+      }
+      return null;
+    }
+    if (clean.length === 2) {
+      if (isFeedUrl(clean[0])) return { category: defaultCategory || '', name: clean[1], url: clean[0] };
+      if (isFeedUrl(clean[1])) return { category: defaultCategory || '', name: clean[0], url: clean[1] };
+      return null;
+    }
+    if (clean.length === 1 && isFeedUrl(clean[0])) {
+      return { category: defaultCategory || '', name: '', url: clean[0] };
+    }
+    return null;
+  };
+  const splitCsv = (line) => line.match(/(?:^|,)("(?:[^"]|"")*"|[^,]*)/g)
+    ?.map((s) => s.replace(/^,/, '').trim().replace(/^"|"$/g, '').replace(/""/g, '"').trim()) || line.split(',');
   const lines = text.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
   for (const line of lines) {
-    let parts;
-    if (line.includes('|')) {
-      parts = line.split('|').map((p) => p.trim());
-    } else if (line.includes('\t')) {
-      parts = line.split('\t').map((p) => p.trim());
-    } else if (line.includes(',')) {
-      parts = line.match(/(?:^|,)("(?:[^"]|"")*"|[^,]*)/g)?.map((s) => s.replace(/^,/, '').trim().replace(/^"|"$/g, '').replace(/""/g, '"').trim()) || line.split(',').map((p) => p.trim());
-    } else {
-      parts = [line.trim()];
+    let entry = null;
+    if (line.includes('\t')) {
+      entry = fromParts(line.split('\t'));
     }
-    let category = defaultCategory || '', name = '', url = '';
-    if (parts.length >= 3) {
-      category = parts[0] || defaultCategory || ''; name = parts[1]; url = parts[2];
-    } else if (parts.length === 2) {
-      if (parts[0].startsWith('http://') || parts[0].startsWith('https://')) {
-        url = parts[0]; name = parts[1];
-      } else if (parts[1].startsWith('http://') || parts[1].startsWith('https://')) {
-        name = parts[0]; url = parts[1];
+    if (!entry && hasUnquoted(line, '|')) {
+      entry = fromParts(line.split('|'));
+    }
+    if (!entry && line.includes(',')) {
+      const comma = line.indexOf(',');
+      const q = line.search(/[?#]/);
+      const bareCommaUrl = isFeedUrl(line) && ((q !== -1 && q < comma) || line.indexOf('/', comma + 1) !== -1);
+      if (bareCommaUrl) {
+        entry = { category: defaultCategory || '', name: '', url: line };
+      } else {
+        entry = fromParts(splitCsv(line), true);
       }
-    } else {
-      url = parts[0];
     }
-    if (!url || (!url.startsWith('http://') && !url.startsWith('https://'))) continue;
-    list.push({ name, url, category });
+    if (!entry && isFeedUrl(line)) {
+      entry = { category: defaultCategory || '', name: '', url: line };
+    }
+    if (entry) list.push(entry);
   }
   return list;
 }
@@ -3876,6 +4329,7 @@ const TRIGGERS = {
   'ci-failed': { label: 'CI fails on my pull request', match: 'any repo (or: api|web)' },
   'battery-low': { label: 'a device battery is below', value: '%', def: 20, match: 'any device (or: mouse|headset)' },
   'ping-high': { label: 'the network is slow', value: 'ms (or unreachable)', def: 150 },
+  'website-down': { label: 'a website is down', match: 'any site (or: home|blog)' },
   always: { label: 'always (use the days and hours below)' },
 };
 const ACTIONS = { goto: 'show the page', notify: 'show a notification', push: 'push a value', shortcut: 'run a shortcut', night: 'show the night screen' };
@@ -4033,6 +4487,28 @@ function renderCharge() {
     $(id).replaceChildren(h('option', { value: '' }, t('s.r.pickShortcut')), ...(cfg.shortcuts || []).map((s) => h('option', { value: s.id, selected: s.id === cfg.charge[key] }, plain(`${s.icon || ''} ${s.label}`) || s.id)));
 }
 // typed answers are offered only while the phone answers Claude Code's questions at all (the agent checks both too)
+// a side wins over "at the top" (the panel stacks the controls down that edge), so the top switch is greyed out
+// while a side is chosen rather than left looking as if it still applied
+function renderControlsSide() {
+  const top = $('controlsTopOpt');
+  if (top) top.disabled = (cfg.display?.controlsSide || 'none') !== 'none';
+}
+// a tone can be chosen and heard only while its sound is on (#1210)
+const TONE_SOUNDS = ['finish', 'approval', 'notify'];
+function renderTones() {
+  for (const sound of TONE_SOUNDS) $(sound + 'Tone').disabled = $(sound + 'TonePlay').disabled = !cfg.display?.[sound + 'Sound'];
+}
+// plays the tone as chosen now, saved or not, at the volume set below; a click is what lets a browser play it
+let toneCtx = null;
+function playTone(sound) {
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    if (!toneCtx) toneCtx = new Ctx();
+    if (toneCtx.state === 'suspended') { const r = toneCtx.resume(); if (r && r.catch) r.catch(() => {}); }
+    PhoneBoxTones.play(toneCtx, PhoneBoxTones.pick(cfg.display?.[sound + 'Tone'], sound), cfg.display?.finishSoundVolume);
+  } catch (_) {}
+}
 function renderClaudeAnswers() {
   $('claudeTypedAnswers').hidden = !cfg.claude?.answerQuestions;
 }
@@ -4316,9 +4792,10 @@ function customIconField(s) {
     // revoke the newer call's URL out from under the <img>, or overwrite it with its own (stale) response
     const mine = ++refreshSeq;
     preview.style.visibility = 'hidden';
+    preview.removeAttribute('src');
     if (previewUrl) { URL.revokeObjectURL(previewUrl); previewUrl = null; }
     try {
-      const res = await fetch(`/api/shortcuts/icon?id=${encodeURIComponent(s.id)}&v=${Date.now()}`);
+      const res = await fetch(`/api/shortcuts/icon?id=${encodeURIComponent(s.id)}&upload=true&v=${Date.now()}`);
       if (!res.ok || mine !== refreshSeq) return;
       const blob = await res.blob();
       if (mine !== refreshSeq) return;
@@ -4407,7 +4884,7 @@ function actionFields(s, upd, text, cmdIn, preset) {
   } else {
     fields.push(h('div', { class: 'field' }, h('label', {}, t('s.k.steps')),
       area((s.steps || []).join('\n'), 'keys:ctrl+c\nwait:200\ntext:Hello\nshortcut:terminal', 6, (e) => upd('steps', e.target.value.split('\n').map((x) => x.trim()).filter(Boolean), false)),
-      h('span', { class: 'hint' }, t('s.k.macroHint')), h('span', { class: 'hint' }, t('s.k.clipboardWarn'))));
+      h('span', { class: 'hint macro-help' }, t('s.k.macroHint')), h('span', { class: 'hint' }, t('s.k.clipboardWarn'))));
   }
   if (osName === 'macos' && kind !== 'run' && kind !== 'cycle') fields.push(h('p', { class: 'hint' }, t('s.k.macosPermission')));
   if (osName === 'linux' && kind !== 'run' && kind !== 'cycle') fields.push(h('p', { class: 'hint' }, t('s.k.linuxNeedsXdotool')));
@@ -4580,10 +5057,18 @@ function renderControlSettings() {
       if(slot)slot.replaceChildren(h('a',{href:j.url,target:'_blank',rel:'noopener'},t('s.cd.continueSpotify')));
     }),btn(t('s.cd.checkConn'),async()=>{const j=await request('spotify/state','GET');
       // "Connect Spotify in desktop settings" is the phone's wording; here it just means not connected yet
-      $('spotifyResult').textContent=j.connected?t('s.cd.connected'):(!j.error || j.error === 'Connect Spotify in desktop settings')?t('s.cd.notConnected'):j.error;}),
+      $('spotifyResult').textContent=j.connected?t('s.cd.connected'):(!j.error || j.error === 'Connect Spotify in desktop settings')?t('s.cd.notConnected'):j.error;
+      $('spotifyLibraryNote').hidden=!j.libraryReconnect;}),
     btn(t('s.cd.disconnect'),async()=>{await request('spotify/disconnect');$('spotifyResult').textContent=t('s.cd.disconnected');}),
-    h('p',{class:'hint',id:'spotifyResult','aria-live':'polite'}));
+    h('p',{class:'hint',id:'spotifyResult','aria-live':'polite'}),
+    // library widget needs a reconnect (#1283)
+    h('p',{class:'hint',id:'spotifyLibraryNote',hidden:true},t('s.cd.spotifyLibraryReconnect')));
   root.append(spotify);
+  // Smart Stack children count too, like the agent's Widgets(enabledPagesOnly)
+  const kids=w=>{ if(w.type!=='stack') return []; let a=w.options?.widgets; if(typeof a==='string') try{ a=JSON.parse(a); }catch(e){ a=[]; }
+    return Array.isArray(a)?a.filter(x=>x && x.enabled!==false && x.active!==false):[]; };
+  if(cfg.pages?.some(p=>p.enabled!==false && (p.widgets||[]).some(w=>w.type==='spotify-library' || kids(w).some(x=>x.type==='spotify-library'))))
+    fetch('/api/controls/spotify/state').then(r=>r.ok?r.json():null).then(j=>{const n=$('spotifyLibraryNote');if(n&&j?.libraryReconnect){n.hidden=false;spotify.open=true;}}).catch(()=>{});
   // Plex: the server address and token stay on this computer; the token goes to the server only, never to the player
   const plexStatus=h('p',{class:'hint'});
   // The connection key is read from the current config (cfg, not the captured c), so Apply JSON counts as a change.
@@ -4851,6 +5336,7 @@ function renderControlSettings() {
 
 function appearanceEditor(owner, parents, label, widget = false) {
   const root = h('details', { 'aria-label': label, class: 'appearance-editor', style: { marginTop: '12px' } });
+  if (widget) root.open = true;
   const effective = () => PhoneBoxAppearance.resolve(...parents(), owner.appearance);
   const update = () => { changed(); renderCanvas(); };
   const set = (key, value) => {
@@ -4862,8 +5348,7 @@ function appearanceEditor(owner, parents, label, widget = false) {
   const render = () => {
     const current = effective();
     const style = h('select', { 'aria-label': t('s.ap.surface'), onchange: e => {
-      if (e.target.value) owner.appearance = { style: e.target.value }; else delete owner.appearance;
-      update(); render();
+      set('style', e.target.value || null); render();
     } }, ...[['', 'Inherit / current look'], ['default', 'Original appearance'], ['cards', 'Rounded cards'], ['flat', 'Flat surfaces'], ['borderless', 'Content only'], ['seamless', 'Seamless panel'], ['glass', 'Glass']]
       .map(([value, text]) => h('option', { value, selected: (owner.appearance?.style || '') === value }, tl(text))));
     const fields = [h('div', { class: 'field' }, h('label', {}, t('s.ap.surface')), style)];
@@ -4890,6 +5375,46 @@ function appearanceEditor(owner, parents, label, widget = false) {
     if (!widget) numeric('gap', t('s.ap.gap'), 24, 8);
     numeric('padding', t('s.ap.padding'), 24, 12);
     if (!widget) numeric('pagePadding', t('s.ap.pagePadding'), 32, 14);
+    // The PR's widget appearance controls: colours and fills, plus the per-widget fill override.
+    const own = owner.appearance || {};
+    const themeColor = cfg.display?.theme === 'white' ? '#000000' : '#ffffff';
+    const reset = (key, title) => h('button', { type: 'button', class: 'btn sm',
+      'aria-label': t('s.ap.inherit') + ' · ' + title, onclick: () => { set(key, null); render(); } }, t('s.ap.inherit'));
+    const range = (key, title, value, options = {}) => {
+      const output = h('output', {}, value + '%');
+      const input = h('input', { type: 'range', min: 0, max: 100, value,
+        disabled: !!options.disabled, 'aria-label': title });
+      input.oninput = () => { set(key, Number(input.value)); output.textContent = input.value + '%'; };
+      return h('div', { class: 'field' }, h('label', {}, title),
+        h('div', { class: 'row', style: { gap: '8px' } }, input, output, ...(options.reset ? [reset(key, title)] : [])));
+    };
+    const color = (key, title) => {
+      const input = h('input', { type: 'color', value: current[key] ?? themeColor, 'aria-label': title,
+        style: { width: '56px', height: '34px', padding: '2px' } });
+      input.oninput = () => set(key, input.value);
+      input.onchange = input.oninput;
+      return h('div', { class: 'field' }, h('label', {}, title),
+        h('div', { class: 'row', style: { gap: '8px' } }, input, reset(key, title)));
+    };
+    if (widget) {
+      const globalFill = cfg.display?.widgetFill ?? 100;
+      const useGlobal = own.useGlobalFill !== false;
+      const global = h('input', { type: 'checkbox', checked: useGlobal, onchange: e => {
+        if (!e.target.checked && own.widgetFill == null)
+          owner.appearance = { ...owner.appearance, widgetFill: globalFill };
+        set('useGlobalFill', e.target.checked ? null : false);
+        render();
+      } });
+      fields.push(h('label', { class: 'check' }, global, t('s.ap.useGlobalFill')),
+        range('widgetFill', t('s.display.widgetFill'), useGlobal ? globalFill : own.widgetFill ?? globalFill, { disabled: useGlobal }));
+    }
+    fields.push(
+      color('textColor', t('s.ap.textColor')),
+      color('elementColor', t('s.ap.elementColor')),
+      color('controlColor', t('s.ap.controlColor')),
+      range('controlFill', t('s.ap.controlFill'), current.controlFill ?? 12, { reset: true }),
+      color('sliderColor', t('s.ap.sliderColor')),
+      range('sliderFill', t('s.ap.sliderFill'), current.sliderFill ?? 12, { reset: true }));
     const on = window.PhoneBoxI18n?.tp('On') ?? 'On';
     const off = window.PhoneBoxI18n?.tp('Off') ?? 'Off';
     for (const [key, title] of [['border', t('s.ap.border')], ['shadow', t('s.ap.shadow')]]) {
@@ -4908,7 +5433,6 @@ function appearanceEditor(owner, parents, label, widget = false) {
   };
   render(); return root;
 }
-
 function fitAppearancePreview() {
   if (appearancePreviewFrame)
     fitPreviewFrame(appearancePreviewFrame.parentElement, appearancePreviewFrame, previewViewport(EDITOR_SCREENS.phone));
@@ -5031,7 +5555,8 @@ function bindForm() {
     if (el.type === 'checkbox') el.checked = !!v;
     else if (type === 'device-serials' || type === 'stock-symbols') el.value = (Array.isArray(v) ? v : []).join('\n');
     else if (type === 'hour12') el.value = v === true || v === 'true' ? 'true' : v === 'auto' ? 'auto' : 'false';
-    else el.value = v ?? '';
+    else el.value = v ?? (p === 'display.widgetFill' ? 100 : '');
+    if (p === 'display.widgetFill') $('widgetFillValue').textContent = el.value + '%';
     el.oninput = el.onchange = () => {
       let val = el.type === 'checkbox' ? el.checked : el.value;
       if (type === 'num') val = parseFloat(val);
@@ -5042,12 +5567,15 @@ function bindForm() {
       if (type === 'hour12') val = val === 'true' ? true : val === 'auto' ? 'auto' : false;
       if (p === 'adbPath' && val === '') val = null;
       setPath(cfg, p, val);
+      if (p === 'display.widgetFill') $('widgetFillValue').textContent = val + '%';
       if (p === 'libreHardwareMonitorPort') renderLhmSetup();
       $('nbv').textContent = Math.round(cfg.night.brightness * 100) + '%';
       if (p === 'charge.method') renderCharge();
       if (p === 'lan.enabled') renderLanStatus();
       if (p === 'bridge.notifications') renderBridge();
       if (p === 'claude.answerQuestions') renderClaudeAnswers();
+      if (p === 'display.controlsSide') renderControlsSide();
+      if (TONE_SOUNDS.some((sound) => p === `display.${sound}Sound`)) renderTones();
       if (p === 'photos.source' || p === 'photos.immichUrl' || p === 'photos.immichKey') renderPhotoSource();
       changed();
     };
@@ -5056,11 +5584,16 @@ function bindForm() {
   renderMqtt();
   renderKlipper();
   renderBambu();
+  renderOctoPrint();
+  renderWebsites();
   renderSlack();
+  renderOllamaKey();
   renderSlackScopes();
   renderClaudeDirs();
   renderBridge();
   renderClaudeAnswers();
+  renderControlsSide();
+  renderTones();
   renderPhotoSource();
   $('nbv').textContent = Math.round(cfg.night.brightness * 100) + '%';
 }
@@ -5069,13 +5602,13 @@ function bindCodexBar() {
   cfg.codexBar ??= { providers: ['claude', 'codex', 'antigravity', 'grok'], rotate: true, pageSize: 2, rotateInterval: 8 };
   if (cfg.codexBar.rotate === undefined) cfg.codexBar.rotate = true;
   const provs = Array.isArray(cfg.codexBar.providers) ? cfg.codexBar.providers : ['claude', 'codex', 'antigravity', 'grok'];
-  ['claude', 'codex', 'antigravity', 'grok'].forEach((id) => {
+  ALL_PROVIDERS.forEach((id) => {
     const el = $('cb_' + id);
     if (!el) return;
     el.checked = provs.includes(id);
     el.onchange = () => {
       const cur = Array.isArray(cfg.codexBar.providers) ? cfg.codexBar.providers : [];
-      const next = ['claude', 'codex', 'antigravity', 'grok'].filter((x) => x === id ? el.checked : cur.includes(x));
+      const next = ALL_PROVIDERS.filter((x) => x === id ? el.checked : cur.includes(x));
       if (!next.length) { el.checked = true; toast(t('s.js.keepOneAi'), true); return; }
       cfg.codexBar.providers = next;
       changed();
@@ -5118,6 +5651,7 @@ function renderLanStatus() {
 }
 
 async function loadInfo() {
+  loadWorkBuddyAlways();
   try {
     const i = await (await fetch('/api/info')).json();
     $('ver').textContent = 'v' + i.version;
@@ -5216,16 +5750,20 @@ function fillDefaults() {
   cfg.pages = fitPages(cfg.pages); cfg.shortcuts ??= []; cfg.rules ??= []; cfg.display ??= {}; cfg.display.wallpaper ??= { dim: 45, blur: 0 }; cfg.night = { enabled: true, start: '00:30', end: '07:30', brightness: 0.02, torch: 'off', torchMin: 5, ...cfg.night }; cfg.weather ??= {}; cfg.weather.unit ??= 'celsius'; cfg.weather.model ??= ''; cfg.photos ??= { source: 'folder', folder: '', subfolders: true, immichUrl: '', immichKey: '', immichAlbum: '', immichAlbumName: '' }; cfg.lan ??= { enabled: false, port: 8766 }; cfg.updates ??= { auto: true, repo: 'ersinkoc/phonebox' }; cfg.claude ??= { phoneApprovals: true, timeoutSec: 90, onlyWhenAway: false, shareSessionTitles: false, shareConversation: false, replyOnStop: false, watchWsl: false }; cfg.claude.extraCredentialDirs ??= []; cfg.opencode ??= { phoneApprovals: false, timeoutSec: 90, onlyWhenAway: false, alwaysCountdownSec: 10, watchWsl: false, shareSessionTitles: false, sessions: false };
   cfg.codexBar ??= { providers: ['claude', 'codex', 'antigravity', 'grok'], rotate: true, pageSize: 2, rotateInterval: 8 };
   for (const [k, v] of Object.entries({ language: 'auto', hour12: false, idleReturnSec: 90, switchCountdownSec: 3, touchGraceSec: 20, minDwellSec: 15, holdMaxMin: 30, keepAwake: true, openOnConnect: true,
-    showSeconds: true, weekStart: 'monday', vibrate: true, finishToast: true, finishSound: false, approvalSound: false, notifySound: false, finishSoundVolume: 70, volumeKeys: true, artTint: true, nightWhenUnreachable: false, unreachableNightDelayMin: 5, proximityWake: true, orientation: 'landscape', tabletRows: false, theme: 'default', accent: '#2dd4bf' })) cfg.display[k] ??= v;
+    showSeconds: true, weekStart: 'monday', vibrate: true, finishToast: true, finishToastSec: 3, finishSound: false, approvalSound: false, notifySound: false, finishTone: 'rising', approvalTone: 'beeps', notifyTone: 'beeps', finishSoundVolume: 70, volumeKeys: true, artTint: true, nightWhenUnreachable: false, unreachableNightDelayMin: 5, proximityWake: true, orientation: 'landscape', tabletRows: false, theme: 'default', accent: '#2dd4bf' })) cfg.display[k] ??= v;
   cfg.charge ??= { enabled: false, min: 50, max: 80, method: 'ha' };
   cfg.steam ??= { enabled: false };
   cfg.slack ??= { enabled: false };
+  cfg.ollama ??= {};
   cfg.klipper ??= { enabled: false, printers: [] };
   cfg.bambu ??= { enabled: false, printers: [] };
+  cfg.octoPrint ??= { enabled: false, printers: [] };
+  cfg.websites ??= { enabled: false, everySec: 60, sites: [] };
   cfg.stocks ??= [];
-  cfg.workBuddy = { sessions: false, phoneApprovals: false, onlyWhenAway: false, timeoutSec: 90, showProgress: false, shareSessionTitles: false, progressDetail: 'off', ...cfg.workBuddy };
+  cfg.workBuddy = { sessions: false, phoneApprovals: false, onlyWhenAway: false, timeoutSec: 90, alwaysAllow: false, alwaysCountdownSec: 10, showProgress: false, shareSessionTitles: false, progressDetail: 'off', showUsage: false, ...cfg.workBuddy };
   // Pi and Gentle Shell ask through the same hook; the switches are what tells the two prompts apart
   cfg.pi = { sessions: false, shareSessionTitles: false, phoneApprovals: false, ...cfg.pi };
+  cfg.vibe = { sessions: false, shareSessionTitles: false, phoneApprovals: false, timeoutSec: 90, ...cfg.vibe };
   cfg.gentleShell = { sessions: false, shareSessionTitles: false, phoneApprovals: false, ...cfg.gentleShell };
 }
 
@@ -5242,6 +5780,7 @@ async function load({ keepView = false } = {}) {
   if (window.PhoneBoxI18n) applyLanguageUi(cfg.display?.language || 'auto');
   else localizeCatalog();
   forgetDeckPics(); // the settings were just re-read: an icon may have been uploaded or removed elsewhere
+  forgetPagePics(); // and so may a page's own picture
   renderPages(); renderDeck(); renderRules(); renderCalendars(); renderFeeds(); renderCameras(); renderConsole(); renderNetAdapters(); renderCharge(); bindForm();
   // the editors fill in the sections and fields they own (feeds, cameras, an action's "enabled", ...), so the
   // baseline is taken after they ran: otherwise a freshly loaded page already counts as unsaved, and Revert can never
@@ -5466,6 +6005,41 @@ for (const name of ['codex', 'claude', 'cursor', 'workbuddy', 'pi']) $(`${name}H
     : toast(j.error || t('s.approvals.hookError'), true);
   loadInfo();
 };
+// ---------------------------------------------------------------- WorkBuddy's Allow always (Settings › General)
+// What the phone's Always allow remembered, workspace and tool, with Forget per row and Forget all. Read and cleared
+// through /api/workbuddy/always, which only this page reaches (never the phone). Shown with the switch off too, so what
+// was remembered can still be forgotten.
+// numbered like the wallpaper refresh: an older reload that answers late never puts a forgotten row back
+let workBuddyAlwaysLoad = 0;
+async function loadWorkBuddyAlways() {
+  const mine = ++workBuddyAlwaysLoad;
+  let entries = [];
+  try {
+    const r = await fetch('/api/workbuddy/always', { cache: 'no-store' });
+    if (!r.ok) throw new Error(String(r.status));
+    entries = (await r.json()).entries || [];
+    if (mine !== workBuddyAlwaysLoad) return;
+  } catch (_) {
+    if (mine !== workBuddyAlwaysLoad) return;
+    // the last list stays, and "Nothing is remembered" is never claimed on a failed read
+    $('workBuddyAlwaysNone').hidden = true;
+    toast(t('s.workbuddy.alwaysError'), true);
+    return;
+  }
+  $('workBuddyAlwaysNone').hidden = entries.length > 0;
+  $('workBuddyAlwaysClear').hidden = entries.length === 0;
+  $('workBuddyAlwaysList').replaceChildren(...entries.map((e) => h('div', { class: 'row wb-always', style: 'margin:2px 0;gap:8px' },
+    h('b', { title: e.path }, e.name || e.path), h('code', {}, e.tool), h('span', { class: 'hint', style: 'flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }, e.path),
+    h('button', { class: 'btn sm', 'data-i18n': 's.workbuddy.alwaysForget', onclick: () => forgetWorkBuddyAlways(e.key) }, t('s.workbuddy.alwaysForget')))));
+}
+async function forgetWorkBuddyAlways(key) {
+  // no key forgets them all
+  const r = await fetch('/api/workbuddy/always' + (key == null ? '' : '?key=' + encodeURIComponent(key)), { method: 'DELETE' }).catch(() => null);
+  if (!r?.ok) toast(t('s.workbuddy.alwaysError'), true);
+  loadWorkBuddyAlways();
+}
+$('workBuddyAlwaysClear').onclick = () => forgetWorkBuddyAlways(null);
+
 // ---------------------------------------------------------------- wallpaper (Settings › Display)
 // Uploaded and removed on its own, like a shortcut icon: the agent bumps the settings version, which tells the phones.
 // Each refresh is numbered: an older one that answers late (the first load racing an upload) must not undo a newer one.
@@ -5508,6 +6082,93 @@ async function sendWallpaper(method, body, type) {
   } catch (err) { toast(err.message, true); }
   refreshWallpaper();
 }
+
+// ---------------------------------------------------------------- a page's own picture (Settings › Pages)
+// The photo background's "A picture for this page": uploaded and removed on its own like the wallpaper, under
+// /api/settings/wallpaper?page=<id>, for a page that was saved once (the agent knows it by its id).
+function forgetPagePics() {
+  for (const entry of pagePics.values()) { entry.refresh++; if (entry.url) URL.revokeObjectURL(entry.url); }
+  pagePics.clear();
+}
+// whether a page's picture should be (read again): never read, or the last read failed a while ago
+function pagePictureStale(id) {
+  const entry = pagePics.get(id);
+  return !entry || (entry.failedAt > 0 && Date.now() - entry.failedAt > 5000);
+}
+function savedPageIds() {
+  try { return new Set((JSON.parse(saved || '{}').pages || []).map((p) => p.id)); } catch (_) { return new Set(); }
+}
+async function refreshPagePicture(id) {
+  const entry = pagePics.get(id) || { refresh: 0 };
+  pagePics.set(id, entry);
+  const mine = ++entry.refresh;
+  // a 404 means no picture; anything else that fails (the agent restarting, a network error) keeps what is shown and
+  // is tried again a few seconds later, so the thumbnail, Remove and the preview come back without a reload
+  let url = null, failed = false;
+  try {
+    const res = await fetch('/api/wallpaper?page=' + encodeURIComponent(id) + '&v=' + Date.now(), { cache: 'no-store' });
+    if (res.ok) url = URL.createObjectURL(await res.blob());
+    else if (res.status !== 404) failed = true;
+  } catch (_) { failed = true; }
+  if (mine !== entry.refresh) { if (url) URL.revokeObjectURL(url); return; }
+  entry.failedAt = failed ? Date.now() : 0;
+  if (failed) {
+    setTimeout(() => {
+      const wanted = cfg?.pages?.some((x) => x.id === id && x.photoBg?.source === 'image');
+      if (wanted && pagePics.get(id) === entry && pagePictureStale(id)) refreshPagePicture(id);
+    }, 5500);
+    return;
+  }
+  if (entry.url) URL.revokeObjectURL(entry.url);
+  entry.url = url;
+  entry.shown = url ? 'settings-' + mine : null; // a new address for each picture, which the agent never caches
+  // only the picture's row is redrawn, so a slider being dragged next to it is left alone
+  const row = $('pagePicRow');
+  if (row && curPage()?.id === id) row.replaceWith(pagePictureRow(curPage()));
+  queuePreview();
+}
+function pagePictureRow(p) {
+  const known = p.id && savedPageIds().has(p.id);
+  if (!known) return h('p', { id: 'pagePicRow', class: 'hint', style: { margin: '8px 0 0' } }, t('s.js.photoBgSaveFirst'));
+  const entry = pagePics.get(p.id);
+  if (pagePictureStale(p.id)) refreshPagePicture(p.id);
+  const file = h('input', { type: 'file', accept: '.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp', style: { display: 'none' }, onchange: (e) => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (f) sendPagePicture(p.id, 'POST', f, f.type);
+  } });
+  return h('div', { id: 'pagePicRow' },
+    h('div', { class: 'row', style: { gap: '10px', alignItems: 'center', marginTop: '10px' } },
+      entry?.url ? h('img', { src: entry.url, alt: '', style: { width: '96px', height: '54px', objectFit: 'cover', borderRadius: '6px', border: '1px solid var(--line)' } }) : null,
+      file,
+      h('button', { class: 'btn sm', type: 'button', onclick: () => file.click() }, t('s.display.wallpaperUpload')),
+      entry?.url ? h('button', { class: 'btn sm', type: 'button', onclick: () => sendPagePicture(p.id, 'DELETE') }, t('s.k.remove')) : null),
+    h('p', { class: 'hint', style: { margin: '6px 0 0' } }, t('s.js.photoBgImageHint')));
+}
+async function sendPagePicture(id, method, body, type) {
+  const headers = {};
+  if (type) headers['Content-Type'] = type;
+  if (cfgVersion) headers['X-Config-Version'] = cfgVersion;
+  try {
+    const res = await fetch('/api/settings/wallpaper?page=' + encodeURIComponent(id), { method, headers, body });
+    const j = await res.json().catch(() => ({}));
+    if (j.version) cfgVersion = j.version; // first, as for the wallpaper: a failed removal can still move the version
+    if (!res.ok) throw new Error(j.error || t('s.k.uploadFailed'));
+    const entry = pagePics.get(id);
+    if (method === 'DELETE' && entry) {
+      // gone now, whether or not the read below gets an answer; a read started before the removal is ignored
+      entry.refresh++;
+      if (entry.url) URL.revokeObjectURL(entry.url);
+      Object.assign(entry, { url: null, shown: null, failedAt: 0 });
+      const row = $('pagePicRow');
+      if (row && curPage()?.id === id) row.replaceWith(pagePictureRow(curPage()));
+      queuePreview();
+    }
+    toast(t(method === 'DELETE' ? 's.js.photoBgImageRemoved' : 's.js.photoBgImageSaved'));
+  } catch (err) { toast(err.message, true); }
+  refreshPagePicture(id);
+}
+
 $('wallpaperUpload').onclick = () => $('wallpaperFile').click();
 $('wallpaperFile').onchange = (e) => {
   const f = e.target.files[0];

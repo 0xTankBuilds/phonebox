@@ -91,3 +91,80 @@ test('dictation in a browser or an older app says to update', async ({ page }) =
   await layout(page, { control: true }, { app: false });
   await expect(page.locator('.dc-note')).toHaveText('Update the PhoneBox app to dictate');
 });
+
+test('the text field types what was written and the key row presses its keys, in order', async ({ page }) => {
+  const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
+  await layout(page, { control: true, keys: true });
+  await page.locator('.dt-field').fill('git status');
+  await page.locator('.dt-field').press('Enter'); // the phone keyboard's own Send
+  await expect(page.locator('.dc-note')).toHaveText('Typed on the computer');
+  await expect(page.locator('.dt-field')).toHaveValue('');
+  // a modifier holds for the next key only, and goes out in the row's order whichever was tapped first
+  await page.locator('.dt-key.mod', { hasText: 'Shift' }).click();
+  await page.locator('.dt-key.mod', { hasText: 'Ctrl' }).click();
+  await expect(page.locator('.dt-key.mod.on')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Left arrow' }).click();
+  await expect(page.locator('.dt-key.mod.on')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Backspace' }).click();
+  await page.locator('.dt-field').fill('done');
+  await page.locator('.dt-send').click();
+  await expect.poll(() => page.evaluate(() => window.__posts.map(([url]) => url))).toEqual([
+    '/dictate?widget=test%2Fdc&text=git%20status',
+    '/dictate?widget=test%2Fdc&key=left&mods=ctrl,shift',
+    '/dictate?widget=test%2Fdc&key=backspace',
+    '/dictate?widget=test%2Fdc&text=done',
+  ]);
+  expect(errors).toEqual([]);
+});
+
+test('tapping the microphone next to a draft listens and does not send the draft', async ({ page }) => {
+  await layout(page, { control: true, keys: true });
+  await page.evaluate(() => { window.__hold = true; }); // keeps listening, so nothing is heard and sent
+  await page.locator('.dt-field').fill('draft');
+  await page.locator('.dc-mic').click();
+  await expect(page.locator('.dc-mic')).toHaveClass(/on/);
+  await expect(page.locator('.dt-field')).toHaveValue('draft');
+  expect(await page.evaluate(() => window.__posts)).toEqual([]);
+});
+
+test('a line changed while the one before was on its way stays in the field', async ({ page }) => {
+  await layout(page, { control: true, keys: true });
+  await page.evaluate(() => {
+    const sent = window.fetch; // the agent answers the text only when the test lets it
+    window.__held = 0;
+    window.__answer = new Promise((r) => { window.__release = r; });
+    window.fetch = (url, init) => { window.__held++; return window.__answer.then(() => sent(url, init)); };
+  });
+  await page.locator('.dt-field').fill('first');
+  await page.locator('.dt-field').press('Enter');
+  await expect.poll(() => page.evaluate(() => window.__held)).toBe(1); // "first" is on its way
+  await page.locator('.dt-field').fill('second');
+  await page.evaluate(() => window.__release());
+  await expect(page.locator('.dc-note')).toHaveText('Typed on the computer');
+  await expect(page.locator('.dt-field')).toHaveValue('second');
+  expect(await page.evaluate(() => window.__posts.map(([url]) => url))).toEqual(['/dictate?widget=test%2Fdc&text=first']);
+});
+
+test('the text field and keys stay on the phone without the switch', async ({ page }) => {
+  await layout(page, { keys: true });
+  await expect(page.locator('.dc-note')).toContainText('Type the text on the computer');
+  await page.locator('.dt-field').fill('secret');
+  await page.locator('.dt-send').click();
+  await page.locator('.dt-key', { hasText: 'Esc' }).click();
+  await expect(page.locator('.dt-field')).toHaveValue('secret');
+  expect(await page.evaluate(() => window.__posts)).toEqual([]);
+});
+
+test('without the option the widget is the microphone alone', async ({ page }) => {
+  await layout(page, { control: true });
+  await expect(page.locator('.dt-field, .dt-keys')).toHaveCount(0);
+});
+
+test('the text field works in a browser, without the speech recognizer', async ({ page }) => {
+  await layout(page, { control: true, keys: true }, { app: false });
+  await expect(page.locator('.dc-mic')).toHaveCount(0);
+  await expect(page.locator('.dc-note')).not.toContainText('Update the PhoneBox app');
+  await page.locator('.dt-field').fill('hi');
+  await page.locator('.dt-send').click();
+  await expect(page.locator('.dc-note')).toHaveText('Typed on the computer');
+});

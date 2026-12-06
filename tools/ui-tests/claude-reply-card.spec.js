@@ -70,3 +70,31 @@ test('a typed-answer question that is not a reply card keeps its old buttons', a
   await expect(card.getByRole('button', { name: 'Done' })).toBeHidden();
   await expect(card.locator('#apTime')).toHaveText('Answer it in the terminal on your PC');
 });
+
+// #1254: a reply card has a text field but no answer buttons, so Claude's message fills the card (not the 26% kept for
+// the question above a list of answers), opens in full, and the field and Done sit at the bottom.
+test('a long reply fills the card, with the text field and Done below it', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await open(page);
+  const long = Array.from({ length: 40 }, (_, i) => `Line ${i + 1} of Claude's reply.`).join('\n');
+  await page.evaluate((c) => window.PhoneBoxDemo.ask(c), { ...REPLY_CARD, detail: long });
+  const card = page.locator('#approval');
+  await expect(card).toBeVisible();
+  await expect(card).not.toHaveClass(/with-choices/);
+  await expect(page.locator('#apDetail')).toHaveText(long); // whole, not cut to six lines
+  await expect(page.locator('#apDetailToggle')).toHaveText('Show less');
+  const box = async (sel) => page.locator(sel).boundingBox();
+  const [detail, custom, foot, inner] = [await box('#apDetail'), await box('#apCustom'), await box('.ap-foot'), await box('.ap-card')];
+  expect(detail.height).toBeGreaterThan(inner.height * 0.45);
+  expect(custom.y).toBeGreaterThan(detail.y + detail.height - 1);
+  // nothing but the footer below the field: no empty band where the answer list would be
+  expect(foot.y - (custom.y + custom.height)).toBeLessThan(40);
+  expect(inner.y + inner.height - (foot.y + foot.height)).toBeLessThan(40);
+});
+
+test('a question with answer buttons still keeps the question short above them', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => window.PhoneBoxDemo.ask({ kind: 'question', source: 'OpenCode', tool: 'Question', detail: 'Which branch?',
+    project: 'api', options: [{ label: 'main' }, { label: 'dev' }] }));
+  await expect(page.locator('#approval')).toHaveClass(/with-choices/);
+});

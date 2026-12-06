@@ -40,6 +40,16 @@ struct CompatNavigation<Content: View>: View {
 }
 
 extension View {
+    /// A pairing confirmation sheet stays compact on iPhone and can expand on iPad.
+    @ViewBuilder
+    func presentationDetentsCompat() -> some View {
+        if #available(iOS 16, *) {
+            presentationDetents([.medium, .large])
+        } else {
+            self
+        }
+    }
+
     /// Medium/large sheet detents on iOS 16+; a full sheet on iOS 15.
     @ViewBuilder
     func compatMediumLargeDetents() -> some View {

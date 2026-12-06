@@ -115,15 +115,28 @@ public sealed class ShortcutIconUploads(string? iconsDir = null)
     }
 
     /// <summary>Deletes a shortcut's custom icon, in whichever format it was saved.</summary>
-    public void Remove(string id) { lock (_gate) { RemoveLocked(id); _revisionCache.Remove(id); } }
-
-    private void RemoveLocked(string id, string? exceptExtension = null)
+    public bool Remove(string id)
     {
+        lock (_gate)
+        {
+            var removed = RemoveLocked(id);
+            _revisionCache.Remove(id);
+            return removed;
+        }
+    }
+
+    private bool RemoveLocked(string id, string? exceptExtension = null)
+    {
+        var removed = true;
         foreach (var ext in ExtensionByContentType.Values)
         {
             if (ext == exceptExtension) continue;
-            try { File.Delete(PathFor(id, ext)); } catch { }
+            try { File.Delete(PathFor(id, ext)); }
+            catch (DirectoryNotFoundException) { }
+            catch (IOException) { removed = false; }
+            catch (UnauthorizedAccessException) { removed = false; }
         }
+        return removed;
     }
 
     /// <summary>Deletes uploads for shortcuts that no longer exist (deleted, or never saved past "New shortcut").</summary>
