@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Power controls widget: optional **Hibernate** button (hidden by default; Windows only), completing #1308.
 - **GitHub Copilot CLI Remote Approval**: with Copilot CLI's `permissionRequest` hook running
   `copilot-cli-bridge.py approve`, a permission request shows on the phone as the usual Allow / Deny card, and the
   answer goes back to Copilot CLI. A decline, a timeout (120 seconds by default), an unreachable agent or an answer the

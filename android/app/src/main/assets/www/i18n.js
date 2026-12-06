@@ -14888,33 +14888,41 @@
 
   // Power controls: which buttons the widget shows (#1308)
   const POWER_BUTTONS = {
-    "tr": ["Uyku düğmesini göster", "Yeniden başlatma düğmesini göster", "Kapatma düğmesini göster"],
-    "de": ["Schaltfläche „Energie sparen“ anzeigen", "Schaltfläche „Neu starten“ anzeigen", "Schaltfläche „Herunterfahren“ anzeigen"],
-    "fr": ["Afficher le bouton de mise en veille", "Afficher le bouton de redémarrage", "Afficher le bouton d’arrêt"],
-    "es": ["Mostrar el botón de suspender", "Mostrar el botón de reiniciar", "Mostrar el botón de apagar"],
-    "it": ["Mostra il pulsante di sospensione", "Mostra il pulsante di riavvio", "Mostra il pulsante di arresto"],
-    "pt": ["Mostrar o botão de suspender", "Mostrar o botão de reiniciar", "Mostrar o botão de encerrar"],
-    "pt-BR": ["Mostrar o botão de suspender", "Mostrar o botão de reiniciar", "Mostrar o botão de desligar"],
-    "ro": ["Afișează butonul de repaus", "Afișează butonul de repornire", "Afișează butonul de închidere"],
-    "nl": ["Knop voor slaapstand tonen", "Knop voor opnieuw opstarten tonen", "Knop voor afsluiten tonen"],
-    "pl": ["Pokaż przycisk uśpienia", "Pokaż przycisk ponownego uruchomienia", "Pokaż przycisk wyłączania"],
-    "ru": ["Показывать кнопку сна", "Показывать кнопку перезагрузки", "Показывать кнопку выключения"],
-    "el": ["Εμφάνιση κουμπιού αναστολής", "Εμφάνιση κουμπιού επανεκκίνησης", "Εμφάνιση κουμπιού τερματισμού"],
-    "vi": ["Hiện nút ngủ", "Hiện nút khởi động lại", "Hiện nút tắt máy"],
-    "zh": ["显示睡眠按钮", "显示重启按钮", "显示关机按钮"],
-    "ja": ["スリープボタンを表示", "再起動ボタンを表示", "シャットダウンボタンを表示"],
-    "ko": ["절전 버튼 표시", "다시 시작 버튼 표시", "시스템 종료 버튼 표시"],
-    "id": ["Tampilkan tombol tidur", "Tampilkan tombol mulai ulang", "Tampilkan tombol matikan"],
-    "th": ["แสดงปุ่มสลีป", "แสดงปุ่มรีสตาร์ท", "แสดงปุ่มปิดเครื่อง"],
-    "uk": ["Показувати кнопку сну", "Показувати кнопку перезавантаження", "Показувати кнопку вимкнення"],
-    "hi": ["स्लीप बटन दिखाएँ", "रीस्टार्ट बटन दिखाएँ", "शट डाउन बटन दिखाएँ"],
-    "cs": ["Zobrazit tlačítko režimu spánku", "Zobrazit tlačítko restartování", "Zobrazit tlačítko vypnutí"],
-    "ar": ["إظهار زر السكون", "إظهار زر إعادة التشغيل", "إظهار زر إيقاف التشغيل"],
-    "zh-Hant": ["顯示睡眠按鈕", "顯示重新啟動按鈕", "顯示關機按鈕"],
+    "tr": ["Uyku düğmesini göster", "Yeniden başlatma düğmesini göster", "Kapatma düğmesini göster", "Hazırda beklet düğmesini göster", "Basılı tut: hazırda beklet", "Uyku, hazırda beklet, yeniden başlatma veya kapatmayı onaylamak için basılı tutun; masaüstünde etkinleştirme gerektirir."],
+    "de": ["Schaltfläche „Energie sparen“ anzeigen", "Schaltfläche „Neu starten“ anzeigen", "Schaltfläche „Herunterfahren“ anzeigen", "Schaltfläche „Ruhezustand“ anzeigen", "Halten: Ruhezustand", "Gedrückt halten, um Energie sparen, Ruhezustand, Neu starten oder Herunterfahren zu bestätigen; erfordert Aktivierung am Desktop."],
+    "fr": ["Afficher le bouton de mise en veille", "Afficher le bouton de redémarrage", "Afficher le bouton d’arrêt", "Afficher le bouton de veille prolongée", "Maintenir : veille prolongée", "Maintenir pour confirmer la mise en veille, la veille prolongée, le redémarrage ou l’arrêt ; nécessite l’activation sur l’ordinateur."],
+    "es": ["Mostrar el botón de suspender", "Mostrar el botón de reiniciar", "Mostrar el botón de apagar", "Mostrar el botón de hibernar", "Mantener: hibernar", "Mantenga pulsado para confirmar suspender, hibernar, reiniciar o apagar; requiere activación en el escritorio."],
+    "it": ["Mostra il pulsante di sospensione", "Mostra il pulsante di riavvio", "Mostra il pulsante di arresto", "Mostra il pulsante di ibernazione", "Tieni premuto: iberna", "Tieni premuto per confermare sospensione, ibernazione, riavvio o arresto; richiede l’attivazione sul desktop."],
+    "pt": ["Mostrar o botão de suspender", "Mostrar o botão de reiniciar", "Mostrar o botão de encerrar", "Mostrar o botão de hibernar", "Manter: hibernar", "Manter premido para confirmar suspender, hibernar, reiniciar ou encerrar; requer ativação no computador."],
+    "pt-BR": ["Mostrar o botão de suspender", "Mostrar o botão de reiniciar", "Mostrar o botão de desligar", "Mostrar o botão de hibernar", "Segure: hibernar", "Segure para confirmar suspender, hibernar, reiniciar ou desligar; requer ativação no computador."],
+    "ro": ["Afișează butonul de repaus", "Afișează butonul de repornire", "Afișează butonul de închidere", "Afișează butonul de hibernare", "Ține apăsat: hibernare", "Ține apăsat pentru a confirma repausul, hibernarea, repornirea sau oprirea; necesită activare pe desktop."],
+    "nl": ["Knop voor slaapstand tonen", "Knop voor opnieuw opstarten tonen", "Knop voor afsluiten tonen", "Knop voor sluimerstand tonen", "Vasthouden: sluimerstand", "Houd ingedrukt om slaapstand, sluimerstand, opnieuw opstarten of afsluiten te bevestigen; vereist inschakeling op de computer."],
+    "pl": ["Pokaż przycisk uśpienia", "Pokaż przycisk ponownego uruchomienia", "Pokaż przycisk wyłączania", "Pokaż przycisk hibernacji", "Przytrzymaj: hibernacja", "Przytrzymaj, aby potwierdzić uśpienie, hibernację, ponowne uruchomienie lub wyłączenie; wymaga włączenia na komputerze."],
+    "ru": ["Показывать кнопку сна", "Показывать кнопку перезагрузки", "Показывать кнопку выключения", "Показывать кнопку гибернации", "Удерживайте: гибернация", "Удерживайте для подтверждения сна, гибернации, перезагрузки или выключения; требуется разрешение на ПК."],
+    "el": ["Εμφάνιση κουμπιού αναστολής", "Εμφάνιση κουμπιού επανεκκίνησης", "Εμφάνιση κουμπιού τερματισμού", "Εμφάνιση κουμπιού αδρανοποίησης", "Κρατήστε: αδρανοποίηση", "Κρατήστε πατημένο για επιβεβαίωση αναστολής, αδρανοποίησης, επανεκκίνησης ή τερματισμού· απαιτεί ενεργοποίηση στον υπολογιστή."],
+    "vi": ["Hiện nút ngủ", "Hiện nút khởi động lại", "Hiện nút tắt máy", "Hiện nút ngủ đông", "Giữ: ngủ đông", "Nhấn giữ để xác nhận ngủ, ngủ đông, khởi động lại hoặc tắt máy; cần bật trên máy tính."],
+    "zh": ["显示睡眠按钮", "显示重启按钮", "显示关机按钮", "显示休眠按钮", "按住：休眠", "按住以确认睡眠、休眠、重启或关机；需在桌面端开启。"],
+    "ja": ["スリープボタンを表示", "再起動ボタンを表示", "シャットダウンボタンを表示", "休止状態ボタンを表示", "長押し：休止状態", "長押ししてスリープ、休止状態、再起動、シャットダウンを確認します。デスクトップでの有効化が必要です。"],
+    "ko": ["절전 버튼 표시", "다시 시작 버튼 표시", "시스템 종료 버튼 표시", "최대 절전 버튼 표시", "길게 누르기: 최대 절전", "길게 눌러 절전, 최대 절전, 다시 시작 또는 시스템 종료를 확인합니다. 데스크톱 설정에서 허용해야 합니다."],
+    "id": ["Tampilkan tombol tidur", "Tampilkan tombol mulai ulang", "Tampilkan tombol matikan", "Tampilkan tombol hibernasi", "Tahan: hibernasi", "Tahan untuk mengonfirmasi tidur, hibernasi, mulai ulang, atau matikan; memerlukan aktivasi di desktop."],
+    "th": ["แสดงปุ่มสลีป", "แสดงปุ่มรีสตาร์ท", "แสดงปุ่มปิดเครื่อง", "แสดงปุ่มไฮเบอร์เนต", "กดค้าง: ไฮเบอร์เนต", "กดค้างเพื่อยืนยันการสลีป ไฮเบอร์เนต รีสตาร์ท หรือปิดเครื่อง ต้องเปิดใช้งานบนเดสก์ท็อป"],
+    "uk": ["Показувати кнопку сну", "Показувати кнопку перезавантаження", "Показувати кнопку вимкнення", "Показувати кнопку гібернації", "Утримуйте: гібернація", "Утримуйте, щоб підтвердити сон, гібернацію, перезавантаження або вимкнення; потребує дозволу на комп’ютері."],
+    "hi": ["स्लीप बटन दिखाएँ", "रीस्टार्ट बटन दिखाएँ", "शट डाउन बटन दिखाएँ", "हाइबरनेट बटन दिखाएँ", "दबाए रखें: हाइबरनेट", "स्लीप, हाइबरनेट, रीस्टार्ट या शट डाउन की पुष्टि करने के लिए दबाए रखें; डेस्कटॉप पर अनुमति आवश्यक है।"],
+    "cs": ["Zobrazit tlačítko režimu spánku", "Zobrazit tlačítko restartování", "Zobrazit tlačítko vypnutí", "Zobrazit tlačítko režimu hibernace", "Podržte: režim hibernace", "Podržením potvrďte režim spánku, hibernaci, restartování nebo vypnutí; vyžaduje povolení na počítači."],
+    "ar": ["إظهار زر السكون", "إظهار زر إعادة التشغيل", "إظهار زر إيقاف التشغيل", "إظهار زر الإسبات", "اضغط مطولًا: إسبات", "اضغط مطولًا لتأكيد السكون أو الإسبات أو إعادة التشغيل أو إيقاف التشغيل؛ يتطلب التفعيل على سطح المكتب."],
+    "zh-Hant": ["顯示睡眠按鈕", "顯示重新啟動按鈕", "顯示關機按鈕", "顯示休眠按鈕", "按住：休眠", "按住以確認睡眠、休眠、重新啟動或關機；需在桌面端開啟。"],
   };
-  for (const [lang, [sleep, restart, shutdown]] of Object.entries(POWER_BUTTONS)) {
+  for (const [lang, [sleep, restart, shutdown, hibernate, holdHibernate, desc]] of Object.entries(POWER_BUTTONS)) {
     if (!CATALOG[lang]) CATALOG[lang] = {};
-    Object.assign(CATALOG[lang], { 'Show the sleep button': sleep, 'Show the restart button': restart, 'Show the shut down button': shutdown });
+    Object.assign(CATALOG[lang], {
+      'Show the sleep button': sleep,
+      'Show the restart button': restart,
+      'Show the shut down button': shutdown,
+      'Show the hibernate button': hibernate,
+      'Hold to confirm sleep, hibernate, restart or shutdown; requires desktop opt-in.': desc,
+    });
+    if (!PANEL[lang]) PANEL[lang] = {};
+    Object.assign(PANEL[lang], { 'Hold: hibernate': holdHibernate });
   }
 
   // Microphone and Output selection: every device ticked in "Devices to show" is disconnected (#1234)

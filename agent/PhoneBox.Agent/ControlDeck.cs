@@ -441,11 +441,13 @@ public sealed partial class ControlDeck : BackgroundService
                     finally { _planGate.Release(); }
                     break;
                 case "power-arm":
-                    if (!_config.Get().Controls.AllowPower || id is not ("sleep" or "restart" or "shutdown")) return new(false, "Enable power controls in desktop settings");
+                    if (!_config.Get().Controls.AllowPower || id is not ("sleep" or "restart" or "shutdown" or "hibernate")) return new(false, "Enable power controls in desktop settings");
                     return new(true, Lease: _power.Arm(id));
                 case "power":
                     if (!_config.Get().Controls.AllowPower || lease is null || !_power.Consume(lease, id)) return new(false, "Hold the power button to confirm");
-                    ok = await _native.PlatformAction("power", id, null, 0, ct); break;
+                    ok = await _native.PlatformAction("power", id, null, 0, ct);
+                    if (!ok && id == "hibernate") return new(false, "Hibernation is disabled or not supported on this device");
+                    break;
                 case "lock": case "monitor-off":
                     ok = Shortcuts.Execute(new Shortcut { Cmd = "builtin:" + kind, Label = kind }, _log, _config.Get()) is null; break;
                 case "equalizer":

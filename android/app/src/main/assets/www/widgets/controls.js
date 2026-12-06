@@ -294,8 +294,8 @@ function chooser(box, options, which) {
   };
 }
 
-const holdLabel = (power) => (power === 'sleep' ? tp('Hold: sleep') : power === 'restart' ? tp('Hold: restart')
-  : power === 'shutdown' ? tp('Hold: shutdown') : tp('Hold to talk'));
+const holdLabel = (power) => (power === 'sleep' ? tp('Hold: sleep') : power === 'hibernate' ? tp('Hold: hibernate')
+  : power === 'restart' ? tp('Hold: restart') : power === 'shutdown' ? tp('Hold: shutdown') : tp('Hold to talk'));
 function hold(box, options, power = null) {
   const b = h('button', 'deck-hold', holdLabel(power)); b.type = 'button';
   b.disabled = true;
@@ -848,8 +848,9 @@ export function registerDeckWidget(type, title, mode = type) {
       else if (mode === 'system') box.append(button(tp('Lock'), () => deckCommand('lock')), button(tp('Display off'), () => deckCommand('monitor-off')));
       else if (mode === 'power') {
         const group = h('div', 'deck-power-grid'); box.append(group);
-        // each button can be hidden in the widget's options (#1308); a widget saved without them shows all three
-        const shown = ['sleep', 'restart', 'shutdown'].filter(action => o['show' + action[0].toUpperCase() + action.slice(1)] !== false);
+        // each button can be hidden in the widget's options (#1308); saved widgets default sleep/restart/shutdown to shown and hibernate to hidden
+        const shown = ['sleep', 'restart', 'shutdown', 'hibernate'].filter(action =>
+          action === 'hibernate' ? o.showHibernate === true : o['show' + action[0].toUpperCase() + action.slice(1)] !== false);
         const components = shown.map(action => { const item = h('div', 'deck-power-item'); group.append(item); return hold(item, o, action); });
         component = { render(data) { components.forEach(c => c.render(data)); }, destroy() { components.forEach(c => c.destroy()); } };
       } else if (mode === 'duck') {

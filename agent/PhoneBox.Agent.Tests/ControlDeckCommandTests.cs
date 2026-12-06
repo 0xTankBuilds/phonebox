@@ -17,7 +17,9 @@ public sealed class ControlDeckCommandTests
         public bool Brightness(string id,int value)=>false;
         public IReadOnlyList<DeckItem> Plans=[];
         public IReadOnlyList<DeckItem> PowerPlans()=>Plans;
-        public Task<bool> PlatformAction(string kind,string target,string? argument,int value,CancellationToken ct){Writes.Add("platform:"+kind);return Task.FromResult(true);}
+        public bool PlatformActionResult = true;
+        public string? LastPlatformTarget;
+        public Task<bool> PlatformAction(string kind,string target,string? argument,int value,CancellationToken ct){Writes.Add("platform:"+kind);LastPlatformTarget=target;return Task.FromResult(PlatformActionResult);}
         public Task<IReadOnlyList<DeckMedia>> Media(CancellationToken ct)=>Task.FromResult<IReadOnlyList<DeckMedia>>([new("Spotify.exe","Spotify","Track",true,0,100000,true,true,true,false,"None")]);
         public Task<bool> MediaAction(string id,string action,long value,CancellationToken ct){Writes.Add("media:"+action);return Task.FromResult(true);}
         public void Play(string id,string file,string? device,int volume){Writes.Add("sound:"+volume);}
@@ -188,8 +190,47 @@ public sealed class ControlDeckCommandTests
     {
         using var f=new Fixture("""{"allowPower":true}""");
         Assert.False((await f.Act("power","shutdown")).Ok);
+        Assert.False((await f.Act("power","hibernate")).Ok);
         Assert.False((await f.Act("power-arm","format-drive")).Ok);
         Assert.Empty(f.Native.Writes);
+    }
+
+    [Fact]
+    public async Task HibernatePowerActionRequiresOptInAndHoldAndReportsUnavailableCleanly()
+    {
+        using (var disabled = new Fixture())
+        {
+            var refused = await disabled.Act("power-arm", "hibernate");
+            Assert.False(refused.Ok);
+            Assert.Equal("Enable power controls in desktop settings", refused.Error);
+        }
+
+        using var f = new Fixture("""{"allowPower":true}""");
+        var armed = await f.Act("power-arm", "hibernate");
+        var armedFail = await f.Act("power-arm", "hibernate");
+        Assert.True(armed.Ok);
+        Assert.NotNull(armed.Lease);
+        Assert.True(armedFail.Ok);
+        Assert.NotNull(armedFail.Lease);
+
+        // too early (< 1500 ms hold)
+        Assert.False((await f.Deck.Act("power", "hibernate", null, null, null, armed.Lease, default)).Ok);
+
+        await Task.Delay(1600);
+        var ok = await f.Deck.Act("power", "hibernate", null, null, null, armed.Lease, default);
+        Assert.True(ok.Ok);
+        Assert.Null(ok.Error);
+        Assert.Equal("hibernate", f.Native.LastPlatformTarget);
+
+        // disabled/unsupported on Windows returns a clean error instead of throwing
+        f.Native.PlatformActionResult = false;
+        var fail = await f.Deck.Act("power", "hibernate", null, null, null, armedFail.Lease, default);
+        Assert.False(fail.Ok);
+        Assert.Equal("Hibernation is disabled or not supported on this device", fail.Error);
+
+        // non-Windows portable backend returns false cleanly
+        using var portable = new PortableDeckNative(new AudioControl(), new MediaMonitor(NullLogger<MediaMonitor>.Instance), _ => null);
+        Assert.False(await portable.PlatformAction("power", "hibernate", null, 0, default));
     }
     [Fact]
     public async Task ZeroSoundVolumeIsPreserved()
