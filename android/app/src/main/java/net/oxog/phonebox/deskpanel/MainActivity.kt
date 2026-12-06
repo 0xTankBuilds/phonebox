@@ -544,6 +544,10 @@ class MainActivity : Activity(), SensorEventListener {
         }
         if (documentStartKey)
             WebViewCompat.addDocumentStartJavaScript(web, panelBootstrap(), setOf(PANEL_ORIGIN))
+        // The web content draws its own directional focus indicators.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            web.setDefaultFocusHighlightEnabled(false)
+        }
         web.addJavascriptInterface(Bridge(), "Android")
         // Lets you debug the panel from the computer via chrome://inspect.
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
