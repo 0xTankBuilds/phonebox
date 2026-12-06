@@ -996,6 +996,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <label class="check"><input type="checkbox" data-bind="display.pixelShift"> <span data-i18n="s.oled.pixelShift">Move the panel by a few pixels every 2 minutes, and the night clock around the screen</span></label>
         <div class="field" style="max-width:420px;margin-top:8px"><label data-i18n="s.oled.idleDim">Dim the panel after (minutes without a touch, 0 = never)</label><input type="number" min="0" max="1440" data-bind="display.idleDimMin" data-type="int">
           <span class="hint" data-i18n="s.oled.idleDimHint">A touch brightens it again without pressing anything; so do a page switch, a notification and a permission prompt.</span></div>
+        <span class="hint" style="display:block;margin-top:6px" data-i18n="s.oled.perDeviceHint">Each device can override these (Settings › Phones).</span>
       </div>
 
       <div class="card" data-area="device">
@@ -1348,6 +1349,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 <script src="../panel/locale-zz-tones.js"></script>
 <script src="../panel/locale-zz-appupdate.js"></script>
 <script src="../panel/locale-zz-pet.js"></script>
+<script src="../panel/locale-zz-phone-oled.js"></script>
 <script src="../panel/i18n.js"></script>
 <script src="../panel/appearance.js"></script>
 <script src="../panel/tones.js"></script>
@@ -3184,12 +3186,13 @@ function renderPhones() {
   const ago = (ms) => { if (!ms) return tc('not seen since the agent started'); const s = (Date.now() - ms) / 1000; return s < 15 ? tc('connected now') : s < 3600 ? tcv('seen {n} min ago', { n: Math.round(s / 60) }) : tcv('seen {n} h ago', { n: Math.round(s / 3600) }); };
   const list = phonesSeen.length ? phonesSeen : [];
   if (!list.length) { $('phoneList').replaceChildren(h('p', { class: 'hint', 'data-i18n': 's.phones.empty' }, t('s.phones.empty'))); return; }
-  const entry = (id) => { let e = cfg.phones.find((x) => x.id === id); if (!e) { e = { id, name: '', pages: null, homePage: null }; cfg.phones.push(e); } return e; };
-  $('phoneList').replaceChildren(...list.map((ph) => {
+  const entry = (id) => { let e = cfg.phones.find((x) => x.id === id); if (!e) { e = { id, name: '', pages: null, homePage: null, idleDimMin: null, pixelShift: null }; cfg.phones.push(e); } return e; };
+  $('phoneList').replaceChildren(...list.map((ph, idx) => {
     const conf = cfg.phones.find((x) => x.id === ph.id);
     const chosen = conf?.pages || null;
     const all = !chosen?.length;
     const wvMajor = ph.webView ? ph.webView.split('/')[1]?.split(/[.-]/)[0] : '';
+    const fid = (name) => `phone-${idx}-${String(ph.id).replace(/[^a-zA-Z0-9_-]/g, '_')}-${name}`;
     return h('div', { class: 'phone-row' },
       h('div', { class: 'row' },
         h('input', { type: 'text', value: conf?.name || '', placeholder: ph.model || 'Phone', style: { maxWidth: '220px' }, oninput: (e) => { entry(ph.id).name = e.target.value; changed(); } }),
@@ -3209,13 +3212,41 @@ function renderPhones() {
           // the list was rebuilt: keep the keyboard on the box just changed
           [...$('phoneList').querySelectorAll('input[data-page]')].find((x) => x.dataset.phone === ph.id && x.dataset.page === p.id)?.focus();
         } }), rich(`${p.icon || ''} ${p.title}`.trim())))),
-      // this device's own home page: empty follows the global one (Pages › page switching)
-      h('div', { class: 'field', style: { maxWidth: '260px', marginTop: '8px' } },
-        h('label', {}, t('s.pageSwitch.homePage')),
-        h('select', { onchange: (e) => { entry(ph.id).homePage = e.target.value || null; changed(); } },
-          h('option', { value: '' }, t('s.phones.homeDefault')),
-          ...cfg.pages.filter((p) => p.id && (all || chosen.includes(p.id))).map((p) =>
-            h('option', { value: p.id, selected: p.id === conf?.homePage }, plain(`${p.icon || ''} ${p.title}`))))));
+      // per-device overrides: empty follows the global setting (Pages › page switching / Screen protection)
+      h('div', { class: 'row', style: { flexWrap: 'wrap', gap: '12px', marginTop: '8px', alignItems: 'flex-start' } },
+        h('div', { class: 'field', style: { flex: '1 1 200px', maxWidth: '260px' } },
+          h('label', { for: fid('homePage') }, t('s.pageSwitch.homePage')),
+          h('select', { id: fid('homePage'), 'data-field': 'homePage', onchange: (e) => { entry(ph.id).homePage = e.target.value || null; changed(); } },
+            h('option', { value: '' }, t('s.phones.homeDefault')),
+            ...cfg.pages.filter((p) => p.id && (all || chosen.includes(p.id))).map((p) =>
+              h('option', { value: p.id, selected: p.id === conf?.homePage }, plain(`${p.icon || ''} ${p.title}`))))),
+        h('div', { class: 'field', style: { flex: '1 1 180px', maxWidth: '240px' } },
+          h('label', { for: fid('idleDimMin') }, t('s.phones.idleDim')),
+          h('input', {
+            id: fid('idleDimMin'), type: 'number', min: '0', max: '1440', 'data-field': 'idleDimMin',
+            value: conf?.idleDimMin ?? '', placeholder: t('s.phones.homeDefault'),
+            oninput: (e) => {
+              const raw = e.target.value.trim();
+              if (raw === '') { entry(ph.id).idleDimMin = null; changed(); return; }
+              const n = Number(raw);
+              if (Number.isFinite(n)) { entry(ph.id).idleDimMin = Math.max(0, Math.min(1440, Math.trunc(n))); changed(); }
+            },
+          }),
+          h('span', { class: 'hint' }, t('s.phones.idleDimHint'))),
+        h('div', { class: 'field', style: { flex: '1 1 160px', maxWidth: '220px' } },
+          h('label', { for: fid('pixelShift') }, t('s.phones.pixelShift')),
+          h('select', {
+            id: fid('pixelShift'),
+            'data-field': 'pixelShift',
+            onchange: (e) => {
+              const v = e.target.value;
+              entry(ph.id).pixelShift = v === 'true' ? true : v === 'false' ? false : null;
+              changed();
+            },
+          },
+            h('option', { value: '', selected: conf?.pixelShift == null }, t('s.phones.homeDefault')),
+            h('option', { value: 'true', selected: conf?.pixelShift === true }, t('s.phones.on')),
+            h('option', { value: 'false', selected: conf?.pixelShift === false }, t('s.phones.off'))))));
   }));
 }
 
