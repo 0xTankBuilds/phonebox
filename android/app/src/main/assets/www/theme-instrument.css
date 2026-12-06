@@ -7,7 +7,8 @@
 
 html[data-theme="instrument"] {
   --bg: #161512;
-  --card: #1e1c18;
+  --card-rgb: 30, 28, 24;
+  --card-alpha: 1;
   --card-hi: #26241f;
   --line: rgba(236, 230, 216, 0.1);
   --text: #ece6d8;
@@ -31,7 +32,7 @@ html[data-theme="instrument"] {
 html[data-theme="instrument"] body::before { display: none; }
 
 html[data-theme="instrument"] .card {
-  background: var(--card);
+  background: var(--tile-card, var(--card));
   border-color: var(--line);
   border-radius: 10px;
   border-radius: clamp(6px, 4cqmin, 12px);

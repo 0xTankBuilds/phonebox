@@ -923,6 +923,11 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
           <label class="check" style="margin-bottom:8px"><input type="checkbox" data-bind="display.artTint"> <span data-i18n="s.display.artTint">Tint the background with the album art</span></label>
         </div>
         <label class="check" style="margin-bottom:12px"><input type="checkbox" data-bind="display.eInk"> <span data-i18n="s.display.eInk">E-ink screen</span></label>
+        <label class="check" style="margin-bottom:12px"><input type="checkbox" data-bind="display.noShadows"> <span data-i18n="s.display.noShadows">Disable shadows</span></label>
+        <div class="field" style="max-width:420px">
+          <label for="widgetFill"><span data-i18n="s.display.widgetFill">Widget background fill</span> <output id="widgetFillValue" for="widgetFill">100%</output></label>
+          <input id="widgetFill" type="range" min="0" max="100" value="100" data-bind="display.widgetFill" data-type="int">
+        </div>
         <div class="field" style="max-width:640px"><label data-i18n="s.display.wallpaper">Wallpaper</label>
           <div class="row" style="align-items:center;gap:8px;flex-wrap:wrap">
             <img id="wallpaperPreview" alt="" style="width:96px;height:54px;object-fit:cover;border-radius:6px;border:1px solid var(--line);display:none">
@@ -1747,6 +1752,14 @@ const gridCols = () => editorScreen().cols;
 const gridRows = () => editorScreen().rows;
 let selPage = 0;
 let selWidget = -1;
+let widgetTab = 'settings';
+/** Switch the inspector's settings/appearance tab and keep focus on the selected tab. */
+function selectWidgetTab(tab) {
+  if (widgetTab === tab) return;
+  widgetTab = tab;
+  renderInspector();
+  $('widget-tab-' + tab)?.focus();
+}
 let activeStackSubIdx = -1;
 const widgetDef = (type) => catalog.widgets.find((w) => w.type === type) || { type, name: type, icon: '◻', options: [], minW: 1, minH: 1, w: 2, h: 2 };
 const curPage = () => cfg.pages[selPage];
@@ -2454,10 +2467,25 @@ function renderInspector() {
           p.widgets.splice(selWidget, 1); tidyUpright(p); selWidget = -1; changed(); renderCanvas(); renderInspector();
         } }, t('s.js.remove')))),
     h('p', { class: 'hint', style: { margin: '0 0 12px' } }, d.desc),
-    ...d.options.filter((o) => optionShown(w, d, o)).flatMap((o) => [...(o.section ? [h('h4', { class: 'opt-section' }, o.section)] : []), optionField(w, o)]),
-    appearanceEditor(w, () => [cfg.display?.appearance, p.appearance], t('s.js.widgetAppearance'), true),
-    h('div', { class: 'row', style: { gap: '8px' } }, num('x', t('s.js.col'), 0, gridCols() - 1), num('y', t('s.js.row'), 0, gridRows() - 1),
-      num('w', t('s.js.width'), d.minW, gridCols()), num('h', t('s.js.height'), d.minH, gridRows())));
+    h('div', { class: 'row', role: 'tablist', 'aria-label': t('s.js.widget'), style: { gap: '6px', marginBottom: '12px' } },
+      ...[['settings', t('s.ap.widgetSettingsTab')], ['appearance', t('s.ap.widgetAppearanceTab')]].map(([tab, title]) =>
+        h('button', { type: 'button', role: 'tab', class: 'btn sm' + (widgetTab === tab ? ' primary' : ''),
+          id: 'widget-tab-' + tab, 'aria-selected': String(widgetTab === tab), 'aria-controls': 'widget-panel-' + tab,
+          tabindex: widgetTab === tab ? '0' : '-1',
+          onclick: () => selectWidgetTab(tab),
+          onkeydown: (e) => {
+            const tabs = ['settings', 'appearance'], at = tabs.indexOf(tab);
+            const next = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? tabs[(at + 1) % tabs.length]
+              : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? tabs[(at - 1 + tabs.length) % tabs.length]
+              : e.key === 'Home' ? tabs[0] : e.key === 'End' ? tabs[tabs.length - 1] : null;
+            if (next) { e.preventDefault(); selectWidgetTab(next); }
+          } }, title))),
+    h('div', { role: 'tabpanel', id: 'widget-panel-' + widgetTab, 'aria-labelledby': 'widget-tab-' + widgetTab },
+      ...(widgetTab === 'appearance'
+        ? [appearanceEditor(w, () => [cfg.display?.appearance, p.appearance], t('s.js.widgetAppearance'), true)]
+        : [...d.options.filter((o) => optionShown(w, d, o)).flatMap((o) => [...(o.section ? [h('h4', { class: 'opt-section' }, o.section)] : []), optionField(w, o)]),
+          h('div', { class: 'row', style: { gap: '8px' } }, num('x', t('s.js.col'), 0, gridCols() - 1), num('y', t('s.js.row'), 0, gridRows() - 1),
+            num('w', t('s.js.width'), d.minW, gridCols()), num('h', t('s.js.height'), d.minH, gridRows()))])))
 }
 
 function renderStackWidgetsOption(w, o) {
@@ -5252,6 +5280,7 @@ function renderControlSettings() {
 
 function appearanceEditor(owner, parents, label, widget = false) {
   const root = h('details', { 'aria-label': label, class: 'appearance-editor', style: { marginTop: '12px' } });
+  if (widget) root.open = true;
   const effective = () => PhoneBoxAppearance.resolve(...parents(), owner.appearance);
   const update = () => { changed(); renderCanvas(); };
   const set = (key, value) => {
@@ -5263,8 +5292,7 @@ function appearanceEditor(owner, parents, label, widget = false) {
   const render = () => {
     const current = effective();
     const style = h('select', { 'aria-label': t('s.ap.surface'), onchange: e => {
-      if (e.target.value) owner.appearance = { style: e.target.value }; else delete owner.appearance;
-      update(); render();
+      set('style', e.target.value || null); render();
     } }, ...[['', 'Inherit / current look'], ['default', 'Original appearance'], ['cards', 'Rounded cards'], ['flat', 'Flat surfaces'], ['borderless', 'Content only'], ['seamless', 'Seamless panel'], ['glass', 'Glass']]
       .map(([value, text]) => h('option', { value, selected: (owner.appearance?.style || '') === value }, tl(text))));
     const fields = [h('div', { class: 'field' }, h('label', {}, t('s.ap.surface')), style)];
@@ -5291,6 +5319,46 @@ function appearanceEditor(owner, parents, label, widget = false) {
     if (!widget) numeric('gap', t('s.ap.gap'), 24, 8);
     numeric('padding', t('s.ap.padding'), 24, 12);
     if (!widget) numeric('pagePadding', t('s.ap.pagePadding'), 32, 14);
+    // The PR's widget appearance controls: colours and fills, plus the per-widget fill override.
+    const own = owner.appearance || {};
+    const themeColor = cfg.display?.theme === 'white' ? '#000000' : '#ffffff';
+    const reset = (key, title) => h('button', { type: 'button', class: 'btn sm',
+      'aria-label': t('s.ap.inherit') + ' · ' + title, onclick: () => { set(key, null); render(); } }, t('s.ap.inherit'));
+    const range = (key, title, value, options = {}) => {
+      const output = h('output', {}, value + '%');
+      const input = h('input', { type: 'range', min: 0, max: 100, value,
+        disabled: !!options.disabled, 'aria-label': title });
+      input.oninput = () => { set(key, Number(input.value)); output.textContent = input.value + '%'; };
+      return h('div', { class: 'field' }, h('label', {}, title),
+        h('div', { class: 'row', style: { gap: '8px' } }, input, output, ...(options.reset ? [reset(key, title)] : [])));
+    };
+    const color = (key, title) => {
+      const input = h('input', { type: 'color', value: current[key] ?? themeColor, 'aria-label': title,
+        style: { width: '56px', height: '34px', padding: '2px' } });
+      input.oninput = () => set(key, input.value);
+      input.onchange = input.oninput;
+      return h('div', { class: 'field' }, h('label', {}, title),
+        h('div', { class: 'row', style: { gap: '8px' } }, input, reset(key, title)));
+    };
+    if (widget) {
+      const globalFill = cfg.display?.widgetFill ?? 100;
+      const useGlobal = own.useGlobalFill !== false;
+      const global = h('input', { type: 'checkbox', checked: useGlobal, onchange: e => {
+        if (!e.target.checked && own.widgetFill == null)
+          owner.appearance = { ...owner.appearance, widgetFill: globalFill };
+        set('useGlobalFill', e.target.checked ? null : false);
+        render();
+      } });
+      fields.push(h('label', { class: 'check' }, global, t('s.ap.useGlobalFill')),
+        range('widgetFill', t('s.display.widgetFill'), useGlobal ? globalFill : own.widgetFill ?? globalFill, { disabled: useGlobal }));
+    }
+    fields.push(
+      color('textColor', t('s.ap.textColor')),
+      color('elementColor', t('s.ap.elementColor')),
+      color('controlColor', t('s.ap.controlColor')),
+      range('controlFill', t('s.ap.controlFill'), current.controlFill ?? 12, { reset: true }),
+      color('sliderColor', t('s.ap.sliderColor')),
+      range('sliderFill', t('s.ap.sliderFill'), current.sliderFill ?? 12, { reset: true }));
     const on = window.PhoneBoxI18n?.tp('On') ?? 'On';
     const off = window.PhoneBoxI18n?.tp('Off') ?? 'Off';
     for (const [key, title] of [['border', t('s.ap.border')], ['shadow', t('s.ap.shadow')]]) {
@@ -5309,7 +5377,6 @@ function appearanceEditor(owner, parents, label, widget = false) {
   };
   render(); return root;
 }
-
 function fitAppearancePreview() {
   if (appearancePreviewFrame)
     fitPreviewFrame(appearancePreviewFrame.parentElement, appearancePreviewFrame, previewViewport(EDITOR_SCREENS.phone));
@@ -5432,7 +5499,8 @@ function bindForm() {
     if (el.type === 'checkbox') el.checked = !!v;
     else if (type === 'device-serials' || type === 'stock-symbols') el.value = (Array.isArray(v) ? v : []).join('\n');
     else if (type === 'hour12') el.value = v === true || v === 'true' ? 'true' : v === 'auto' ? 'auto' : 'false';
-    else el.value = v ?? '';
+    else el.value = v ?? (p === 'display.widgetFill' ? 100 : '');
+    if (p === 'display.widgetFill') $('widgetFillValue').textContent = el.value + '%';
     el.oninput = el.onchange = () => {
       let val = el.type === 'checkbox' ? el.checked : el.value;
       if (type === 'num') val = parseFloat(val);
@@ -5443,6 +5511,7 @@ function bindForm() {
       if (type === 'hour12') val = val === 'true' ? true : val === 'auto' ? 'auto' : false;
       if (p === 'adbPath' && val === '') val = null;
       setPath(cfg, p, val);
+      if (p === 'display.widgetFill') $('widgetFillValue').textContent = val + '%';
       if (p === 'libreHardwareMonitorPort') renderLhmSetup();
       $('nbv').textContent = Math.round(cfg.night.brightness * 100) + '%';
       if (p === 'charge.method') renderCharge();

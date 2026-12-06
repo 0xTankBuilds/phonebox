@@ -18,7 +18,8 @@ html[data-theme="terminal"] {
   /* the glow takes the text's own colour, so red and amber text glows red and amber, not green */
   --phos-glow: 0 0 5px currentColor;
   --bg: #010601;
-  --card: rgba(0, 255, 65, .028);
+  --card-rgb: 0, 255, 65;
+  --card-alpha: .028;
   --card-hi: rgba(0, 255, 65, .07);
   --line: rgba(51, 255, 102, .32);
   --text: #4dff7a;
@@ -105,7 +106,7 @@ html[data-theme="terminal"]::after {
 
 /* ---------- panels: square, with corner ticks like a framed text-mode box ---------- */
 html[data-theme="terminal"] .w.card:not(.w-quotas):not(.w-shortcuts) {
-  background: var(--card);
+  background: var(--tile-card, var(--card));
   border: 1px solid var(--line);
   border-radius: 0;
   box-shadow: inset 0 0 18px rgba(0, 255, 65, .05);

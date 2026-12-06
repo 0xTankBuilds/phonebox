@@ -1,6 +1,8 @@
 :root {
   --bg: #06080b;
-  --card: rgba(255, 255, 255, 0.045);
+  --card-rgb: 255, 255, 255;
+  --card-alpha: .045;
+  --card: rgba(var(--card-rgb), var(--card-alpha));
   --card-hi: rgba(255, 255, 255, 0.075);
   --line: rgba(255, 255, 255, 0.08);
   --text: #eef2f6;
@@ -30,11 +32,11 @@
 }
 
 /* themes (Settings › Display); --accent comes from the accent colour */
-body[data-theme="amoled"] { --bg: #000; --card: rgba(255, 255, 255, 0.035); --card-hi: rgba(255, 255, 255, 0.06); --line: rgba(255, 255, 255, 0.06); }
+body[data-theme="amoled"] { --bg: #000; --card-alpha: .035; --card-hi: rgba(255, 255, 255, 0.06); --line: rgba(255, 255, 255, 0.06); }
 body[data-theme="amoled"]::before { display: none; }
-body[data-theme="midnight"] { --bg: #060a17; --card: rgba(120, 150, 255, 0.07); --card-hi: rgba(120, 150, 255, 0.11); --line: rgba(140, 170, 255, 0.13); --muted: #8d97b8; }
-body[data-theme="warm"] { --bg: #0e0907; --card: rgba(255, 196, 150, 0.06); --card-hi: rgba(255, 196, 150, 0.1); --line: rgba(255, 196, 150, 0.1); --text: #f6ede5; --muted: #a8968a; --dim: #6f6259; }
-body[data-theme="graphite"] { --bg: #16181c; --card: rgba(255, 255, 255, 0.06); --card-hi: rgba(255, 255, 255, 0.09); --line: rgba(255, 255, 255, 0.1); }
+body[data-theme="midnight"] { --bg: #060a17; --card-rgb: 120, 150, 255; --card-alpha: .07; --card-hi: rgba(120, 150, 255, 0.11); --line: rgba(140, 170, 255, 0.13); --muted: #8d97b8; }
+body[data-theme="warm"] { --bg: #0e0907; --card-rgb: 255, 196, 150; --card-alpha: .06; --card-hi: rgba(255, 196, 150, 0.1); --line: rgba(255, 196, 150, 0.1); --text: #f6ede5; --muted: #a8968a; --dim: #6f6259; }
+body[data-theme="graphite"] { --bg: #16181c; --card-alpha: .06; --card-hi: rgba(255, 255, 255, 0.09); --line: rgba(255, 255, 255, 0.1); }
 body[data-theme="graphite"]::before { opacity: .45; }
 #dots i.on { background: color-mix(in srgb, var(--accent, #fff) 55%, white); }
 
@@ -42,6 +44,7 @@ body[data-theme="graphite"]::before { opacity: .45; }
 [hidden] { display: none !important; }
 
 html, body {
+  --card: rgba(var(--card-rgb), var(--card-alpha));
   height: 100%;
   overflow: hidden;
   background: var(--bg);
@@ -134,8 +137,11 @@ button { font: inherit; color: inherit; background: none; border: 0; }
 [dir="rtl"] input[type="range"] { direction: ltr; }
 /* Charts and playback controls use physical x coordinates; command output keeps its terminal order. */
 [dir="rtl"] :where(canvas, .bar, .times, .track, .deck-meter, .cmd-o, .fh-days) { direction: ltr; unicode-bidi: isolate; }
-.w { position: relative; min-width: 0; min-height: 0; overflow: hidden; container-type: size; }
-.card { background: var(--card); border: 1px solid var(--line); border-radius: clamp(10px, 7cqmin, 20px); }
+.w {
+  --tile-card: rgba(var(--card-rgb), calc(var(--card-alpha) * var(--tile-fill, 1)));
+  position: relative; min-width: 0; min-height: 0; overflow: hidden; container-type: size;
+}
+.card { background: var(--tile-card, var(--card)); border: 1px solid var(--line); border-radius: clamp(10px, 7cqmin, 20px); }
 
 .w-title { display: flex; align-items: baseline; gap: 8px; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; font-weight: 700; color: var(--c, var(--muted)); white-space: nowrap; overflow: hidden; }
 .w-sub { margin-inline-start: auto; font-size: 10.5px; letter-spacing: 0; text-transform: none; font-weight: 400; color: var(--dim); overflow: hidden; text-overflow: ellipsis; }
@@ -2526,7 +2532,7 @@ body[data-theme="white"] {
   --text: #000;
   --muted: #404040;
   --dim: #555;
-  --card: #fff;
+  --card-alpha: 1;
   --card-hi: #eee;
   --line: #999;
   --cpu: #0f7067;
@@ -2618,7 +2624,7 @@ body[data-theme="white"] #wallpaper::after {
   background: rgba(255, 255, 255, max(.6, var(--wp-dim, .45)));
 }
 body[data-theme="white"] .page-bg-dim {
-  background: rgba(255, 255, 255, max(.6, var(--pb-dim, .45)));
+  background: rgba(255, 255, 255, var(--pb-dim, .45));
 }
 body[data-theme="white"] :is(.date, .dcf-call, .dcf-lt small, .st-row.online .st-sub) { color: var(--muted); }
 body[data-theme="white"] .st-avatar-fallback { background: var(--card-hi); color: var(--text); }
@@ -2661,6 +2667,20 @@ body[data-theme="white"] .qt-mark { color: color-mix(in srgb, rgb(var(--ambient)
 body[data-theme="white"] .sq-now.playing .sq-label { color: #15803d; color: color-mix(in srgb, var(--accent, #1db954) 55%, #000); }
 body[data-theme="white"] .hn-r { color: var(--gputemp); }
 body[data-theme="white"] .pb.main { background: var(--text); background: color-mix(in srgb, var(--q) 60%, #000); color: #fff; }
+body.no-shadows, body.no-shadows::before, body.no-shadows::after,
+body.no-shadows *, body.no-shadows *::before, body.no-shadows *::after {
+  text-shadow: none !important;
+  box-shadow: none !important;
+}
+body.no-shadows :is(.q-dial .fg, .g-dial .fg, .sa-sun, .mo-lit) { filter: none !important; }
+/* no-shadows removes the box-shadow focus rings: navigation keeps an outline indicator instead */
+body.no-shadows #dots .dot:focus-visible,
+body.no-shadows #dots .page-all:focus-visible,
+body.no-shadows #dots .page-pause:focus-visible {
+  outline: 2px solid var(--accent, #fff);
+  outline-offset: 2px;
+}
+
 body.e-ink, body.e-ink::before, body.e-ink::after,
 body.e-ink *, body.e-ink *::before, body.e-ink *::after {
   animation: none !important;

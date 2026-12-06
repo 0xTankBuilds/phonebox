@@ -2,6 +2,17 @@
 window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
   "id": {
     "strings": {
+      "s.ap.widgetSettingsTab": "Pengaturan",
+      "s.ap.widgetAppearanceTab": "Tampilan",
+      "s.ap.useGlobalFill": "Gunakan isian widget global",
+      "s.ap.controlColor": "Warna latar tombol dan daftar",
+      "s.ap.controlFill": "Opasitas latar tombol dan daftar",
+      "s.ap.textColor": "Warna teks",
+      "s.ap.elementColor": "Warna ikon kontrol dan garis pilihan",
+      "s.ap.sliderColor": "Warna penggeser",
+      "s.ap.sliderFill": "Opasitas isian penggeser",
+      "s.display.noShadows": "Nonaktifkan bayangan",
+      "s.display.widgetFill": "Isian latar widget",
       "s.llamaswap.title": "Statistik llama-swap",
       "s.llamaswap.hint": "Tampilkan router LLM lokal di widget llama-swap: model mana yang dimuat, permintaan yang berjalan beserta waktunya, permintaan dan token hari ini, serta kecepatan generasi (nonaktif secara bawaan). Hanya penghitung, nama model, serta id dan waktu berjalan setiap permintaan yang berjalan yang dikirim ke ponsel — tidak pernah prompt, permintaan, atau respons. Versi router dan waktu permintaan terakhir juga dikirim.",
       "s.llamaswap.url": "Alamat server (kosong = nonaktif)",

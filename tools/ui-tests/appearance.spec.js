@@ -15,6 +15,39 @@ async function show(page, config={}) {
 }
 const css=(locator,key)=>locator.evaluate((node,key)=>getComputedStyle(node)[key],key);
 
+test('the vertical audio fader thumb is centered on its track', async ({page}) => {
+  await show(page, {pages:[{id:'appearance',title:'Appearance',widgets:[
+    {id:'note',type:'note',x:0,y:0,w:6,h:6,options:{text:'Appearance sample'}},
+    {id:'audio',type:'audio-mixer',x:6,y:0,w:6,h:6,options:{layout:'vertical'}}
+  ]}]});
+  const slider = page.locator('.deck-vertical .deck-slider').first();
+  await expect(slider).toBeVisible();
+  const session = await page.context().newCDPSession(page);
+  try {
+    const {result} = await session.send('Runtime.evaluate', {
+      expression: "document.querySelector('.deck-vertical .deck-slider')",
+    });
+    const {node} = await session.send('DOM.describeNode', {objectId:result.objectId,depth:-1,pierce:true});
+    function find(element, ids) {
+      const attrs = element.attributes || [];
+      if (attrs.some((value,index) => index % 2 === 0 && value === 'id' && ids.includes(attrs[index+1]))) return element;
+      for (const child of [...(element.children || []), ...(element.shadowRoots || [])]) {
+        const match = find(child,ids);
+        if (match) return match;
+      }
+    }
+    async function center(...ids) {
+      const match = find(node,ids);
+      expect(match).toBeTruthy();
+      const {model} = await session.send('DOM.getBoxModel',{backendNodeId:match.backendNodeId});
+      return (model.border[0]+model.border[2])/2;
+    }
+    expect(await center('slider-thumb', 'thumb')).toBeCloseTo(await center('slider-track', 'track'), 1);
+  } finally {
+    await session.detach();
+  }
+});
+
 test('appearance fixture configuration survives delayed default initialization', async ({ page }) => {
   const { gatedLayout } = require('./layout-ordering');
   expect(await gatedLayout(page, p => show(p))).toEqual(['appearance']);
@@ -204,8 +237,8 @@ test('page and widget appearance editors preserve their own saved overrides',asy
   await pageEditor.locator('summary').click();
   await pageEditor.getByRole('combobox',{name:'Surface style',exact:true}).selectOption('seamless');
   await page.locator('.wb').first().click();
+  await page.locator('#widget-tab-appearance').click();
   const widgetEditor=page.locator('details[aria-label="Widget appearance"]');
-  await widgetEditor.locator('summary').click();
   await widgetEditor.getByRole('combobox',{name:'Surface style',exact:true}).selectOption('flat');
   const radius=widgetEditor.getByRole('slider',{name:'Corner radius',exact:true});
   await radius.focus();await radius.press('End');
@@ -288,8 +321,8 @@ test('desktop settings font and font size controls preview and persist',async({p
   await page.locator('#save').click();await expect(page.locator('#save')).toBeDisabled();
   await page.goto('/settings/#pages');
   await page.locator('.wb').first().click();
+  await page.locator('#widget-tab-appearance').click();
   const widgetEditor=page.locator('details[aria-label="Widget appearance"]');
-  await widgetEditor.locator('summary').click();
   await widgetEditor.getByRole('combobox',{name:'Font',exact:true}).selectOption('serif');
   await widgetEditor.getByRole('slider',{name:'Font size',exact:true}).fill('80');
   await page.locator('#save').click();await expect(page.locator('#save')).toBeDisabled();

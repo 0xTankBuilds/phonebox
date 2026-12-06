@@ -2,6 +2,17 @@
 window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
   "hi": {
     "strings": {
+      "s.ap.widgetSettingsTab": "सेटिंग्स",
+      "s.ap.widgetAppearanceTab": "रूप",
+      "s.ap.useGlobalFill": "वैश्विक विजेट भरण का उपयोग करें",
+      "s.ap.controlColor": "बटन और सूची का पृष्ठभूमि रंग",
+      "s.ap.controlFill": "बटन और सूची की पृष्ठभूमि अपारदर्शिता",
+      "s.ap.textColor": "टेक्स्ट रंग",
+      "s.ap.elementColor": "नियंत्रण आइकन और चयनित रूपरेखा का रंग",
+      "s.ap.sliderColor": "स्लाइडर रंग",
+      "s.ap.sliderFill": "स्लाइडर भरण अपारदर्शिता",
+      "s.display.noShadows": "छाया अक्षम करें",
+      "s.display.widgetFill": "विजेट पृष्ठभूमि भरण",
       "s.llamaswap.title": "llama-swap आँकड़े",
       "s.llamaswap.hint": "स्थानीय LLM रूटर को एक llama-swap विजेट पर दिखाएँ: कौन से मॉडल लोड हैं, अपनी अवधि के साथ चल रहे अनुरोध, आज के अनुरोध और टोकन, और जनरेशन गति (डिफ़ॉल्ट में बंद)। फ़ोन पर केवल काउंटर, मॉडल नाम और हर चलते अनुरोध का id और समय भेजे जाते हैं — कभी प्रॉम्प्ट, अनुरोध या उत्तर नहीं। राउटर का संस्करण और अंतिम अनुरोध का समय भी भेजा जाता है।",
       "s.llamaswap.url": "सर्वर पता (खाली = बंद)",

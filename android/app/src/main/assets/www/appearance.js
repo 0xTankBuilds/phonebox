@@ -53,8 +53,16 @@
     window.addEventListener('load', scalePanelSheets, { once: true });
   }
 
+  const paletteColors = ['textColor', 'elementColor', 'controlColor', 'sliderColor'];
+  const paletteOpacities = ['controlFill', 'sliderFill'];
+  const color = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value : null;
+  const percent = value => typeof value === 'number' && Number.isFinite(value)
+    ? Math.max(0, Math.min(100, value)) : null;
+  const colorChannels = value => value ? value.slice(1).match(/../g).map(part => parseInt(part, 16)).join(', ') : null;
+
   function resolve(...layers) {
     let result = {};
+    const palette = {};
     for (const layer of layers) {
       if (!layer || typeof layer !== 'object') continue;
       if (typeof layer.style === 'string' && Object.prototype.hasOwnProperty.call(presets, layer.style)) {
@@ -72,10 +80,19 @@
       for (const [key, max] of Object.entries(limits))
         if (typeof layer[key] === 'number' && Number.isFinite(layer[key])) result[key] = Math.max(0, Math.min(max, Math.round(layer[key])));
       for (const key of ['border', 'shadow']) if (typeof layer[key] === 'boolean') result[key] = layer[key];
+      for (const key of paletteColors) {
+        const value = color(layer[key]);
+        if (value != null) palette[key] = value;
+      }
+      for (const key of paletteOpacities) {
+        const value = percent(layer[key]);
+        if (value != null) palette[key] = value;
+      }
     }
-    return result;
+    return { ...result, ...palette };
   }
-  function widget(element, appearance = {}) {
+  function widget(element, appearance = {}, own = {}) {
+    own = own || {};
     scalePanelSheets();
     const fontStack = appearance.font ? fonts[appearance.font] : '';
     element.classList.toggle('has-widget-font', Boolean(fontStack));
@@ -97,6 +114,22 @@
     }
     if (appearance.style && appearance.style !== 'default') element.dataset.widgetSurface = appearance.style;
     else delete element.dataset.widgetSurface;
+    const vars = {
+      '--tile-fill': own.useGlobalFill === false ? String((percent(own.widgetFill) ?? 100) / 100) : 'var(--global-tile-fill, 1)',
+      '--widget-control-rgb': colorChannels(appearance.controlColor),
+      '--widget-control-alpha': appearance.controlFill == null ? null : String(appearance.controlFill / 100),
+      '--widget-slider-rgb': colorChannels(appearance.sliderColor),
+      '--widget-slider-alpha': appearance.sliderFill == null ? null : String(appearance.sliderFill / 100),
+      '--widget-ink': appearance.textColor,
+      '--widget-element-color': appearance.elementColor,
+    };
+    for (const [name, value] of Object.entries(vars)) {
+      if (value == null) element.style.removeProperty(name);
+      else element.style.setProperty(name, value);
+    }
+    element.toggleAttribute('data-widget-controls', appearance.controlColor != null || appearance.controlFill != null);
+    element.toggleAttribute('data-widget-sliders', appearance.sliderColor != null || appearance.sliderFill != null);
+    element.toggleAttribute('data-widget-elements', appearance.elementColor != null);
   }
   function page(element, grid, appearance = {}) {
     grid.style.gap = appearance.gap != null ? appearance.gap + 'px' : '';

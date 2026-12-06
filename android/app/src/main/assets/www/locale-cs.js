@@ -2,6 +2,17 @@
 window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
   "cs": {
     "strings": {
+      "s.ap.widgetSettingsTab": "Nastavení",
+      "s.ap.widgetAppearanceTab": "Vzhled",
+      "s.ap.useGlobalFill": "Použít globální výplň widgetů",
+      "s.ap.controlColor": "Barva pozadí tlačítek a seznamů",
+      "s.ap.controlFill": "Neprůhlednost pozadí tlačítek a seznamů",
+      "s.ap.textColor": "Barva textu",
+      "s.ap.elementColor": "Barva ikon a vybraného obrysu",
+      "s.ap.sliderColor": "Barva posuvníku",
+      "s.ap.sliderFill": "Neprůhlednost výplně posuvníku",
+      "s.display.noShadows": "Vypnout stíny",
+      "s.display.widgetFill": "Výplň pozadí widgetu",
       "s.llamaswap.title": "Statistiky llama-swap",
       "s.llamaswap.hint": "Zobrazí lokální LLM router na widgetu llama-swap: které modely jsou načteny, běžící požadavky s jejich dobou, požadavky a tokeny za dnešek, a rychlost generování (výchozí: vypnuto). Na telefon se posílají pouze počítadla, rychlost generování, názvy modelů a identifikátor a délka každého běžícího požadavku — nikdy prompty, požadavky ani odpovědi. Odesílá se také verze routeru a čas posledního požadavku.",
       "s.llamaswap.url": "Adresa serveru (prázdné = vypnuto)",

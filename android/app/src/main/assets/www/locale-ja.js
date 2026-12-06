@@ -2,6 +2,17 @@
 window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
   "ja": {
     "strings": {
+      "s.ap.widgetSettingsTab": "設定",
+      "s.ap.widgetAppearanceTab": "外観",
+      "s.ap.useGlobalFill": "グローバルなウィジェットの塗りを使用",
+      "s.ap.controlColor": "ボタンとリストの背景色",
+      "s.ap.controlFill": "ボタンとリストの背景の不透明度",
+      "s.ap.textColor": "テキストの色",
+      "s.ap.elementColor": "コントロールのアイコンと選択枠の色",
+      "s.ap.sliderColor": "スライダーの色",
+      "s.ap.sliderFill": "スライダーの塗りの不透明度",
+      "s.display.noShadows": "影を無効にする",
+      "s.display.widgetFill": "ウィジェットの背景の塗り",
       "s.llamaswap.title": "llama-swap ステータス",
       "s.llamaswap.hint": "ローカル LLM ルーターを llama-swap ウィジェットに表示します：ロード済みのモデル、経過時間を付した実行中のリクエスト、本日のリクエスト数とトークン数、生成速度（デフォルトでは無効）。スマートフォンに送信されるのはカウント、モデル名、実行中リクエストの id と経過時間だけで、プロンプト・リクエスト・応答は送信されません。 ルーターのバージョンと最後のリクエストの時刻も送信されます。",
       "s.llamaswap.url": "サーバーアドレス（空欄で無効）",

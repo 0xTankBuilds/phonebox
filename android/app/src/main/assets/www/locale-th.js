@@ -2,6 +2,17 @@
 window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
   "th": {
     "strings": {
+      "s.ap.widgetSettingsTab": "การตั้งค่า",
+      "s.ap.widgetAppearanceTab": "รูปลักษณ์",
+      "s.ap.useGlobalFill": "ใช้การเติมวิดเจ็ตทั่วทั้งระบบ",
+      "s.ap.controlColor": "สีพื้นหลังของปุ่มและรายการ",
+      "s.ap.controlFill": "ความทึบของพื้นหลังปุ่มและรายการ",
+      "s.ap.textColor": "สีข้อความ",
+      "s.ap.elementColor": "สีไอคอนและเส้นขอบที่เลือก",
+      "s.ap.sliderColor": "สีแถบเลื่อน",
+      "s.ap.sliderFill": "ความทึบของการเติมแถบเลื่อน",
+      "s.display.noShadows": "ปิดใช้งานเงา",
+      "s.display.widgetFill": "การเติมพื้นหลังวิดเจ็ต",
       "s.llamaswap.title": "สถิติ llama-swap",
       "s.llamaswap.hint": "แสดง LLM router บนเครื่องใน widget llama-swap: โมเดลที่โหลด คำขอที่กำลังทำงานพร้อมเวลาที่ใช้แล้ว คำขอและโทเคนวันนี้ และความเร็วในการสร้าง (ปิดตามค่าเริ่มต้น) มีเพียงตัวนับ ชื่อโมเดล และ id กับเวลาของคำขอที่กำลังทำงานที่ถูกส่งขึ้นโทรศัพท์ — ไม่เคยส่ง prompt คำขอ หรือคำตอบ. เวอร์ชันของเราเตอร์และเวลาของคำขอล่าสุดจะถูกส่งไปด้วย",
       "s.llamaswap.url": "ที่อยู่เซิร์ฟเวอร์ (ว่าง = ปิด)",

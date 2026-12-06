@@ -12,10 +12,10 @@
 .w[data-widget-border="true"] { border: 1px solid var(--line) !important; }
 .w[data-widget-shadow="false"] { box-shadow: none !important; }
 .w[data-widget-shadow="true"] { box-shadow: 0 5px 16px rgba(0,0,0,.28) !important; }
-.w:is([data-widget-surface="cards"],[data-widget-surface="seamless"]) { background: var(--card); }
+.w:is([data-widget-surface="cards"],[data-widget-surface="seamless"]) { background: var(--tile-card); }
 .w[data-widget-surface="flat"] {
-  background: #15191f;
-  background: color-mix(in srgb, var(--bg) 94%, var(--text));
+  background: rgba(21, 25, 31, var(--tile-fill, 1));
+  background: color-mix(in srgb, color-mix(in srgb, var(--bg) 94%, var(--text)) calc(100% * var(--tile-fill, 1)), transparent);
   background-image: none !important;
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
@@ -26,14 +26,14 @@
    meaning (Note, Image, the Discord bar) or when they are transparent by design: a transparent Custom HTML, and
    Shortcuts, Processes and AI quotas, whose keys, rows and cards get the glass instead. */
 .w.card[data-widget-surface="glass"]:not(.w-shortcuts, .w-processes, .w-quotas, .w-note, .w-image, .w-discord-bar, .bare-html) {
-  background: linear-gradient(145deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, .05) 45%, rgba(255, 255, 255, .08));
+  background: linear-gradient(145deg, rgba(255, 255, 255, calc(.16 * var(--tile-fill, 1))), rgba(255, 255, 255, calc(.05 * var(--tile-fill, 1))) 45%, rgba(255, 255, 255, calc(.08 * var(--tile-fill, 1))));
   border: 1px solid rgba(255, 255, 255, .26);
   box-shadow: 0 10px 30px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .35), inset 0 -1px 0 rgba(255, 255, 255, .06);
   isolation: isolate;
 }
 .w.card[data-widget-surface="glass"]:not(.w-shortcuts, .w-processes, .w-quotas, .w-note, .w-image, .w-discord-bar, .bare-html)::before {
   content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit;
-  background: linear-gradient(160deg, rgba(255, 255, 255, .22), rgba(255, 255, 255, 0) 38%);
+  background: linear-gradient(160deg, rgba(255, 255, 255, calc(.22 * var(--tile-fill, 1))), rgba(255, 255, 255, 0) 38%);
 }
 .w[data-widget-surface="glass"] .key {
   background: linear-gradient(150deg, color-mix(in srgb, var(--k) 30%, rgba(255, 255, 255, .12)), rgba(255, 255, 255, .04));
@@ -78,3 +78,48 @@ body[data-theme="white"]:not(.has-wallpaper) .page.has-glass::before {
   background-image: none;
   box-shadow: none;
 }
+
+/* Widget and control surfaces are separate. A selected device keeps its outline even at 0%. */
+.w {
+  --widget-control-default-rgb: 255, 255, 255;
+  --widget-control-bg: rgba(var(--widget-control-rgb, var(--widget-control-default-rgb)), var(--widget-control-alpha, .12));
+  --widget-slider-fill: rgba(var(--widget-slider-rgb, var(--widget-control-default-rgb)), var(--widget-slider-alpha, .12));
+  --widget-slider-track: rgba(var(--widget-slider-rgb, var(--widget-control-default-rgb)), calc(var(--widget-slider-alpha, .12) * .32));
+  --widget-slider-solid: rgb(var(--widget-slider-rgb, var(--widget-control-default-rgb)));
+  --widget-slider-thumb: rgba(var(--widget-slider-rgb, var(--widget-control-default-rgb)), var(--widget-slider-alpha, 1));
+  -webkit-text-fill-color: var(--widget-ink, currentColor);
+}
+body[data-theme="white"] .w { --widget-control-default-rgb: 0, 0, 0; }
+
+body .w:is(.w-audio-inputs, .w-audio-outputs, .w-app-volume, .w-device-volume, .w-audio-mixer, .w-volume)
+  :is(.deck-button, .deck-hold, .deck-channel, .pomo-btns button),
+body .w[data-widget-controls] :is(button:not(.k-cover), select, .deck-channel) {
+  background-color: var(--widget-control-bg);
+}
+body .w[data-widget-controls] :is(button:not(.k-cover), select) { background-image: none; }
+body .w:is(.w-audio-inputs, .w-audio-outputs, [data-widget-controls]) :is(.deck-button[aria-pressed="true"], .deck-hold.held) {
+  border-color: var(--widget-element-color, var(--text));
+  font-weight: 700;
+}
+body .w[data-widget-elements] :is(button, .w-title) svg { color: var(--widget-element-color); }
+body .w.w-volume .vb,
+body .w[data-widget-sliders] .vb { background: var(--widget-slider-track); }
+body .w.w-volume .vb > i,
+body .w[data-widget-sliders] .vb > i { background: var(--widget-slider-fill); }
+
+body .w .deck-slider::-webkit-slider-runnable-track,
+body .w[data-widget-sliders] input[type=range]::-webkit-slider-runnable-track {
+  background: linear-gradient(to right, var(--widget-slider-fill) var(--p, 0%), var(--widget-slider-track) var(--p, 0%));
+}
+body .w .deck-slider::-webkit-slider-thumb,
+body .w[data-widget-sliders] input[type=range]::-webkit-slider-thumb {
+  background: var(--widget-slider-thumb);
+  border: 1px solid var(--widget-slider-solid);
+}
+body .w .deck-vertical .deck-slider::-webkit-slider-runnable-track {
+  width: 4px; height: 100%;
+  background: linear-gradient(to top, var(--widget-slider-fill) var(--p, 0%), var(--widget-slider-track) var(--p, 0%));
+}
+body .w .deck-vertical .deck-slider::-webkit-slider-thumb { margin: 0 0 0 -6px; }
+
+body.no-shadows .w[data-widget-shadow] { box-shadow: none !important; }

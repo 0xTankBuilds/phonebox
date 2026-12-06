@@ -2,6 +2,17 @@
 window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
   "ar": {
     "strings": {
+      "s.ap.widgetSettingsTab": "الإعدادات",
+      "s.ap.widgetAppearanceTab": "المظهر",
+      "s.ap.useGlobalFill": "استخدام تعبئة الأدوات العامة",
+      "s.ap.controlColor": "لون خلفية الأزرار والقوائم",
+      "s.ap.controlFill": "عتامة خلفية الأزرار والقوائم",
+      "s.ap.textColor": "لون النص",
+      "s.ap.elementColor": "لون الأيقونات والحد المحدد",
+      "s.ap.sliderColor": "لون شريط التمرير",
+      "s.ap.sliderFill": "عتامة تعبئة شريط التمرير",
+      "s.display.noShadows": "تعطيل الظلال",
+      "s.display.widgetFill": "تعبئة خلفية الأداة",
       "s.llamaswap.title": "إحصاءات llama-swap",
       "s.llamaswap.hint": "يعرض موجِّه LLM المحلي في ودجة llama-swap: أي النماذج محمَّلة، والطلبات الجارية مع مضيها، وطلبات اليوم مع الرموز، وسرعة التوليد (معطَّل افتراضيًا). لا يُرسَل إلى الهاتف إلا العدّادات وأسماء النماذج وهوية كل طلب جارٍ وزمانه — لا المطالبات ولا الطلبات ولا الردود قطّ. تُرسل أيضًا نسخة الموجّه ووقت آخر طلب.",
       "s.llamaswap.url": "عنوان الخادم (فارغ = إيقاف)",

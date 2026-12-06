@@ -12,6 +12,14 @@ public sealed class AppearanceConfig
     public int? PagePadding { get; set; }
     public bool? Border { get; set; }
     public bool? Shadow { get; set; }
+    public bool? UseGlobalFill { get; set; }
+    public int? WidgetFill { get; set; }
+    public string? ControlColor { get; set; }
+    public int? ControlFill { get; set; }
+    public string? TextColor { get; set; }
+    public string? ElementColor { get; set; }
+    public string? SliderColor { get; set; }
+    public int? SliderFill { get; set; }
 
     internal void Normalize(bool widget = false)
     {
@@ -22,7 +30,17 @@ public sealed class AppearanceConfig
         Gap = widget ? null : Bound(Gap, 24);
         Padding = Bound(Padding, 24);
         PagePadding = widget ? null : Bound(PagePadding, 32);
+        UseGlobalFill = widget ? UseGlobalFill : null;
+        WidgetFill = widget ? Bound(WidgetFill, 100) : null;
+        ControlFill = Bound(ControlFill, 100);
+        SliderFill = Bound(SliderFill, 100);
+        ControlColor = HexColor(ControlColor);
+        TextColor = HexColor(TextColor);
+        ElementColor = HexColor(ElementColor);
+        SliderColor = HexColor(SliderColor);
     }
+    private static string? HexColor(string? value) =>
+        value is { Length: 7 } && value[0] == '#' && value.Skip(1).All(char.IsAsciiHexDigit) ? value : null;
     private static int? Bound(int? value, int max) => value is { } n ? Math.Clamp(n, 0, max) : null;
     public AppearanceConfig Clone() => (AppearanceConfig)MemberwiseClone();
 }
