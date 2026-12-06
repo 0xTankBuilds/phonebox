@@ -144,8 +144,33 @@ test('Remove the saved key sends an empty key, and typing then clearing the fiel
   await expect(row.locator('.klipper-remove-key')).toHaveCount(0);
   await expect(row.locator('input[type=password]')).toHaveAttribute('placeholder', 'API key (optional)');
   await row.locator('input[type=password]').fill('x');
-  await row.locator('input[type=password]').fill('');
+  await page.locator('#klipperAdd').click(); // redraws the printer list while a replacement key is typed
+  await page.locator('#klipperPrinters .klipper-printer').first().locator('input[type=password]').fill('');
   expect(await page.evaluate(() => cfg.klipper.printers[0].apiKey)).toBe('');
+  // reloading via Apply JSON strips non-enumerable properties; render restores pending removal
+  await page.evaluate(() => { cfg = JSON.parse(JSON.stringify(cfg)); renderKlipper(); });
+  await page.locator('#klipperPrinters .klipper-printer').first().locator('input[type=password]').fill('z');
+  await page.locator('#klipperPrinters .klipper-printer').first().locator('input[type=password]').fill('');
+  expect(await page.evaluate(() => cfg.klipper.printers[0].apiKey)).toBe('');
+  expect(await page.evaluate(() => JSON.stringify(cfg.klipper.printers[0]))).not.toContain('removing');
+
+  // same for OctoPrint printers
+  await page.evaluate(() => {
+    cfg.octoPrint = { enabled: true, printers: [{ name: 'MK4', host: '192.168.1.60', port: 80, apiKeySet: true }] };
+    renderOctoPrint();
+  });
+  const opRow = () => page.locator('#octoprintPrinters .octoprint-printer').first();
+  await opRow().getByRole('button', { name: 'Remove the saved key' }).click();
+  expect(await page.evaluate(() => cfg.octoPrint.printers[0].apiKey)).toBe('');
+  await opRow().locator('input[type=password]').fill('y');
+  await page.locator('#octoprintAdd').click();
+  await opRow().locator('input[type=password]').fill('');
+  expect(await page.evaluate(() => cfg.octoPrint.printers[0].apiKey)).toBe('');
+  await page.evaluate(() => { cfg = JSON.parse(JSON.stringify(cfg)); renderOctoPrint(); });
+  await opRow().locator('input[type=password]').fill('w');
+  await opRow().locator('input[type=password]').fill('');
+  expect(await page.evaluate(() => cfg.octoPrint.printers[0].apiKey)).toBe('');
+  expect(await page.evaluate(() => JSON.stringify(cfg.octoPrint.printers[0]))).not.toContain('removing');
 });
 
 test('without a saved key there is nothing to remove', async ({ page }) => {

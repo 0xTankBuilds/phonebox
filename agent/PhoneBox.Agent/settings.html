@@ -3467,6 +3467,7 @@ $('haTest').onclick = async () => {
 // without one keeps the stored one. "Remove" sends an empty one.
 function renderMqtt() {
   const saved = !!cfg.mqtt.passwordSet && cfg.mqtt.password !== '';
+  if (cfg.mqtt.passwordSet && cfg.mqtt.password === '') markRemoving(cfg.mqtt);
   // what is on the page is what is sent: after Revert the field shows a typed password again, or nothing
   $('mqttPassword').value = typeof cfg.mqtt.password === 'string' ? cfg.mqtt.password : '';
   $('mqttPassword').placeholder = saved ? '••••••••' : '';
@@ -3586,10 +3587,12 @@ $('mqttSubAdd').onclick = () => {
 };
 $('mqttPassword').oninput = () => {
   if ($('mqttPassword').value) cfg.mqtt.password = $('mqttPassword').value;
-  else delete cfg.mqtt.password; // emptied again: the stored one stays
+  // emptied again: the stored one stays, unless it was removed first, and then it stays removed
+  else if (cfg.mqtt.passwordSet && cfg.mqtt.removing) cfg.mqtt.password = '';
+  else delete cfg.mqtt.password;
   changed();
 };
-$('mqttPasswordRemove').onclick = () => { cfg.mqtt.password = ''; $('mqttPassword').value = ''; renderMqtt(); changed(); };
+$('mqttPasswordRemove').onclick = () => { markRemoving(cfg.mqtt); cfg.mqtt.password = ''; $('mqttPassword').value = ''; renderMqtt(); changed(); };
 // Slack: the token is write-only like the MQTT password ("tokenSet" instead); "Remove" sends an empty one
 function renderSlack() {
   const saved = !!cfg.slack.tokenSet && cfg.slack.token !== '';
@@ -3650,11 +3653,11 @@ function renderKlipper() {
       oninput: (e) => { p.port = Number(e.target.value) || 7125; edited(); changed(); } });
     // the saved key is never sent back: left out, the agent keeps it; "" (Remove the saved key) removes it
     const saved = !!p.apiKeySet && p.apiKey !== '';
-    const removed = !!p.apiKeySet && p.apiKey === '';
+    if (p.apiKeySet && p.apiKey === '') markRemoving(p);
     const key = h('input', { type: 'password', autocomplete: 'new-password', spellcheck: 'false', maxlength: 128, value: typeof p.apiKey === 'string' ? p.apiKey : '',
       placeholder: saved ? '••••••••' : t('s.klipper.key'), 'aria-label': t('s.klipper.key'), style: { flex: '1 1 140px', minWidth: '0' },
-      oninput: (e) => { if (e.target.value) p.apiKey = e.target.value; else if (removed) p.apiKey = ''; else delete p.apiKey; edited(); changed(); } });
-    const removeKey = saved ? h('button', { class: 'btn sm klipper-remove-key', onclick: () => { p.apiKey = ''; renderKlipper(); changed(); } }, t('s.klipper.removeKey')) : null;
+      oninput: (e) => { if (e.target.value) p.apiKey = e.target.value; else if (p.apiKeySet && p.removing) p.apiKey = ''; else delete p.apiKey; edited(); changed(); } });
+    const removeKey = saved ? h('button', { class: 'btn sm klipper-remove-key', onclick: () => { markRemoving(p); p.apiKey = ''; renderKlipper(); changed(); } }, t('s.klipper.removeKey')) : null;
     const state = h('span', { class: 'hint klipper-state', role: 'status' });
     const runTest = async () => {
       klipperTested.set(p, Date.now());
@@ -3714,11 +3717,11 @@ function renderOctoPrint() {
       oninput: (e) => { p.port = Number(e.target.value) || 80; edited(); changed(); } });
     // the saved key is never sent back: left out, the agent keeps it; "" (Remove the saved key) removes it
     const saved = !!p.apiKeySet && p.apiKey !== '';
-    const removed = !!p.apiKeySet && p.apiKey === '';
+    if (p.apiKeySet && p.apiKey === '') markRemoving(p);
     const key = h('input', { type: 'password', autocomplete: 'new-password', spellcheck: 'false', maxlength: 128, value: typeof p.apiKey === 'string' ? p.apiKey : '',
       placeholder: saved ? '••••••••' : t('s.octoprint.key'), 'aria-label': t('s.octoprint.key'), style: { flex: '1 1 140px', minWidth: '0' },
-      oninput: (e) => { if (e.target.value) p.apiKey = e.target.value; else if (removed) p.apiKey = ''; else delete p.apiKey; edited(); changed(); } });
-    const removeKey = saved ? h('button', { class: 'btn sm', onclick: () => { p.apiKey = ''; renderOctoPrint(); changed(); } }, t('s.klipper.removeKey')) : null;
+      oninput: (e) => { if (e.target.value) p.apiKey = e.target.value; else if (p.apiKeySet && p.removing) p.apiKey = ''; else delete p.apiKey; edited(); changed(); } });
+    const removeKey = saved ? h('button', { class: 'btn sm', onclick: () => { markRemoving(p); p.apiKey = ''; renderOctoPrint(); changed(); } }, t('s.klipper.removeKey')) : null;
     const state = h('span', { class: 'hint octoprint-state', role: 'status' });
     const runTest = async () => {
       octoprintTested.set(p, Date.now());
