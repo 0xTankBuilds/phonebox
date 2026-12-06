@@ -32,6 +32,7 @@ import android.view.Gravity
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.Surface
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
@@ -783,11 +784,13 @@ class MainActivity : Activity(), SensorEventListener {
         return super.dispatchGenericMotionEvent(event)
     }
 
-    /** Volume up / down flip to the previous / next page (unless turned off in the settings). */
+    /**
+     * Volume up / down flip to the previous / next page (unless turned off in the settings), swapped when the panel has
+     * turned over with the phone (#1319), so the key on the left still goes back.
+     */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val key = when (event.keyCode) {
-            KeyEvent.KEYCODE_VOLUME_UP -> "prev"
-            KeyEvent.KEYCODE_VOLUME_DOWN -> "next"
+            KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN -> VolumeKeys.page(event.keyCode, displayRotation())
             else -> null
         }
         if (key == null || !volumeKeysFlipPages || !hasWeb) return super.dispatchKeyEvent(event)
@@ -795,6 +798,11 @@ class MainActivity : Activity(), SensorEventListener {
             web.evaluateJavascript("window.onAndroidKey && window.onAndroidKey('$key')", null)
         return true
     }
+
+    /** The display's rotation now, read on each key press so it follows the panel when it flips. */
+    private fun displayRotation(): Int =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) display?.rotation ?: Surface.ROTATION_0
+        else @Suppress("DEPRECATION") windowManager.defaultDisplay.rotation
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
