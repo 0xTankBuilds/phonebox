@@ -934,6 +934,11 @@ app.MapPost("/api/discord/chat/choose", (string? channel, DiscordMonitor dc) =>
     dc.ChatChoose(channel) is { } error ? Results.BadRequest(new { error }) : Results.Ok(new { ok = true }));
 app.MapPost("/api/discord/chat/open", async (DiscordMonitor dc) =>
     await dc.ChatOpenAsync() is { } error ? Results.BadRequest(new { error }) : Results.Ok(new { ok = true }));
+// Soundboard (the Side by side layout's tab): the sounds you can play, read only while you are in a voice channel; a
+// sound plays only from that list and with the same Control as mute and deafen. code: why not, for the panel's language.
+app.MapGet("/api/discord/sounds", async (DiscordMonitor dc, CancellationToken ct) => Results.Json(await dc.SoundsAsync(ct)));
+app.MapPost("/api/discord/sound", async (string? id, string? guild, DiscordMonitor dc) =>
+    await dc.PlaySoundAsync(id, guild) is { } e ? Results.BadRequest(new { error = e.Error, code = e.Code }) : Results.Ok(new { ok = true }));
 // Ids go in the query string: the Android app lets image requests through by exact path (READ_ONLY_IMAGES).
 app.MapGet("/api/discord/img", async (string kind, string id, string hash, DiscordMonitor dc, CancellationToken ct) =>
     await dc.ImageAsync(kind, id, hash, ct) is { } img
