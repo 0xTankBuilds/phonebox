@@ -16,6 +16,11 @@ or, when it is down, its status code and why. Add it from the page editor's cata
   only to an older app, and fetches it ahead while an app update is pending. The first time, Android 8 and later ask
   to allow installs from PhoneBox; a pinned panel says to unpin it first. On USB nothing changes (#1274, #1277, by
   [robsonbaioco](https://github.com/robsonbaioco)).
+- Page photo background (#1328): a page can have a picture of its own. In Settings › Pages, the photo background's new
+  **Picture** choice is either the Photo frame's pictures, as before, or **A picture for this page**: one JPEG, PNG or
+  WEBP (up to 4 MB) uploaded like the wallpaper. A page without one keeps the
+  wallpaper, and removing a page deletes its picture. The photo background also gets a **Blur** (0–20 px), like the
+  wallpaper's. Nothing new goes online: the pictures stay on the computer and go only to your phone.
 - Power controls widget: choose which of the sleep, restart and shutdown buttons it shows (part of #1308, request by
   [muditdua](https://github.com/muditdua)).
 

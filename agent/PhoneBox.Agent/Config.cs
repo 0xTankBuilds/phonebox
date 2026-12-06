@@ -138,8 +138,11 @@ public sealed class AgentConfig
     /// value loses its last digits as a JavaScript number, and two pictures could then share a cached URL.</param>
     /// <param name="standbyForPhone">Whether an ignored or unselected USB phone should use standby mode.</param>
     /// <param name="bridgeExists">Whether this computer has a phone bridge at all (null uses the platform default).</param>
+    /// <param name="pagePicture">A page's own uploaded picture revision by page id (null without one), sent as text like
+    /// <paramref name="wallpaperRev"/>; asked only for a page whose photo background uses its own picture.</param>
     public object ToPublic(string? deviceId = null, Func<Shortcut, (long? Rev, bool Upload)>? shortcutIcon = null,
-        long? wallpaperRev = null, bool standbyForPhone = false, bool? bridgeExists = null) => new
+        long? wallpaperRev = null, bool standbyForPhone = false, bool? bridgeExists = null,
+        Func<string, long?>? pagePicture = null) => new
     {
         weather = Weather,
         codexBar = CodexBar,
@@ -151,6 +154,9 @@ public sealed class AgentConfig
         pages = PagesFor(deviceId).Select(p => new
         {
             p.Id, p.Title, p.Icon, p.Enabled, p.IdleSec, p.Appearance, p.PhotoBg, p.Upright,
+            // the page's own picture (photo background "A picture for this page"): its revision goes in the address
+            pictureRev = p.PhotoBg is { Enabled: true, Source: PhotoBgConfig.ImageSource } && pagePicture?.Invoke(p.Id) is { } pictureRev
+                ? pictureRev.ToString(System.Globalization.CultureInfo.InvariantCulture) : null,
             widgets = (p.Widgets ?? []).Select(w => new
             {
                 w.Id, w.Type, w.X, w.Y, w.W, w.H, w.Appearance, w.Upright, w.LandscapeHidden,
@@ -713,7 +719,7 @@ public sealed class PageConfig
     public int? IdleSec { get; set; }
     /// <summary>Widgets on a 12-column grid: 6 rows on a phone, more on a tablet (up to <see cref="Catalog.MaxRows"/>).</summary>
     public List<WidgetConfig>? Widgets { get; set; }
-    /// <summary>A dimmed photo behind this page's widgets, using the Photo frame's folder; null = off.</summary>
+    /// <summary>A dimmed photo behind this page's widgets, from the Photo frame's source or the page's own picture; null = off.</summary>
     public PhotoBgConfig? PhotoBg { get; set; }
     /// <summary>
     /// True when the page has its own upright layout, arranged in Settings › Pages › Upright: held upright, each
@@ -731,14 +737,22 @@ public sealed class PageConfig
 }
 
 /// <summary>
-/// A dimmed photo behind one page's widgets, from the Photo frame's folder (Settings › General › Photo frame).
-/// Only what the panel draws goes to the phone: whether it is on and how dark; the folder stays on this computer.
+/// A dimmed photo behind one page's widgets: the Photo frame's pictures (Settings › General › Photo frame), changing
+/// every minute, or one picture uploaded for this page only (<see cref="PagePictures"/>).
+/// Only what the panel draws goes to the phone: whether it is on, which source and how dark; the folder stays on this computer.
 /// </summary>
 public sealed class PhotoBgConfig
 {
+    public const string PhotosSource = "photos";
+    public const string ImageSource = "image";
+
     public bool Enabled { get; set; }
     /// <summary>How dark the photo is, 0–90 % (45 when unset), like the wallpaper's dim.</summary>
     public int Dim { get; set; } = 45;
+    /// <summary>How much the photo is blurred, 0–20 px (none when unset), like the wallpaper's blur.</summary>
+    public int Blur { get; set; }
+    /// <summary>"photos" (the Photo frame's pictures, the default) or "image" (this page's own uploaded picture).</summary>
+    public string Source { get; set; } = PhotosSource;
 }
 
 public sealed class WidgetConfig
@@ -1539,8 +1553,16 @@ public sealed partial class ConfigStore(string path)
             p.Icon = IconText.Repair(p.Icon);
             p.Title = p.Title.Trim();
             if (p.IdleSec is { } idleSec) p.IdleSec = Math.Clamp(idleSec, 0, 86400);
-            // a photo background is off unless enabled; its dim is a percentage like the wallpaper's
-            if (p.PhotoBg is { } photoBg) { photoBg.Dim = Math.Clamp(photoBg.Dim, 0, 90); if (!photoBg.Enabled) p.PhotoBg = null; }
+            // a photo background is off unless enabled; its dim and blur are bounded like the wallpaper's, and an unknown
+            // source reads as the Photo frame's pictures
+            if (p.PhotoBg is { } photoBg)
+            {
+                photoBg.Dim = Math.Clamp(photoBg.Dim, 0, 90);
+                photoBg.Blur = Math.Clamp(photoBg.Blur, 0, 20);
+                photoBg.Source = photoBg.Source == PhotoBgConfig.ImageSource ? PhotoBgConfig.ImageSource : PhotoBgConfig.PhotosSource;
+                // turned off, a page's own picture keeps its choice (its picture stays on disk), so turning it on brings it back
+                if (!photoBg.Enabled && photoBg.Source != PhotoBgConfig.ImageSource) p.PhotoBg = null;
+            }
             var originalId = p.Id;
             p.Id = reservedPages.TryGetValue(p, out var reservedPage)
                 ? reservedPage : UniqueLayoutId(LayoutId(tpl?.Id ?? p.Title, "page"), pageIds);
@@ -1606,6 +1628,10 @@ public sealed partial class ConfigStore(string path)
     }
 
     private static string LayoutId(string text, string fallback) => Slug(text) is { Length: > 0 } id ? id : fallback;
+
+    /// <summary>The id a page sent with an explicit id is saved under (before a "-2" for a duplicate), or "" when it
+    /// has none of its own.</summary>
+    internal static string ExplicitPageId(string? id) => string.IsNullOrWhiteSpace(id) ? "" : Slug(id);
 
     private static string UniqueLayoutId(string id, HashSet<string> used)
     {

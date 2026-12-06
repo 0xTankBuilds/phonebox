@@ -1338,6 +1338,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 <script src="../panel/locale-zz-klipper.js"></script>
 <script src="../panel/locale-zz-octoprint.js"></script>
 <script src="../panel/locale-zz-websites.js"></script>
+<script src="../panel/locale-zz-pagepicture.js"></script>
 <script src="../panel/locale-zz-changelog.js"></script>
 <script src="../panel/locale-zz-ghstars.js"></script>
 <script src="../panel/locale-zz-clipboard.js"></script>
@@ -1590,6 +1591,7 @@ const PRESETS = [
 
 let cfg = null;        // settings being edited
 let saved = '';        // last saved JSON (dirty check)
+const pagePics = new Map(); // page id -> { url, shown, refresh }: a page's own picture, for the preview and the thumbnail
 let cfgVersion = null; // version of the settings file this page loaded; a save over a newer one is refused
 let spotifyOpen = false; // the Spotify connection section stays open across the re-render a save does
 let selKey = 0;
@@ -2023,6 +2025,9 @@ function renderPageEditor() {
   const pbDim = pb?.dim ?? 45;
   const pbOutput = h('output', { style: { fontVariantNumeric: 'tabular-nums' } }, pbDim + '%');
   const pbRange = h('input', { type: 'range', min: 0, max: 90, step: 5, value: pbDim, 'aria-label': t('s.js.photoBgDim'), style: { flex: '1', minWidth: '120px' }, oninput: (e) => { p.photoBg.dim = Number(e.target.value); pbOutput.textContent = e.target.value + '%'; changed(); } });
+  const pbBlur = pb?.blur ?? 0;
+  const pbBlurOutput = h('output', { style: { fontVariantNumeric: 'tabular-nums' } }, pbBlur + ' px');
+  const pbBlurRange = h('input', { type: 'range', min: 0, max: 20, step: 1, value: pbBlur, 'aria-label': t('s.js.photoBgBlur'), style: { flex: '1', minWidth: '120px' }, oninput: (e) => { p.photoBg.blur = Number(e.target.value); pbBlurOutput.textContent = e.target.value + ' px'; changed(); } });
   $('peHead').replaceChildren(
     h('div', { class: 'card' },
       h('div', { class: 'row', style: { gap: '10px' } },
@@ -2055,10 +2060,19 @@ function renderPageEditor() {
       h('div', { class: 'row', style: { gap: '10px', alignItems: 'center', marginTop: '10px' } },
         h('label', { class: 'check', title: t('s.js.photoBgHint') }, h('label', { class: 'switch' },
           h('input', { type: 'checkbox', checked: pbEnabled, 'aria-label': t('s.js.photoBg'), onchange: (e) => {
-            p.photoBg = { enabled: e.target.checked, dim: pb?.dim ?? 45 };
+            p.photoBg = { enabled: e.target.checked, dim: pb?.dim ?? 45, blur: pb?.blur ?? 0, source: pb?.source === 'image' ? 'image' : 'photos' };
+            // the agent keeps a page picture's options while it is off, so they come back when it is turned on
             changed(); renderPageEditor();
           } }), h('span')), t('s.js.photoBg')),
-        ...(pbEnabled ? [h('span', { class: 'spacer' }), h('label', {}, t('s.js.photoBgDim')), pbRange, pbOutput] : []))));
+        ...(pbEnabled ? [h('span', { class: 'spacer' }), h('label', {}, t('s.js.photoBgDim')), pbRange, pbOutput] : [])),
+      ...(pbEnabled ? [
+        h('div', { class: 'row', style: { gap: '10px', alignItems: 'center', marginTop: '10px' } },
+          h('label', {}, t('s.js.photoBgSource')),
+          h('select', { 'aria-label': t('s.js.photoBgSource'), onchange: (e) => { p.photoBg.source = e.target.value; changed(); renderPageEditor(); } },
+            h('option', { value: 'photos', selected: pb.source !== 'image' }, t('s.js.photoBgPhotos')),
+            h('option', { value: 'image', selected: pb.source === 'image' }, t('s.js.photoBgImage'))),
+          h('span', { class: 'spacer' }), h('label', {}, t('s.js.photoBgBlur')), pbBlurRange, pbBlurOutput),
+        ...(pb.source === 'image' ? [pagePictureRow(p)] : [])] : [])));
   $('peHead').append(appearanceEditor(p, () => [cfg.display?.appearance], t('s.js.pageAppearance')));
   $('peRest').replaceChildren(
     h('p', { class: 'hint layout-hint', style: { margin: '6px 0 14px' } }, t('s.js.layoutHint')),
@@ -2115,6 +2129,14 @@ function sendPreview() {
   // the settings file has no wallpaper revision (the agent adds it for the phone): the preview gets the picture shown
   // here, so the darkening and blur being edited can be seen on it
   config.wallpaperRev = wallpaperShown;
+  // and each page's own picture the same way (the agent adds pictureRev for the phone)
+  const known = savedPageIds();
+  for (const page of config.pages || []) {
+    // a page's picture is fetched the first time the preview needs it; it calls back here when it arrives
+    if (page.photoBg?.source === 'image' && known.has(page.id) && pagePictureStale(page.id)) refreshPagePicture(page.id);
+    const shown = pagePics.get(page.id)?.shown;
+    if (shown) page.pictureRev = shown; else delete page.pictureRev;
+  }
   if (previewFrame && previewReady && stageMode === 'live')
     previewFrame.contentWindow.postMessage({ type: 'phonebox-preview', config, page: selPage }, location.origin);
   if (appearancePreviewFrame && appearancePreviewReady)
@@ -5587,6 +5609,7 @@ async function load({ keepView = false } = {}) {
   if (window.PhoneBoxI18n) applyLanguageUi(cfg.display?.language || 'auto');
   else localizeCatalog();
   forgetDeckPics(); // the settings were just re-read: an icon may have been uploaded or removed elsewhere
+  forgetPagePics(); // and so may a page's own picture
   renderPages(); renderDeck(); renderRules(); renderCalendars(); renderFeeds(); renderCameras(); renderConsole(); renderNetAdapters(); renderCharge(); bindForm();
   // the editors fill in the sections and fields they own (feeds, cameras, an action's "enabled", ...), so the
   // baseline is taken after they ran: otherwise a freshly loaded page already counts as unsaved, and Revert can never
@@ -5888,6 +5911,93 @@ async function sendWallpaper(method, body, type) {
   } catch (err) { toast(err.message, true); }
   refreshWallpaper();
 }
+
+// ---------------------------------------------------------------- a page's own picture (Settings › Pages)
+// The photo background's "A picture for this page": uploaded and removed on its own like the wallpaper, under
+// /api/settings/wallpaper?page=<id>, for a page that was saved once (the agent knows it by its id).
+function forgetPagePics() {
+  for (const entry of pagePics.values()) { entry.refresh++; if (entry.url) URL.revokeObjectURL(entry.url); }
+  pagePics.clear();
+}
+// whether a page's picture should be (read again): never read, or the last read failed a while ago
+function pagePictureStale(id) {
+  const entry = pagePics.get(id);
+  return !entry || (entry.failedAt > 0 && Date.now() - entry.failedAt > 5000);
+}
+function savedPageIds() {
+  try { return new Set((JSON.parse(saved || '{}').pages || []).map((p) => p.id)); } catch (_) { return new Set(); }
+}
+async function refreshPagePicture(id) {
+  const entry = pagePics.get(id) || { refresh: 0 };
+  pagePics.set(id, entry);
+  const mine = ++entry.refresh;
+  // a 404 means no picture; anything else that fails (the agent restarting, a network error) keeps what is shown and
+  // is tried again a few seconds later, so the thumbnail, Remove and the preview come back without a reload
+  let url = null, failed = false;
+  try {
+    const res = await fetch('/api/wallpaper?page=' + encodeURIComponent(id) + '&v=' + Date.now(), { cache: 'no-store' });
+    if (res.ok) url = URL.createObjectURL(await res.blob());
+    else if (res.status !== 404) failed = true;
+  } catch (_) { failed = true; }
+  if (mine !== entry.refresh) { if (url) URL.revokeObjectURL(url); return; }
+  entry.failedAt = failed ? Date.now() : 0;
+  if (failed) {
+    setTimeout(() => {
+      const wanted = cfg?.pages?.some((x) => x.id === id && x.photoBg?.source === 'image');
+      if (wanted && pagePics.get(id) === entry && pagePictureStale(id)) refreshPagePicture(id);
+    }, 5500);
+    return;
+  }
+  if (entry.url) URL.revokeObjectURL(entry.url);
+  entry.url = url;
+  entry.shown = url ? 'settings-' + mine : null; // a new address for each picture, which the agent never caches
+  // only the picture's row is redrawn, so a slider being dragged next to it is left alone
+  const row = $('pagePicRow');
+  if (row && curPage()?.id === id) row.replaceWith(pagePictureRow(curPage()));
+  queuePreview();
+}
+function pagePictureRow(p) {
+  const known = p.id && savedPageIds().has(p.id);
+  if (!known) return h('p', { id: 'pagePicRow', class: 'hint', style: { margin: '8px 0 0' } }, t('s.js.photoBgSaveFirst'));
+  const entry = pagePics.get(p.id);
+  if (pagePictureStale(p.id)) refreshPagePicture(p.id);
+  const file = h('input', { type: 'file', accept: '.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp', style: { display: 'none' }, onchange: (e) => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (f) sendPagePicture(p.id, 'POST', f, f.type);
+  } });
+  return h('div', { id: 'pagePicRow' },
+    h('div', { class: 'row', style: { gap: '10px', alignItems: 'center', marginTop: '10px' } },
+      entry?.url ? h('img', { src: entry.url, alt: '', style: { width: '96px', height: '54px', objectFit: 'cover', borderRadius: '6px', border: '1px solid var(--line)' } }) : null,
+      file,
+      h('button', { class: 'btn sm', type: 'button', onclick: () => file.click() }, t('s.display.wallpaperUpload')),
+      entry?.url ? h('button', { class: 'btn sm', type: 'button', onclick: () => sendPagePicture(p.id, 'DELETE') }, t('s.k.remove')) : null),
+    h('p', { class: 'hint', style: { margin: '6px 0 0' } }, t('s.js.photoBgImageHint')));
+}
+async function sendPagePicture(id, method, body, type) {
+  const headers = {};
+  if (type) headers['Content-Type'] = type;
+  if (cfgVersion) headers['X-Config-Version'] = cfgVersion;
+  try {
+    const res = await fetch('/api/settings/wallpaper?page=' + encodeURIComponent(id), { method, headers, body });
+    const j = await res.json().catch(() => ({}));
+    if (j.version) cfgVersion = j.version; // first, as for the wallpaper: a failed removal can still move the version
+    if (!res.ok) throw new Error(j.error || t('s.k.uploadFailed'));
+    const entry = pagePics.get(id);
+    if (method === 'DELETE' && entry) {
+      // gone now, whether or not the read below gets an answer; a read started before the removal is ignored
+      entry.refresh++;
+      if (entry.url) URL.revokeObjectURL(entry.url);
+      Object.assign(entry, { url: null, shown: null, failedAt: 0 });
+      const row = $('pagePicRow');
+      if (row && curPage()?.id === id) row.replaceWith(pagePictureRow(curPage()));
+      queuePreview();
+    }
+    toast(t(method === 'DELETE' ? 's.js.photoBgImageRemoved' : 's.js.photoBgImageSaved'));
+  } catch (err) { toast(err.message, true); }
+  refreshPagePicture(id);
+}
+
 $('wallpaperUpload').onclick = () => $('wallpaperFile').click();
 $('wallpaperFile').onchange = (e) => {
   const f = e.target.files[0];

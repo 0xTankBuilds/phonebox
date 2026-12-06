@@ -99,6 +99,33 @@ time the panel reloads (over USB or Wi-Fi), so a picture about the size of the p
 Blur is redrawn by the phone; on older phones keep it at 0. In `config.json` the look is `display.wallpaper`:
 `{ "dim": 45, "blur": 0 }`.
 
+## Page photo background
+
+A page can have a background of its own: in **Settings › Pages**, turn on **Photo background** under the page's name
+and choose its **Picture**:
+
+- **Photo frame pictures** (the default): the pictures of the Photo frame's source (Settings › General › Photo frame),
+  a new one fading in every minute, only on the page being shown.
+- **A picture for this page**: one JPEG, PNG or WEBP picture (up to 4 MB, no SVG) for this page only, saved as soon as
+  you choose it, like the wallpaper. The page must have been saved once first, so the agent knows it. Until a picture
+  is chosen the page keeps the wallpaper. Turning the photo background off keeps the picture and its options for
+  when it is turned on again; removing the page deletes its picture when the settings are saved, also when a new page
+  saved at the same time gets the removed page's id. A picture that can't be deleted at once (a file held open by
+  another program on Windows) is no longer shown, and the deletion is retried the next time the picture is requested or
+  the settings are saved. If even a marker for it can't be written, it is still not shown for the rest of that run.
+
+**Dim** (0–90 %, default 45) lays black over the picture and **Blur** (0–20 px, default 0) softens it, as for the
+wallpaper; both are saved with the other settings. On a page with its own picture, the picture covers the wallpaper.
+
+Page pictures are kept next to the settings as `page-pictures/<page id>.<ext>`. The panel asks the agent for one with
+the page and its revision in the address (`/api/wallpaper?page=<id>&v=<revision>`), like the wallpaper: a browser
+keeps it until the picture changes, while the Android app loads it again each time the panel reloads. The panel asks
+for the pictures of all its pages that use one when it builds its pages, not only for the page on screen. Uploading
+and removing stay on this computer
+(`/api/settings/wallpaper?page=<id>`). In `config.json` the options are the page's `photoBg`:
+`{ "enabled": true, "dim": 45, "blur": 0, "source": "photos" }`, where `source` is `photos` or `image`; any other
+value reads as `photos`.
+
 ## Configuration
 
 The same optional object is supported at `display.appearance`, `pages[].appearance` and

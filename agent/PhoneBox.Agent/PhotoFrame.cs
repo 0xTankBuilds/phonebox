@@ -116,7 +116,7 @@ public sealed partial class PhotoFrame(ConfigStore config, ILogger<PhotoFrame> l
     /// the folder is never scanned and no photo is served.
     /// </summary>
     public bool Shown() => config.Get().Widgets(enabledPagesOnly: true).Any(w => w.Type == WidgetType)
-        || config.Get().Pages.Any(p => p.Enabled && p.PhotoBg is { Enabled: true });
+        || config.Get().Pages.Any(p => p.Enabled && p.PhotoBg is { Enabled: true, Source: not PhotoBgConfig.ImageSource });
 
     /// <summary>The photo ids, or an error the phone can show (never a local path).</summary>
     public (IReadOnlyList<string> Ids, string? Error, bool Scanning) List()
