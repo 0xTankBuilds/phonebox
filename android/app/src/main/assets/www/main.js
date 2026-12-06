@@ -264,6 +264,47 @@ export const chime = (volume, tone = false) => {
 };
 /** The tone chosen in Settings › Display for a sound ('finish', 'approval' or 'notify'), or the one it always had (#1210). */
 export const soundTone = (sound) => PhoneBoxTones.pick(cfg.display?.[sound + 'Tone'], sound);
+
+const customSounds = new Map();
+const playBuffer = (buf, volume) => {
+  playSound((ctx, lead) => {
+    const src = ctx.createBufferSource();
+    const gain = ctx.createGain();
+    src.buffer = buf;
+    gain.gain.value = Math.min(100, Math.max(10, +volume || 60)) / 100;
+    src.connect(gain);
+    gain.connect(ctx.destination);
+    src.start(ctx.currentTime + lead);
+    return buf.duration || 0;
+  });
+};
+/** Plays the user's uploaded clip for a sound ('finish', 'approval', 'notify') when present, falling back to its built-in tone (#1339). */
+export const playConfiguredSound = (sound, volume) => {
+  const rev = cfg.soundRevs?.[sound];
+  if (!rev) { chime(volume, soundTone(sound)); return; }
+  const cached = customSounds.get(sound);
+  if (cached && cached.rev === rev && cached.buffer) { playBuffer(cached.buffer, volume); return; }
+  if (nightOn) return;
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return;
+  if (!chimeCtx) chimeCtx = new Ctx();
+  const ctx = chimeCtx;
+  if (!cached || cached.rev !== rev) {
+    const promise = fetch(`${API}/sound/${encodeURIComponent(sound)}?v=${encodeURIComponent(String(rev))}`, { headers: PANEL_HEADERS })
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('HTTP ' + r.status))))
+      .then((ab) => ctx.decodeAudioData(ab))
+      .then((buf) => {
+        if (customSounds.get(sound)?.promise === promise) customSounds.set(sound, { rev, buffer: buf });
+        return buf;
+      });
+    promise.catch(() => { if (customSounds.get(sound)?.promise === promise) customSounds.delete(sound); });
+    customSounds.set(sound, { rev, promise });
+  }
+  customSounds.get(sound).promise.then(
+    (buf) => { if (!nightOn && cfg.soundRevs?.[sound] === rev) playBuffer(buf, volume); },
+    () => { if (!nightOn) chime(volume, soundTone(sound)); }
+  );
+};
 export const transport = () => { try { return bridge ? bridge.transport() : ''; } catch (_) { return ''; } };
 
 /** h('div', 'cls', child, 'text', [more]) */
@@ -1456,7 +1497,7 @@ export function notifyTransitions(sessions, changes = null) {
     prevStatus.set(s.id, s.status);
   }
   workBuddyBusyAt = nextBusyAt;
-  if (finished > 0 && cfg.display?.finishSound) chime(cfg.display.finishSoundVolume ?? 70, soundTone('finish'));
+  if (finished > 0 && cfg.display?.finishSound) playConfiguredSound('finish', cfg.display.finishSoundVolume ?? 70);
   workLoaded = true;
 }
 
@@ -1699,7 +1740,7 @@ export function handleNotify(d) {
   if ((typeof d.sound === 'boolean' ? d.sound : cfg.display?.notifySound === true) && !idle() && !nightOn
     && performance.now() - notifyChimeAt > 1500) {
     notifyChimeAt = performance.now();
-    chime(cfg.display?.finishSoundVolume ?? 70, soundTone('notify'));
+    playConfiguredSound('notify', cfg.display?.finishSoundVolume ?? 70);
   }
   if (d.wake && nightOn) { wakeUntil = Date.now() + 30_000; setNight(false); }
   undim();
@@ -1788,7 +1829,7 @@ export function renderApproval() {
     lastTouch = Date.now();
     undim();
     // before the night screen wakes: chime() keeps quiet at night, like the finish sound
-    if (cfg.display?.approvalSound) chime(cfg.display.finishSoundVolume ?? 70, soundTone('approval'));
+    if (cfg.display?.approvalSound) playConfiguredSound('approval', cfg.display.finishSoundVolume ?? 70);
     if (nightOn) { wakeUntil = Date.now() + 60_000; setNight(false); }
     buzz('0,120,80,120,80,240');
     // A prompt whose answer is still in flight comes back locked: it can be shown again while its own post runs.

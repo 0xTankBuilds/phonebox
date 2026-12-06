@@ -374,3 +374,89 @@ test('a completed WorkBuddy turn follows the finished toast time too', async ({ 
   await page.clock.runFor(60_000);
   expect(await toastOn(page), 'EXPECTED: still up after a minute').toBe(true);
 });
+
+test('custom uploaded notification sound plays on the panel and falls back to the built-in tone when unavailable (#1339)', async ({ page }) => {
+  await load(page, { finishSound: true, finishSoundVolume: 80, finishTone: 'rising', notifySound: true, notifyTone: 'bell' });
+  await page.evaluate(async () => {
+    window.__decoded = [];
+    window.__playedBuf = 0;
+    window.AudioContext.prototype.decodeAudioData = function (ab) {
+      window.__decoded.push(ab.byteLength);
+      return Promise.resolve({ duration: 0.42 });
+    };
+    window.AudioContext.prototype.createBufferSource = function () {
+      return { buffer: null, connect() {}, start() { window.__playedBuf += 1; } };
+    };
+    const real = window.fetch;
+    window.fetch = (url, opts) => {
+      const target = String(url);
+      if (target.includes('/api/sound/finish')) {
+        return Promise.resolve(new Response(new Uint8Array([82, 73, 70, 70, 36, 0, 0, 0, 87, 65, 86, 69, 102, 109, 116, 32]), { status: 200, headers: { 'Content-Type': 'audio/wav' } }));
+      }
+      if (target.includes('/api/sound/notify')) {
+        return Promise.resolve(new Response('', { status: 404 }));
+      }
+      return real(url, opts);
+    };
+    const { cfg } = await import('/panel/main.js');
+    cfg.soundRevs = { finish: '123', approval: null, notify: '456' };
+  });
+
+  await run(page, 'busy', 'idle');
+  await expect.poll(() => page.evaluate(() => window.__playedBuf)).toBe(1);
+  expect(await page.evaluate(() => window.__decoded)).toEqual([16]);
+
+  // If the custom sound cannot be fetched for another kind, it falls back to the built-in tone
+  await page.evaluate(async () => {
+    window.__tones = [];
+    const { playConfiguredSound } = await import('/panel/main.js');
+    playConfiguredSound('notify', 70);
+  });
+  await expect.poll(async () => (await tones(page)).map((x) => x.freq)).toEqual([1047]);
+});
+
+test('Settings allows uploading, previewing, and clearing a custom notification sound (#1339)', async ({ page }) => {
+  await page.goto('/panel/style.css');
+  await page.evaluate(() => {
+    localStorage.clear();
+    localStorage.setItem('pb-demo-config', JSON.stringify({
+      night: { enabled: false }, rules: [], shortcuts: [], pages: [{ id: 'p', title: 'P', widgets: [] }],
+      display: { finishSound: true, approvalSound: false, notifySound: false, finishTone: 'rising' },
+    }));
+  });
+  await page.goto('/settings/#general');
+  await page.evaluate(() => {
+    window.__soundDeleted = false;
+    window.__soundUploaded = null;
+    const real = window.fetch;
+    window.fetch = (url, opts) => {
+      const target = String(url);
+      if (target.includes('/api/settings/sound')) {
+        if (opts?.method === 'DELETE') {
+          window.__soundDeleted = true;
+          return Promise.resolve(new Response(JSON.stringify({ version: '3' }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+        }
+        window.__soundUploaded = opts?.headers?.['Content-Type'] || '';
+        return Promise.resolve(new Response(JSON.stringify({ version: '2', rev: '999' }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+      }
+      return real(url, opts);
+    };
+  });
+
+  await expect(page.locator('#finishToneUpload')).toBeEnabled();
+  await expect(page.locator('#finishToneClear')).toBeHidden();
+
+  await page.locator('#finishToneFile').setInputFiles({
+    name: 'chime.wav',
+    mimeType: 'audio/wav',
+    buffer: Buffer.from('RIFF\x24\0\0\0WAVEfmt '),
+  });
+  await expect.poll(() => page.evaluate(() => window.__soundUploaded)).toBe('audio/wav');
+  await expect(page.locator('#finishToneClear')).toBeVisible();
+  await expect(page.locator('#finishToneCustom')).toBeVisible();
+
+  await page.locator('#finishToneClear').click();
+  await expect.poll(() => page.evaluate(() => window.__soundDeleted)).toBe(true);
+  await expect(page.locator('#finishToneClear')).toBeHidden();
+  await expect(page.locator('#finishToneCustom')).toBeHidden();
+});

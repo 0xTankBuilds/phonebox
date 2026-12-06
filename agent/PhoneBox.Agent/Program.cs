@@ -84,6 +84,7 @@ builder.Services.AddSingleton(usb);
 builder.Services.AddSingleton<AudioControl>();
 builder.Services.AddSingleton<AppCatalog>();
 builder.Services.AddSingleton(_ => new ShortcutIconUploads(Path.Combine(configDir, "icons")));
+builder.Services.AddSingleton(_ => new SoundUploads(Path.Combine(configDir, "sounds")));
 builder.Services.AddSingleton(_ => new WallpaperStore(configDir));
 builder.Services.AddSingleton(_ => new PagePictures(Path.Combine(configDir, "page-pictures")));
 builder.Services.AddSingleton<PairingCodes>();
@@ -1358,7 +1359,7 @@ app.MapGet("/api/spectrum", (SpectrumAnalyzer spectrum) =>
 app.MapGet("/api/widget/{page}/{widget}", (string page, string widget, bool? force, CommandRunner runner) =>
     runner.Get(page, widget, force == true) is { } r ? Results.Json(r) : Results.NotFound());
 
-app.MapGet("/api/config", (ConfigStore cfg, HttpRequest req, ShortcutIconUploads icons, WallpaperStore wallpaper, PagePictures pagePictures) =>
+app.MapGet("/api/config", (ConfigStore cfg, HttpRequest req, ShortcutIconUploads icons, SoundUploads sounds, WallpaperStore wallpaper, PagePictures pagePictures) =>
 {
     var settings = cfg.Get();
     var standby = req.HttpContext.Connection.LocalPort == usb.Port && usb.MatchesPhone(settings.DeviceSerial, req.Headers.Authorization);
@@ -1367,7 +1368,7 @@ app.MapGet("/api/config", (ConfigStore cfg, HttpRequest req, ShortcutIconUploads
         version = cfg.Version.ToString(),
         config = settings.ToPublic(req.Headers["X-PhoneBox-Device"].ToString(),
             s => icons.Revision(s.Id) is { } up ? (up, true) : (ShortcutIcons.Revision(s), false), wallpaper.Revision(), standby,
-            pagePicture: pagePictures.Revision)
+            pagePicture: pagePictures.Revision, soundRev: sounds.Revision)
     });
 });
 
@@ -1584,6 +1585,28 @@ app.MapDelete("/api/settings/shortcut-icon", (string id, HttpRequest req, Config
     }
 });
 
+// Custom notification sound for a fixed kind (finish | approval | notify), served to the phone with ?v=<revision>.
+app.MapGet("/api/sound/{kind}", (string kind, string? v, SoundUploads sounds, HttpResponse res) =>
+    SoundFile(sounds, res, kind, v));
+
+// Uploads a custom notification sound (MP3, WAV or OGG, 512 KB max); local-only under /api/settings.
+app.MapPost("/api/settings/sound", (string kind, HttpRequest req, ConfigStore cfg, SoundUploads sounds) =>
+    UploadSoundAsync(kind, req.Headers["X-Config-Version"], req.Body, req.ContentType, cfg, sounds));
+
+// Removes a custom notification sound so the panel reverts to the selected built-in tone.
+app.MapDelete("/api/settings/sound", (string kind, HttpRequest req, ConfigStore cfg, SoundUploads sounds) =>
+{
+    if (!SoundUploads.IsValidKind(kind)) return Results.NotFound();
+    lock (IconCommit)
+    {
+        if (cfg.VersionConflict(req.Headers["X-Config-Version"])) return Results.Json(new { error = ConfigStore.Conflict }, statusCode: StatusCodes.Status409Conflict);
+        if (!sounds.Remove(kind))
+            return Results.Json(new { error = "Could not remove the custom sound. Check that the file is writable and try again." }, statusCode: StatusCodes.Status409Conflict);
+        cfg.Touch();
+        return Results.Ok(new { version = cfg.VersionText });
+    }
+});
+
 app.Lifetime.ApplicationStarted.Register(() =>
     app.Logger.LogInformation("PhoneBox agent {Version} ready on http://127.0.0.1:{Port}, phone USB port {UsbPort} (config: {Path})",
         AppPaths.Version, Port, usb.Port, configPath));
@@ -1714,6 +1737,32 @@ public partial class Program
             }
             cfg.Touch();
             return Results.Ok(new { version = cfg.VersionText });
+        }
+    }
+
+    internal static IResult SoundFile(SoundUploads sounds, HttpResponse res, string kind, string? v)
+    {
+        if (!SoundUploads.IsValidKind(kind)) return Results.NotFound();
+        if (sounds.Read(kind) is not { } found) return Results.NotFound();
+        res.Headers.CacheControl = v == SoundUploads.ContentRevision(found.Bytes).ToString(System.Globalization.CultureInfo.InvariantCulture)
+            ? "private, max-age=31536000, immutable" : "no-store";
+        res.Headers.XContentTypeOptions = "nosniff";
+        return Results.File(found.Bytes, found.ContentType);
+    }
+
+    internal static async Task<IResult> UploadSoundAsync(
+        string kind, string? configVersion, Stream body, string? contentType, ConfigStore cfg, SoundUploads sounds)
+    {
+        if (!SoundUploads.IsValidKind(kind)) return Results.NotFound(new { error = "Unknown notification sound" });
+        if (cfg.VersionConflict(configVersion)) return Results.Json(new { error = ConfigStore.Conflict }, statusCode: StatusCodes.Status409Conflict);
+        var bytes = await SoundUploads.ReadBounded(body);
+        lock (IconCommit)
+        {
+            if (cfg.VersionConflict(configVersion)) return Results.Json(new { error = ConfigStore.Conflict }, statusCode: StatusCodes.Status409Conflict);
+            var err = sounds.Save(kind, contentType, bytes);
+            if (err is not null) return Results.BadRequest(new { error = err });
+            cfg.Touch();
+            return Results.Ok(new { version = cfg.VersionText, rev = sounds.Revision(kind)?.ToString(System.Globalization.CultureInfo.InvariantCulture) });
         }
     }
 

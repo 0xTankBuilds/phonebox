@@ -968,13 +968,25 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
           <select data-bind="display.finishToastSec" data-type="int"><option value="3">3</option><option value="5">5</option><option value="10">10</option><option value="20">20</option><option value="30">30</option><option value="0" data-i18n="s.display.finishToastSec.tap">Until tapped</option></select></div>
         <div class="row tone-row"><label class="check"><input type="checkbox" data-bind="display.finishSound"> <span id="finishSoundLbl" data-i18n="s.display.finishSound">Sound when a session finishes</span></label>
           <select id="finishTone" data-bind="display.finishTone" aria-label="Tone" data-i18n-aria="s.display.tone" aria-describedby="finishSoundLbl"><option value="beeps" data-i18n="s.display.tone.beeps">Two beeps</option><option value="rising" data-i18n="s.display.tone.rising">Rising</option><option value="falling" data-i18n="s.display.tone.falling">Falling</option><option value="dingdong" data-i18n="s.display.tone.dingdong">Ding-dong</option><option value="bell" data-i18n="s.display.tone.bell">Soft bell</option></select>
-          <button type="button" class="btn sm" id="finishTonePlay" aria-describedby="finishSoundLbl" onclick="playTone('finish')" data-i18n="s.display.tone.play">Play</button></div>
+          <button type="button" class="btn sm" id="finishTonePlay" aria-describedby="finishSoundLbl" onclick="playTone('finish')" data-i18n="s.display.tone.play">Play</button>
+          <span class="hint" id="finishToneCustom" hidden data-i18n="s.display.tone.custom">Custom</span>
+          <button type="button" class="btn sm" id="finishToneUpload" aria-describedby="finishSoundLbl" onclick="$('finishToneFile').click()" data-i18n="s.display.tone.upload">Upload</button>
+          <button type="button" class="btn sm" id="finishToneClear" hidden aria-describedby="finishSoundLbl" onclick="clearTone('finish')" data-i18n="s.display.tone.clear">Clear</button>
+          <input type="file" id="finishToneFile" hidden accept=".mp3,.wav,.ogg,audio/mpeg,audio/wav,audio/ogg" onchange="uploadTone('finish', this)"></div>
         <div class="row tone-row"><label class="check"><input type="checkbox" data-bind="display.approvalSound"> <span id="approvalSoundLbl" data-i18n="s.display.approvalSound">Sound when a permission prompt appears</span></label>
           <select id="approvalTone" data-bind="display.approvalTone" aria-label="Tone" data-i18n-aria="s.display.tone" aria-describedby="approvalSoundLbl"><option value="beeps" data-i18n="s.display.tone.beeps">Two beeps</option><option value="rising" data-i18n="s.display.tone.rising">Rising</option><option value="falling" data-i18n="s.display.tone.falling">Falling</option><option value="dingdong" data-i18n="s.display.tone.dingdong">Ding-dong</option><option value="bell" data-i18n="s.display.tone.bell">Soft bell</option></select>
-          <button type="button" class="btn sm" id="approvalTonePlay" aria-describedby="approvalSoundLbl" onclick="playTone('approval')" data-i18n="s.display.tone.play">Play</button></div>
+          <button type="button" class="btn sm" id="approvalTonePlay" aria-describedby="approvalSoundLbl" onclick="playTone('approval')" data-i18n="s.display.tone.play">Play</button>
+          <span class="hint" id="approvalToneCustom" hidden data-i18n="s.display.tone.custom">Custom</span>
+          <button type="button" class="btn sm" id="approvalToneUpload" aria-describedby="approvalSoundLbl" onclick="$('approvalToneFile').click()" data-i18n="s.display.tone.upload">Upload</button>
+          <button type="button" class="btn sm" id="approvalToneClear" hidden aria-describedby="approvalSoundLbl" onclick="clearTone('approval')" data-i18n="s.display.tone.clear">Clear</button>
+          <input type="file" id="approvalToneFile" hidden accept=".mp3,.wav,.ogg,audio/mpeg,audio/wav,audio/ogg" onchange="uploadTone('approval', this)"></div>
         <div class="row tone-row"><label class="check"><input type="checkbox" data-bind="display.notifySound"> <span id="notifySoundLbl" data-i18n="s.display.notifySound">Sound when a notification arrives</span></label>
           <select id="notifyTone" data-bind="display.notifyTone" aria-label="Tone" data-i18n-aria="s.display.tone" aria-describedby="notifySoundLbl"><option value="beeps" data-i18n="s.display.tone.beeps">Two beeps</option><option value="rising" data-i18n="s.display.tone.rising">Rising</option><option value="falling" data-i18n="s.display.tone.falling">Falling</option><option value="dingdong" data-i18n="s.display.tone.dingdong">Ding-dong</option><option value="bell" data-i18n="s.display.tone.bell">Soft bell</option></select>
-          <button type="button" class="btn sm" id="notifyTonePlay" aria-describedby="notifySoundLbl" onclick="playTone('notify')" data-i18n="s.display.tone.play">Play</button></div>
+          <button type="button" class="btn sm" id="notifyTonePlay" aria-describedby="notifySoundLbl" onclick="playTone('notify')" data-i18n="s.display.tone.play">Play</button>
+          <span class="hint" id="notifyToneCustom" hidden data-i18n="s.display.tone.custom">Custom</span>
+          <button type="button" class="btn sm" id="notifyToneUpload" aria-describedby="notifySoundLbl" onclick="$('notifyToneFile').click()" data-i18n="s.display.tone.upload">Upload</button>
+          <button type="button" class="btn sm" id="notifyToneClear" hidden aria-describedby="notifySoundLbl" onclick="clearTone('notify')" data-i18n="s.display.tone.clear">Clear</button>
+          <input type="file" id="notifyToneFile" hidden accept=".mp3,.wav,.ogg,audio/mpeg,audio/wav,audio/ogg" onchange="uploadTone('notify', this)"></div>
         <div class="field" style="max-width:420px"><label data-i18n="s.display.finishSoundVolume">Sound volume (% of the phone's media volume)</label><input type="number" min="10" max="100" data-bind="display.finishSoundVolume" data-type="int"></div>
         <label class="check"><input type="checkbox" data-bind="display.volumeKeys"> <span data-i18n="s.display.volumeKeys">The phone's volume keys switch pages</span></label>
         <label class="check"><input type="checkbox" data-bind="display.autoBrightness"> <span data-i18n="s.display.autoBrightness">Brightness follows the room (light sensor)</span></label>
@@ -4493,20 +4505,99 @@ function renderControlsSide() {
   const top = $('controlsTopOpt');
   if (top) top.disabled = (cfg.display?.controlsSide || 'none') !== 'none';
 }
-// a tone can be chosen and heard only while its sound is on (#1210)
+// a tone can be chosen and heard only while its sound is on (#1210); custom sounds (#1339) override the dropdown when uploaded
 const TONE_SOUNDS = ['finish', 'approval', 'notify'];
+let soundRevs = {};
+const toneBufCache = new Map();
 function renderTones() {
-  for (const sound of TONE_SOUNDS) $(sound + 'Tone').disabled = $(sound + 'TonePlay').disabled = !cfg.display?.[sound + 'Sound'];
+  for (const sound of TONE_SOUNDS) {
+    const on = !!cfg.display?.[sound + 'Sound'];
+    const custom = !!soundRevs[sound];
+    $(sound + 'Tone').disabled = $(sound + 'TonePlay').disabled = $(sound + 'ToneUpload').disabled = $(sound + 'ToneClear').disabled = !on;
+    $(sound + 'ToneCustom').hidden = $(sound + 'ToneClear').hidden = !custom;
+  }
 }
-// plays the tone as chosen now, saved or not, at the volume set below; a click is what lets a browser play it
+async function refreshSoundRevs() {
+  try {
+    const r = await fetch('/api/config');
+    if (!r.ok) return;
+    const j = await r.json();
+    soundRevs = j?.config?.soundRevs || {};
+    toneBufCache.clear();
+    renderTones();
+  } catch (_) {}
+}
+function soundContentType(file) {
+  if (file.type) return file.type;
+  const n = (file.name || '').toLowerCase();
+  if (n.endsWith('.mp3')) return 'audio/mpeg';
+  if (n.endsWith('.wav')) return 'audio/wav';
+  if (n.endsWith('.ogg')) return 'audio/ogg';
+  return 'application/octet-stream';
+}
+async function uploadTone(sound, input) {
+  const f = input?.files?.[0];
+  if (input) input.value = '';
+  if (!f) return;
+  if (f.size > 512 * 1024) { toast(t('s.display.tone.tooBig'), true); return; }
+  try {
+    const headers = { 'Content-Type': soundContentType(f) };
+    if (cfgVersion) headers['X-Config-Version'] = cfgVersion;
+    const res = await fetch(`/api/settings/sound?kind=${encodeURIComponent(sound)}`, { method: 'POST', headers, body: f });
+    const j = await res.json().catch(() => ({}));
+    if (j.version) cfgVersion = j.version;
+    if (!res.ok) { toast(j.error || t('s.js.saveFailed'), true); return; }
+    soundRevs[sound] = j.rev || String(Date.now());
+    toneBufCache.delete(sound);
+    renderTones();
+    toast(t('s.display.tone.uploaded'));
+  } catch (e) { toast(e.message, true); }
+}
+async function clearTone(sound) {
+  try {
+    const headers = {};
+    if (cfgVersion) headers['X-Config-Version'] = cfgVersion;
+    const res = await fetch(`/api/settings/sound?kind=${encodeURIComponent(sound)}`, { method: 'DELETE', headers });
+    const j = await res.json().catch(() => ({}));
+    if (j.version) cfgVersion = j.version;
+    if (!res.ok) { toast(j.error || t('s.js.saveFailed'), true); return; }
+    delete soundRevs[sound];
+    toneBufCache.delete(sound);
+    renderTones();
+    toast(t('s.display.tone.cleared'));
+  } catch (e) { toast(e.message, true); }
+}
+// plays the tone as chosen now (or custom upload when present), at the volume set below
 let toneCtx = null;
-function playTone(sound) {
+async function playTone(sound) {
   try {
     const Ctx = window.AudioContext || window.webkitAudioContext;
     if (!Ctx) return;
     if (!toneCtx) toneCtx = new Ctx();
     if (toneCtx.state === 'suspended') { const r = toneCtx.resume(); if (r && r.catch) r.catch(() => {}); }
-    PhoneBoxTones.play(toneCtx, PhoneBoxTones.pick(cfg.display?.[sound + 'Tone'], sound), cfg.display?.finishSoundVolume);
+    const vol = cfg.display?.finishSoundVolume;
+    const rev = soundRevs[sound];
+    if (rev) {
+      try {
+        let cached = toneBufCache.get(sound);
+        if (!cached || cached.rev !== rev) {
+          const r = await fetch(`/api/sound/${encodeURIComponent(sound)}?v=${encodeURIComponent(String(rev))}`);
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          const buf = await toneCtx.decodeAudioData(await r.arrayBuffer());
+          cached = { rev, buf };
+          toneBufCache.set(sound, cached);
+        }
+        const src = toneCtx.createBufferSource();
+        const gain = toneCtx.createGain();
+        src.buffer = cached.buf;
+        gain.gain.value = Math.min(100, Math.max(10, +vol || 60)) / 100;
+        src.connect(gain);
+        gain.connect(toneCtx.destination);
+        src.start();
+        return;
+      } catch (_) {}
+    }
+    PhoneBoxTones.play(toneCtx, PhoneBoxTones.pick(cfg.display?.[sound + 'Tone'], sound), vol);
   } catch (_) {}
 }
 function renderClaudeAnswers() {
@@ -5786,7 +5877,7 @@ async function load({ keepView = false } = {}) {
   // baseline is taken after they ran: otherwise a freshly loaded page already counts as unsaved, and Revert can never
   // get back to a clean state
   saved = JSON.stringify(cfg);
-  changed(); loadInfo(); loadPhones();
+  changed(); loadInfo(); loadPhones(); refreshSoundRevs();
   // the Appearance and Control Deck cards are drawn by their editors, so the index is rebuilt once they exist
   buildIndex({ keepView }); route({ keepView });
 }

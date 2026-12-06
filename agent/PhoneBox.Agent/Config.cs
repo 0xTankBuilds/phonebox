@@ -145,7 +145,7 @@ public sealed class AgentConfig
     /// <paramref name="wallpaperRev"/>; asked only for a page whose photo background uses its own picture.</param>
     public object ToPublic(string? deviceId = null, Func<Shortcut, (long? Rev, bool Upload)>? shortcutIcon = null,
         long? wallpaperRev = null, bool standbyForPhone = false, bool? bridgeExists = null,
-        Func<string, long?>? pagePicture = null) => new
+        Func<string, long?>? pagePicture = null, Func<string, long?>? soundRev = null) => new
     {
         weather = Weather,
         codexBar = CodexBar,
@@ -154,6 +154,12 @@ public sealed class AgentConfig
         // this device's own home page (Settings › Phones), when it has one among the pages it shows
         homePage = HomePageFor(deviceId),
         wallpaperRev = wallpaperRev?.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        soundRevs = soundRev is null ? null : new
+        {
+            finish = soundRev("finish")?.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            approval = soundRev("approval")?.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            notify = soundRev("notify")?.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        },
         pages = PagesFor(deviceId).Select(p => new
         {
             p.Id, p.Title, p.Icon, p.Enabled, p.IdleSec, p.Appearance, p.PhotoBg, p.Upright,
