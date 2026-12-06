@@ -720,6 +720,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.w.followProvidersHint": "설정의 ‘추적 AI 서비스’에서 선택한 서비스를 표시합니다. 이 위젯만 따로 고르려면 선택을 해제하세요.",
       "s.quotas.rotate": "제공자 자동으로 돌리기",
       "s.quotas.grokHint": "Grok은 이 컴퓨터의 Grok CLI 로그인(grok login)을 사용합니다. PhoneBox는 그 토큰을 갱신하지 않고 읽으며, 사용 중인 페이지에 Grok 할당량이 표시될 때만 Grok에 요청합니다.",
+      "s.quotas.vibeHint": "Mistral Vibe는 이 컴퓨터의 Vibe CLI 로그인(vibe --setup 또는 MISTRAL_API_KEY)을 사용합니다. PhoneBox는 그 키를 갱신하지 않고 읽으며, 사용 중인 페이지에 Vibe 할당량이 표시될 때만 api.mistral.ai에 요청합니다.",
       "s.quotas.pageSize": "한 번에 카드",
       "s.quotas.pageSizeHint": "0 = 모두 보기",
       "s.quotas.rotateInterval": "초 단위로 회전",

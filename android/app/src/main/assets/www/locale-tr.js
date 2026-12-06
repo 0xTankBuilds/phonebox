@@ -151,6 +151,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.w.followProvidersHint": "Ayarlar'da “Yapay zeka hizmetleri izlendi” altında işaretli hizmetleri gösterir. Bu widget için ayrı seçmek üzere işareti kaldırın.",
       "s.quotas.rotate": "Sağlayıcıları otomatik olarak döndür",
       "s.quotas.grokHint": "Grok, bu bilgisayardaki Grok CLI oturumunu kullanır (grok login). PhoneBox bu belirteci yenilemeden okur ve Grok'a yalnızca etkin bir sayfa Grok kotalarını gösterirken sorar.",
+      "s.quotas.vibeHint": "Mistral Vibe, bu bilgisayardaki Vibe CLI oturumunu kullanır (vibe --setup veya MISTRAL_API_KEY). PhoneBox bu anahtarı yenilemeden okur ve api.mistral.ai'a yalnızca etkin bir sayfa Vibe kotalarını gösterirken sorar.",
       "s.quotas.pageSize": "Kartlar birer birer",
       "s.quotas.pageSizeHint": "0 = hepsini göster",
       "s.quotas.rotateInterval": "Her (saniyede) döndür",

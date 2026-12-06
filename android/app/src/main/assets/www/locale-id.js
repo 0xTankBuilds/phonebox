@@ -720,6 +720,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.w.followProvidersHint": "Menampilkan layanan yang dicentang di “Layanan AI yang dilacak” pada Pengaturan. Hapus centang untuk memilih sendiri bagi widget ini.",
       "s.quotas.rotate": "Putar provider secara otomatis",
       "s.quotas.grokHint": "Grok memakai login Grok CLI di komputer ini (grok login). PhoneBox membaca token itu tanpa memperbaruinya, dan hanya bertanya ke Grok selama halaman yang aktif menampilkan kuota Grok.",
+      "s.quotas.vibeHint": "Mistral Vibe menggunakan login Vibe CLI di komputer ini (vibe --setup atau MISTRAL_API_KEY). PhoneBox membaca kunci itu tanpa memperbaruinya, dan hanya bertanya ke api.mistral.ai selama halaman yang aktif menampilkan kuota Vibe.",
       "s.quotas.pageSize": "Kartu dalam satu waktu",
       "s.quotas.pageSizeHint": "0 = tunjukkan semua",
       "s.quotas.rotateInterval": "Putar setiap (detik)",

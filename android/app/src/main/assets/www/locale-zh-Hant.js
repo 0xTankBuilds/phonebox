@@ -720,6 +720,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.w.followProvidersHint": "顯示設定中「追蹤人工智慧服務」裡勾選的服務。取消勾選可為此小工具單獨選擇。",
       "s.quotas.rotate": "自動轉換提供者",
       "s.quotas.grokHint": "Grok 使用這台電腦上 Grok CLI 的登入資訊（grok login）。PhoneBox 只讀取該權杖、不會重新整理它，並且只在已啟用的頁面顯示 Grok 配額時才查詢 Grok。",
+      "s.quotas.vibeHint": "Mistral Vibe 使用這台電腦上的 Vibe CLI 登入（vibe --setup 或 MISTRAL_API_KEY）。PhoneBox 只讀取該金鑰、不會重新整理它，並且只在已啟用的頁面顯示 Vibe 配額時才查詢 api.mistral.ai。",
       "s.quotas.pageSize": "一次一張牌",
       "s.quotas.pageSizeHint": "0=全部顯示",
       "s.quotas.rotateInterval": "每秒旋轉",

@@ -720,6 +720,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.w.followProvidersHint": "Показує сервіси, позначені в «Служби штучного інтелекту» у налаштуваннях. Зніміть позначку, щоб вибрати власні для цього віджета.",
       "s.quotas.rotate": "Автоматично обертати постачальників",
       "s.quotas.grokHint": "Grok використовує вхід Grok CLI на цьому комп’ютері (grok login). PhoneBox читає цей токен, не оновлюючи його, і звертається до Grok, лише поки увімкнена сторінка показує квоти Grok.",
+      "s.quotas.vibeHint": "Mistral Vibe використовує вхід Vibe CLI на цьому комп’ютері (vibe --setup або MISTRAL_API_KEY). PhoneBox читає цей ключ, не оновлюючи його, і звертається до api.mistral.ai, лише поки увімкнена сторінка показує квоти Vibe.",
       "s.quotas.pageSize": "Карти за раз",
       "s.quotas.pageSizeHint": "0 = показати все",
       "s.quotas.rotateInterval": "Повертати кожні (секунди)",

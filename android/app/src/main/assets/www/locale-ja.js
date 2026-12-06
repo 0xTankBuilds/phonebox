@@ -720,6 +720,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.w.followProvidersHint": "設定の「追跡型AIサービス」でチェックしたサービスを表示します。チェックを外すと、このウィジェット専用に選べます。",
       "s.quotas.rotate": "プロバイダを自動的に回転",
       "s.quotas.grokHint": "Grok はこのコンピューターの Grok CLI のサインイン（grok login）を使います。PhoneBox はそのトークンを更新せずに読み取り、有効なページに Grok のクォータが表示されている間だけ Grok に問い合わせます。",
+      "s.quotas.vibeHint": "Mistral Vibe はこのコンピューターの Vibe CLI のサインイン（vibe --setup または MISTRAL_API_KEY）を使います。PhoneBox はそのキーを更新せずに読み取り、有効なページに Vibe のクォータが表示されている間だけ api.mistral.ai に問い合わせます。",
       "s.quotas.pageSize": "カードを一度に",
       "s.quotas.pageSizeHint": "0 = すべて表示",
       "s.quotas.rotateInterval": "毎秒回転",

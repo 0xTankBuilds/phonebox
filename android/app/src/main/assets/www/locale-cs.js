@@ -720,6 +720,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.w.followProvidersHint": "Zobrazí služby zaškrtnuté v „Sledované AI služby“ v nastavení. Zrušte zaškrtnutí a vyberte vlastní pro tento widget.",
       "s.quotas.rotate": "Automaticky rotujte poskytovatele",
       "s.quotas.grokHint": "Grok používá přihlášení Grok CLI na tomto počítači (grok login). PhoneBox tento token čte, aniž by ho obnovoval, a Grok se ptá jen tehdy, když zapnutá stránka zobrazuje kvóty Groku.",
+      "s.quotas.vibeHint": "Mistral Vibe používá přihlášení Vibe CLI na tomto počítači (vibe --setup nebo MISTRAL_API_KEY). PhoneBox tento klíč čte, aniž by ho obnovoval, a api.mistral.ai se ptá jen tehdy, když zapnutá stránka zobrazuje kvóty Vibe.",
       "s.quotas.pageSize": "Karty najednou",
       "s.quotas.pageSizeHint": "0 = zobrazit vše",
       "s.quotas.rotateInterval": "Otočit každý (v sekundách)",

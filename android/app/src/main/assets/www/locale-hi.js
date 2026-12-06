@@ -720,6 +720,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.w.followProvidersHint": "सेटिंग्स में “ट्रैक्ड एआई सेवाएँ” में चुनी गई सेवाएँ दिखाता है। इस विजेट के लिए अलग से चुनने हेतु निशान हटाएँ।",
       "s.quotas.rotate": "प्रदाता स्वचालित घुमाएँ",
       "s.quotas.grokHint": "Grok इस कंप्यूटर पर Grok CLI के साइन-इन (grok login) का उपयोग करता है। PhoneBox उस टोकन को रिफ़्रेश किए बिना पढ़ता है, और Grok से तभी पूछता है जब कोई चालू पेज Grok कोटा दिखाता है।",
+      "s.quotas.vibeHint": "Mistral Vibe इस कंप्यूटर पर Vibe CLI साइन-इन (vibe --setup या MISTRAL_API_KEY) का उपयोग करता है। PhoneBox उस कुंजी को रिफ़्रेश किए बिना पढ़ता है, और api.mistral.ai से तभी पूछता है जब कोई चालू पेज Vibe कोटा दिखाता है।",
       "s.quotas.pageSize": "एक समय में कार्ड",
       "s.quotas.pageSizeHint": "0 = सभी दिखाएँ",
       "s.quotas.rotateInterval": "प्रत्येक (सेकण्ड) में घुमाएँ",

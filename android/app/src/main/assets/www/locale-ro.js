@@ -705,6 +705,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.w.followProvidersHint": "Afișează serviciile bifate la „Servicii AI urmărite” în setări. Debifează pentru a alege altele pentru acest widget.",
       "s.quotas.rotate": "Comută automat între furnizori",
       "s.quotas.grokHint": "Grok folosește autentificarea Grok CLI de pe acest computer (grok login). PhoneBox citește acel token fără să-l reîmprospăteze și interoghează Grok doar cât timp o pagină activă afișează cote Grok.",
+      "s.quotas.vibeHint": "Mistral Vibe folosește autentificarea Vibe CLI de pe acest calculator (vibe --setup sau MISTRAL_API_KEY). PhoneBox citește acea cheie fără să o reîmprospăteze și interoghează api.mistral.ai doar cât timp o pagină activă afișează cote Vibe.",
       "s.quotas.pageSize": "Carduri afișate simultan",
       "s.quotas.pageSizeHint": "0 = afișează tot",
       "s.quotas.rotateInterval": "Comută la fiecare (secunde)",

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Mistral Vibe quotas (#1354): add Vibe as a quota provider to the AI quotas, CodexBar, Quota ring and Clock status line widgets, shown with its monthly budget percentage, plan name, reset time and pay-as-you-go flag. PhoneBox reads the Vibe CLI sign-in key (from `MISTRAL_API_KEY` env, `$VIBE_HOME/.env` or the OS keyring entry `ai.mistral.vibe`/`MISTRAL_API_KEY`) and asks `api.mistral.ai` for the plan and budget, only while an enabled page shows Vibe quotas. The key is never refreshed, logged or sent to the phone.
 - **WorkBuddy sessions**: a chat is found even when WorkBuddy writes no status file for it. WorkBuddy 5.12 runs its
   daemon inside the desktop app instead of starting the CLI that maintains `~/.workbuddy/sessions`, so that folder can
   be days old while chats are being answered, and the phone showed no WorkBuddy row at all — with the task progress
