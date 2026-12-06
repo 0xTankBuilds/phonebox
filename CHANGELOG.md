@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **GitHub Copilot CLI Remote Approval**: with Copilot CLI's `permissionRequest` hook running
+  `copilot-cli-bridge.py approve`, a permission request shows on the phone as the usual Allow / Deny card, and the
+  answer goes back to Copilot CLI. A decline, a timeout (120 seconds by default), an unreachable agent or an answer the
+  script cannot read all deny; arguments are redacted before they leave the script. The script reaches the agent over
+  the loopback or, from WSL2 with NAT, over the Wi-Fi port with the webhook key, which can register and read a request
+  but never decide it. See [docs/COPILOT-CLI.md](docs/COPILOT-CLI.md).
 - **WorkBuddy sessions**: a chat is found even when WorkBuddy writes no status file for it. WorkBuddy 5.12 runs its
   daemon inside the desktop app instead of starting the CLI that maintains `~/.workbuddy/sessions`, so that folder can
   be days old while chats are being answered, and the phone showed no WorkBuddy row at all — with the task progress

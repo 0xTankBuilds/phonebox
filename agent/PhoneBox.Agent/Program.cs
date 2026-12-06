@@ -127,6 +127,7 @@ if (OperatingSystem.IsLinux()) builder.Services.AddHostedService<SessionEnvironm
 #endif
 builder.Services.AddSingleton<CommandRunner>();
 builder.Services.AddSingleton<ApprovalStore>();
+builder.Services.AddSingleton<CopilotApprovals>();
 builder.Services.AddSingleton<HomeAssistant>();
 builder.Services.AddSingleton<AppConsole>();
 builder.Services.AddSingleton<Dictation>();
@@ -1323,6 +1324,19 @@ app.MapGet("/api/workbuddy/always", () => WorkBuddyAlways.ForSettings() is { } l
 app.MapDelete("/api/workbuddy/always", (string? key) => WorkBuddyAlways.ForgetFromSettings(key)
     ? Results.Ok() : Results.StatusCode(StatusCodes.Status500InternalServerError));
 
+// GitHub Copilot CLI remote approval: the bridge registers a permissionRequest, polls it and may cancel it. These are webhook
+// paths (the webhook key reaches them over the Wi-Fi port); the decision itself only comes from the phone, below.
+app.MapPost(CopilotApprovals.Endpoint, async (HttpRequest req, CopilotApprovals copilot) =>
+{
+    if (await CopilotApprovals.ReadBody(req) is not { } body) return Results.BadRequest(new { error = "the body must be JSON of at most 64 KB" });
+    var (status, result) = copilot.Create(body);
+    return Results.Json(result, statusCode: status);
+});
+app.MapGet(CopilotApprovals.Endpoint + "/history", (CopilotApprovals copilot) => Results.Json(new { items = copilot.History() }));
+app.MapGet(CopilotApprovals.Endpoint + "/{id}", (string id, string? session, CopilotApprovals copilot) =>
+    copilot.Get(id, session) is { } state ? Results.Json(state) : Results.NotFound());
+app.MapDelete(CopilotApprovals.Endpoint + "/{id}", (string id, string? session, CopilotApprovals copilot) =>
+    copilot.Cancel(id, session) ? Results.Ok() : Results.NotFound());
 // Pi and Gentle Shell approve through a Pi extension PhoneBox writes into the agent's extensions folder: a tool call
 // that changes something waits for the phone, and only a Deny blocks it (no phone, no answer or PhoneBox closed leaves
 // the call alone, so the extension can stop a tool but never run one).
