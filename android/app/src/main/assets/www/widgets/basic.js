@@ -898,8 +898,12 @@ W.sessions = {
           [tp('Hook'), wb == null ? null : wb.installed === true ? tp('installed') : wb.installed === false ? tp('not installed') : null],
           [tp('Agent setting'), wb == null ? null : wb.approvals === true ? tp('on') : wb.approvals === false ? tp('off') : null],
           // the agent's recent flag is only as fresh as the last frame: when the feed stops, the age
-          // keeps counting and passes the same 90 s window, so an old "recent" turns stale too
-          [tp('Last heartbeat'), beatAge == null ? null : s.recent === false || beatAge > 90 ? tp('stale') : tpv('{n}s ago', { n: beatAge })],
+          // keeps counting and passes the same 90 s window, so an old "recent" turns stale too.
+          // The flag rides the status files only (a transcript row has no process and no
+          // flag — its write time ages by itself and is the row's own clock), so a
+          // chat found only through its transcript never reads stale here either.
+          [tp('Last heartbeat'), beatAge == null ? null
+            : (s.pid != null && s.recent === false) || beatAge > 90 ? tp('stale') : tpv('{n}s ago', { n: beatAge })],
         ];
         box.replaceChildren(h('div', 'conv-h', tp('WorkBuddy check')), ...rows.map(([label, text]) => {
           const strong = h('strong', null, text ?? tp('unknown'));
@@ -1063,7 +1067,10 @@ W.sessions = {
           // and gets the badge, because the dot it shows is only as fresh as the feed. Other tools
           // (Claude, Codex…) send no such flag and never go stale — a since that records the last
           // status change grows on its own while a busy session keeps working.
-          const stale = s.tool === 'workbuddy' && s.recent === false;
+          // The flag rides the status files only: a row built from a transcript carries no process
+          // and no flag (its write time is the row's own clock), so a quiet chat never wears the
+          // badge a dead heartbeat earns.
+          const stale = s.tool === 'workbuddy' && s.pid != null && s.recent === false;
           // How far a WorkBuddy chat's own task list has got, keyed by the row's id. The agent sends an entry only
           // for a chat that has a list, so a row without one draws nothing rather than an empty "0/0" — a chat with
           // no plan is the ordinary case, not a state worth a line.

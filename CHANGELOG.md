@@ -2,9 +2,17 @@
 
 ## Unreleased
 
-**New widget:** Website status, in the Web & data category: whether your websites are up, with each one's response time
-or, when it is down, its status code and why. Add it from the page editor's catalog.
-
+- **WorkBuddy sessions**: a chat is found even when WorkBuddy writes no status file for it. WorkBuddy 5.12 runs its
+  daemon inside the desktop app instead of starting the CLI that maintains `~/.workbuddy/sessions`, so that folder can
+  be days old while chats are being answered, and the phone showed no WorkBuddy row at all — with the task progress
+  and the change summary having nothing to attach to. The agent now also reads the chat transcripts under
+  `~/.workbuddy/projects`, which keep moving, and shows a chat whose transcript was written in the last three hours.
+  A status row that is listed still wins, so a chat is never listed twice. A window at a transcript's
+  end (starting at 64 KiB, growing only while no complete record is in it, up to an 8 MiB tail cap) is
+  decoded into a temporary buffer — the tail's last record can hold message text or tool output, and only
+  the workspace's `cwd` and the file's own name are kept from it; the conversation is never shown, stored
+  or sent — and such a row stays *busy* while the transcript moves, because silence is never taken for a
+  finished turn. Turn off **Show WorkBuddy sessions** to stop it; `PRIVACY.md` names the folder.
 - Website status (#979): sites set in Settings › General › Website status (name and address, optionally an expected
   status, a word the page must contain and, for a self-signed site, a pinned certificate) are checked by the agent with a
   plain GET, only while a Website status widget or an enabled **a website is down** rule uses them, every 60 s by default

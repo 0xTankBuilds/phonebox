@@ -2,8 +2,8 @@
 
 PhoneBox can show, for each [WorkBuddy](https://workbuddy.com) chat that the agent sees, how far its task list has
 got (`3/7`) and what its last turn changed (`3 files · +127 −40`). The agent reads each chat's own files under
-`~/.workbuddy` — task lists, change records and session status, and with the usage switch on the usage totals file —
-and never asks WorkBuddy for anything, never opens
+`~/.workbuddy` — task lists, change records, session status and the chat transcripts — and with the usage switch on
+the usage totals file — and never asks WorkBuddy for anything, never opens
 `models.json`, and never sends anything back. The chat on the computer runs exactly as it does without PhoneBox.
 
 It is off by default. Two switches live under **Settings › General › WorkBuddy**: **Show WorkBuddy sessions**
@@ -18,6 +18,19 @@ details panel; it needs **Show WorkBuddy sessions** on too, since the card lives
 [PRIVACY.md](../PRIVACY.md) lists what the agent reads and what it does not.
 
 ## What it sends, and when
+
+A chat is found in one of two ways, and the same chat is never counted twice. The status files WorkBuddy's CLI writes
+to `~/.workbuddy/sessions` are read first, and a chat whose status row is listed wins: they carry the chat's process
+id, which lets the agent drop a chat whose
+process has exited. WorkBuddy 5.12 runs its daemon inside the desktop app instead of starting that CLI, so those files
+can be days old while chats are being answered; the agent then also reads the chat transcripts under
+`~/.workbuddy/projects/<workspace>/<sessionId>.jsonl` and shows a chat whose transcript moved in the last three hours.
+A transcript carries no process id, so such a row stays *busy* while the transcript is recent — silence never
+turns it into a finished turn — and it is dropped once the transcript stops moving for three hours. From a
+transcript the agent decodes a window at the file's end (starting at 64 KiB and growing, only while no complete
+record is in it, up to an 8 MiB tail cap) — the conversation is never shown, stored or sent — and takes the
+workspace folder name out of the records it holds. Both kinds of row are keyed by the chat's own session id, which is how its task list and
+change record are reached.
 
 The task counts (`done`, `total`), the running step's subject when the second switch is on, and the change counts
 for the last finished turn — with the changed file names added only when that same second switch is on. With **Steps

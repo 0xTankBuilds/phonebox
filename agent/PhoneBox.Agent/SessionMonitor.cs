@@ -265,7 +265,8 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
     }
 
     /// <summary>
-    /// Reads WorkBuddy's live status files. No transcript or database is opened.
+    /// Reads WorkBuddy's live chats, from its status files and, when none of those answer for a chat, from the
+    /// transcript the chat keeps writing. Neither a database nor the chat's own text is opened.
     /// The status files (as of WorkBuddy 2.176) carry: pid, lastHeartbeat, sessionId, cwd,
     /// startedAt, kind, processIdentity, updatedAt — and nothing about what the chat
     /// is doing: no waitingFor, no outcome, no approval flag (checked against real
@@ -281,9 +282,44 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
         var home = homeDir ?? Home;
         var now = nowMs ?? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         var alive = isAlive ?? Alive;
+        // Both sources answer for the same chat — the status file's sessionId is the transcript's own name — so
+        // a machine that has both (a CLI run on 5.11, the app on 5.12) gets one row and not two. The status file
+        // is read first and wins: it carries a pid this computer can check, which the transcript cannot.
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var session in ReadWorkBuddyStatusFiles(home, alive, now))
+        {
+            seen.Add(session.Id[WorkFeed.WorkBuddySessionPrefix.Length..]);
+            yield return session;
+        }
+        foreach (var session in ReadWorkBuddyTranscripts(home, now, seen))
+            yield return session;
+    }
+
+    /// <summary>
+    /// WorkBuddy 5.12 starts its daemon inside the Electron main process
+    /// (<c>app.asar/main/daemon-app-server-entry.js --stdio</c>) rather than spawning the CLI sidecar, and the
+    /// registry in <c>~/.workbuddy/sessions</c> is written by the CLI alone: on this machine that folder's newest
+    /// file was a day older than the chats being answered, and the phone saw no WorkBuddy row at all while
+    /// <c>~/.workbuddy/tasks</c> had been written a minute before. The transcript is the source that does keep
+    /// moving, and its file name is the session id the task list and the change record are already filed under,
+    /// so a row found there gets its steps and its change summary with nothing else changed.
+    /// A folder that exists but cannot be listed (a locked or inaccessible directory) is an
+    /// empty answer, not a failure: the transcript fallback below must keep running, and an
+    /// exception out of here would be swallowed by the caller's catch and cost the chats their rows.
+    /// </summary>
+    private static IEnumerable<AgentSession> ReadWorkBuddyStatusFiles(string home, Func<int, bool> alive, long now)
+    {
         var folder = Path.Combine(home, ".workbuddy", "sessions");
         if (!Directory.Exists(folder)) yield break;
-        foreach (var file in Directory.EnumerateFiles(folder, "*.json"))
+        string[] files;
+        try { files = Directory.EnumerateFiles(folder, "*.json").ToArray(); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // the status directory cannot be listed: the status source answers nothing and
+            // lets the transcript fallback answer for the chats instead
+            yield break;
+        }
+        foreach (var file in files)
         {
             AgentSession? session = null;
             try
@@ -332,6 +368,283 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
             { /* The status file can be replaced between poll ticks. */ }
             if (session is not null) yield return session;
         }
+    }
+
+    // A chat that keeps writing a transcript is a chat someone is in: three hours is far longer than a turn and far
+    // shorter than the history ~/.workbuddy/projects holds (this machine had 340 workspace folders). The same window
+    // Cursor's and Pi's readers use.
+    private static readonly TimeSpan WorkBuddyTranscriptWindow = TimeSpan.FromHours(3);
+    // A turn's last record is what says whether the chat is still working, and that is the end of the file: read a
+    // tail, not the file. WorkBuddy writes one record per line and a long turn's line can be a whole tool result, so
+    // the tail is generous — and the scan stops as soon as it finds a record it understands. The largest single
+    // record measured in real transcripts was 1.32 MB, so the growth sequence stops at the tail cap below.
+    private const int WorkBuddyTranscriptTailBytes = 64 * 1024;
+    // How much of a transcript's end is ever decoded to find its last whole record: the read starts
+    // at 64 KiB and grows by fours (64 KiB → 256 KiB → 1 MiB → 8 MiB) while its window holds no
+    // complete record. This cap is the tail read's own: a record that outruns it is not chased
+    // further — it is some blob, and the chat is named by its workspace folder instead of its cwd.
+    // 8 MB covers the largest record measured with room, and a read this size on the two-second
+    // frame stays a bounded cost even when it repeats. The file's own size is never a gate:
+    // a transcript is one chat's whole history and grows without bound, and a resumed chat
+    // whose history passed any fixed cap would be dropped though only this window is decoded.
+    internal const long MaxWorkBuddyTailBytes = 8L * 1024 * 1024;
+    // Walking every workspace folder costs about 40 ms on a machine with 340 of them (measured), and WorkFeed.Build
+    // runs every two seconds: the walk is done once and its answer reused, the way Cursor's and Pi's discovery already
+    // are. A chat started in the meantime shows up within the half minute, which is what those two readers accept too.
+    private const int WorkBuddyDiscoveryMs = 30_000;
+    // keyed by the projects root: two homes in one process (a test, or a WSL home) never share a listing
+    private static readonly ConcurrentDictionary<string, (long Next, string[] Files)> WorkBuddyDiscovery = new(StringComparer.Ordinal);
+    // A quiet transcript answers the same tail every frame it is asked about, so the tail's product — the cwd and
+    // whether the last record outran the budget — is cached by the file's own stamp (its length and write time, both
+    // in hand from the stat the row build already does): a quiet chat costs a stat a frame instead of a read, decode
+    // and parse. Only the answer is cached, never the record itself, and a row's busy/idle are still judged on the
+    // file's write time every frame. 512 is far more chats than one machine keeps inside the three-hour window; past
+    // that the cache is cleared whole, which re-parses at most the fresh chats once — cheaper than evicting entries.
+    private static readonly ConcurrentDictionary<string, ((long Length, long Ticks) Stamp, string? Cwd, bool Oversized)> WorkBuddyTailCache = new(StringComparer.Ordinal);
+    private const int MaxWorkBuddyTailCacheEntries = 512;
+
+    /// <summary>
+    /// The chats WorkBuddy is in, read from the transcripts under <c>~/.workbuddy/projects/&lt;workspace&gt;/&lt;sessionId&gt;.jsonl</c>.
+    /// A row is built only for a chat whose transcript moved inside <see cref="WorkBuddyTranscriptWindow"/>, and only
+    /// when no status file already answered for it (<paramref name="skip"/> holds those session ids).
+    /// <para>
+    /// The id the row is given is the transcript's own file name, which is the session id WorkBuddy files the chat's
+    /// task list and change record under — so <see cref="Progress"/> and <see cref="Changes"/> pick both up with no
+    /// second lookup. The cwd comes from a record in the window decoded at the transcript's end (every record
+    /// carries it) and is used only to name the chat: the folders themselves already say which workspace it belongs
+    /// to, and a chat whose last record outruns the tail cap is still named by its workspace folder.
+    /// </para>
+    /// A transcript says nothing about the process, so the row carries no <see cref="AgentSession.Pid"/>: a chat whose
+    /// transcript still sits inside the window reads busy, and a quiet one stays busy too — silence is
+    /// not a finish (the panel reads busy → idle as a finished turn, and a long tool call also stops
+    /// the writes for a while), and no record here says a turn ended. Nothing in the file is sent
+    /// except what a row already carries.
+    /// </summary>
+    private static IEnumerable<AgentSession> ReadWorkBuddyTranscripts(string home, long now, HashSet<string> skip)
+    {
+        var root = Path.Combine(home, ".workbuddy", "projects");
+        if (!Directory.Exists(root)) yield break;
+        // nowMs is injected by the tests and is the clock the rows are judged on, so the cutoff on the file times is
+        // derived from it too: two clocks in one predicate would judge the same file twice and differently
+        var windowMs = (long)WorkBuddyTranscriptWindow.TotalMilliseconds;
+        var cutoff = DateTimeOffset.FromUnixTimeMilliseconds(now - windowMs).UtcDateTime;
+
+        foreach (var path in DiscoverWorkBuddyTranscripts(root, cutoff))
+        {
+            AgentSession? session = null;
+            try
+            {
+                var file = new FileInfo(path);
+                var id = Path.GetFileNameWithoutExtension(file.Name);
+                // the id becomes the key the phone already holds this chat under and a path segment under tasks/:
+                // an id this agent would refuse there is refused here too, rather than shown as a chat with no steps
+                if (!WorkBuddyIds.Usable(id) || skip.Contains(id)) continue;
+                // a path from the cached listing can be gone between the listing and the read
+                if (!file.Exists) continue;
+                var written = new DateTimeOffset(file.LastWriteTimeUtc).ToUnixTimeMilliseconds();
+                if (now - written >= windowMs || written > now) continue;
+
+                // A quiet transcript answers the same tail until it is written to again, so the stamp
+                // decides whether the file is read at all this frame; only the answer is cached (see
+                // WorkBuddyTailCache), and busy/idle below are still judged on this frame's write time.
+                var stamp = (file.Length, file.LastWriteTimeUtc.Ticks);
+                string? cwd;
+                var oversized = false;
+                if (WorkBuddyTailCache.TryGetValue(file.FullName, out var cached) && cached.Stamp == stamp)
+                {
+                    cwd = cached.Cwd;
+                    oversized = cached.Oversized;
+                }
+                else
+                {
+                    // the tail is read only for the name, and a false answer with the tail cap not
+                    // exceeded is a file with no record in it at all — that chat is skipped as
+                    // before; a record that outran the cap still makes a row, named by the
+                    // workspace folder, so only the first kind of false is dropped here.
+                    // The reader owns its document and disposes it before returning: the caller
+                    // never sees it, so no return path can leak one.
+                    if (!ReadWorkBuddyTranscriptTail(file.FullName, file.Length, out cwd, out oversized)) continue;
+                    WorkBuddyTailCache[file.FullName] = (stamp, cwd, oversized);
+                    if (WorkBuddyTailCache.Count > MaxWorkBuddyTailCacheEntries) WorkBuddyTailCache.Clear();
+                }
+                // A record that outran the tail cap is never decoded, so there is no cwd for it: the
+                // row is named by the workspace folder instead — the chat is not lost over its name
+                var project = oversized
+                    ? WorkBuddyTranscriptProject(file, null)
+                    : WorkBuddyNames.For(cwd, home) ?? WorkBuddyTranscriptProject(file, cwd);
+                if (string.IsNullOrWhiteSpace(project)) continue;
+                // A transcript that wrote anything in the last 90 s is a chat mid-answer: the records it appends are
+                // the turn's own (a tool call, a tool result, a thought). But quiet is not the end
+                // of the turn: a long tool call also stops the writes for a while, and the panel
+                // rings its finish chime on busy → idle. No record here says a turn ended, so the
+                // row stays busy until the transcript itself ages out of the window — the one
+                // state silence can honestly keep.
+                session = new AgentSession(
+                    Id: WorkFeed.WorkBuddySessionPrefix + id,
+                    Tool: "workbuddy", Name: project, Project: project,
+                    Status: "busy",
+                    // StartedAt is 0: the transcript holds no turn or session start, and the last
+                    // write is not one — the phone hides an unknown start instead of showing the
+                    // last write as one. Since and Heartbeat stay the last write, the only time
+                    // the file speaks of.
+                    WaitingFor: null, Since: written, StartedAt: 0,
+                    // no pid: this reader never saw the process, and a made-up one would be checked against a
+                    // stranger's process (see ProcessMonitor, which names a process by the rows' pids).
+                    // The row also carries no Recent flag: the status files' flag means "the feed
+                    // stopped", and a transcript row's own write time is what the phone judges —
+                    // a quiet transcript must not paint the STALE badge of a dead feed.
+                    Heartbeat: written, Recent: null);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
+            { /* the file can be appended to between the listing and the read */ }
+            if (session is not null) yield return session;
+        }
+    }
+
+    /// <summary>
+    /// The transcript files that could belong to a live chat: every workspace folder one level deep, each
+    /// folder's own *.jsonl files, kept only when the file was written inside <paramref name="cutoff"/>. No
+    /// folder is sorted or capped away: a folder's own write time says nothing about the chats inside it
+    /// (writing a record updates the file, not the folder — this machine had a folder 73 h old holding a
+    /// transcript written an hour ago), so an old folder can hold the live chat and a cap ordered by folder
+    /// time would hide it for good. The walk is cached for <see cref="WorkBuddyDiscoveryMs"/> — see the
+    /// constant — because walking all of a machine's 340 workspace folders and 489 transcripts costs about
+    /// 40-50 ms (measured), and this runs on a two-second frame. Each file's own freshness is judged
+    /// again on the read, so a listed path answers for itself rather than for the listing.
+    /// </summary>
+    private static string[] DiscoverWorkBuddyTranscripts(string root, DateTime cutoff)
+    {
+        if (WorkBuddyDiscovery.TryGetValue(root, out var known) && Environment.TickCount64 < known.Next)
+            return known.Files;
+        var files = new List<string>();
+        DirectoryInfo[] folders;
+        try { folders = new DirectoryInfo(root).GetDirectories(); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // an unlistable projects folder is not "no chats": nothing is cached, so the next frame asks again
+            return [];
+        }
+        foreach (var folder in folders)
+        {
+            try
+            {
+                // every folder is listed and the files themselves decide which are fresh enough to open
+                foreach (var file in folder.GetFiles("*.jsonl"))
+                    if (file.LastWriteTimeUtc > cutoff) files.Add(file.FullName);
+            }
+            // one unreadable folder must not cost the other folders' chats their row
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        }
+        var listed = files.ToArray();
+        WorkBuddyDiscovery[root] = (Environment.TickCount64 + WorkBuddyDiscoveryMs, listed);
+        return listed;
+    }
+
+    /// <summary>Forgets the cached transcript listing and the cached transcript tails, so a test that writes a
+    /// transcript after a read sees it at once. The half minute it otherwise waits is what a real run accepts.</summary>
+    internal static void ForgetWorkBuddyDiscovery()
+    {
+        WorkBuddyDiscovery.Clear();
+        WorkBuddyTailCache.Clear();
+    }
+
+    /// <summary>
+    /// Whether the transcript's end carries a whole record, plus the cwd that window holds. Read
+    /// from the end of the file in <see cref="WorkBuddyTranscriptTailBytes"/> blocks until a
+    /// record parses, so a transcript of a long chat costs one read of its tail rather than a walk through
+    /// everything ever said in it — and the window may hold several records, of which only the fields a row
+    /// needs are kept. A half-written last line is skipped rather than guessed at — it is the append that is
+    /// happening right now, and the record before it is the one that describes the turn as it stands.
+    /// Every document parsed here is disposed here, on every return path: nothing survives the call.
+    /// </summary>
+    /// <param name="cwd">The first usable cwd in the window — the most recent record that carries
+    /// one — or null when the window carries none.</param>
+    /// <param name="exceeded">True when the last complete record is larger than <see cref="MaxWorkBuddyTailBytes"/>,
+    /// so its content is never decoded: the caller names the chat by its workspace folder instead, and the chat is
+    /// not lost.</param>
+    /// <returns>True when a whole record was found (whether or not it was decoded); false when the
+    /// file held none, or the file could not be read.</returns>
+    private static bool ReadWorkBuddyTranscriptTail(string path, long length, out string? cwd, out bool exceeded)
+    {
+        cwd = null;
+        exceeded = false;
+        var found = false;
+        var take = (int)Math.Min(length, WorkBuddyTranscriptTailBytes);
+        while (true)
+        {
+            byte[] bytes;
+            try
+            {
+                using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                stream.Seek(length - take, SeekOrigin.Begin);
+                bytes = new byte[take];
+                var read = 0;
+                while (read < take)
+                {
+                    var n = stream.Read(bytes, read, take - read);
+                    if (n <= 0) break;
+                    read += n;
+                }
+                if (read < take) Array.Resize(ref bytes, read);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+
+            var text = Encoding.UTF8.GetString(bytes);
+            var lines = text.Split('\n');
+            // the first line of a tail taken from the middle of the file is a fragment: never parse it
+            var start = take < length ? 1 : 0;
+            for (var i = lines.Length - 1; i >= start; i--)
+            {
+                var line = lines[i].Trim();
+                if (line.Length == 0) continue;
+                JsonDocument? doc = null;
+                try { doc = JsonDocument.Parse(line); }
+                catch (JsonException) { continue; }
+                try
+                {
+                    var recordCwd = Str(doc.RootElement, "cwd");
+                    if (!string.IsNullOrWhiteSpace(recordCwd)) cwd ??= recordCwd;
+                    // a record with a type is a whole record of the transcript; anything else is a shape this
+                    // does not know and is walked past like a fragment. It is recognised, not returned on:
+                    // a record without a cwd (WorkBuddy writes some without) must not cost the window the
+                    // earlier records that do carry one — the walk keeps going, bounded by the window,
+                    // until a cwd is in hand or the window is spent.
+                    if (Str(doc.RootElement, "type") is { Length: > 0 }) found = true;
+                    if (found && cwd is not null) return true;
+                }
+                finally { doc.Dispose(); }
+            }
+            // the window held a whole record: whether or not it also held a cwd (records
+            // without one happen), the read stops here — the window is all this row looks at
+            if (found) return true;
+            // the whole file held no record: nothing more to read, and the rows above are dropped as before
+            if (take >= length) return false;
+            // a record bigger than the tail cap is some blob, not a turn's line: stop before it is
+            // decoded whole and let the caller fall back to the workspace folder's name
+            if (take >= MaxWorkBuddyTailBytes) { exceeded = true; return true; }
+            // clamped to the tail cap and what the file can carry: a transcript near the cap must not
+            // overflow the next read into a negative length
+            take = (int)Math.Min(Math.Min(length, MaxWorkBuddyTailBytes), (long)take * 4);
+        }
+    }
+
+    /// <summary>
+    /// The workspace name for a chat whose transcript carries no usable cwd: the folder WorkBuddy filed it under is
+    /// the workspace's path with its separators turned into dashes (<c>d-WorkBuddy Space-2026-12-04-22-14-07</c>),
+    /// which is the best name available and still says which workspace the chat belongs to. The display name is
+    /// preferred by the caller; this is what is left when the workspace has none, when its cwd names nothing
+    /// (a workspace at the drive root trims down to an empty name) or when the last record outran the tail cap —
+    /// a chat is never lost over its name.
+    /// </summary>
+    private static string? WorkBuddyTranscriptProject(FileInfo file, string? cwd)
+    {
+        if (!string.IsNullOrWhiteSpace(cwd))
+        {
+            var name = Path.GetFileName(cwd.TrimEnd('\\', '/'));
+            if (!string.IsNullOrWhiteSpace(name)) return name;
+        }
+        var slug = file.Directory?.Name;
+        return string.IsNullOrWhiteSpace(slug) ? null : slug;
     }
 
     // CodexBar runs `claude` in <Application Support or temp>/CodexBar/ClaudeProbe to read usage.

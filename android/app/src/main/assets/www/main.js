@@ -2325,7 +2325,10 @@ export function lightOf(sessions, pending = 0, now = agentClock()) {
       // reaching green would let silence pass for calm. This check must come *after* the window above and never
       // before it: a turn that just finished is still `recent === false` once its heartbeat is 90 s old, and judging
       // that first would paint the finish red well inside the ten minutes it is meant to be amber.
-      if (s.recent === false) return 'red';
+      // The flag belongs to the status files only: a row built from a transcript carries no
+      // process and no flag (its freshness is its own write time, carried in `since`),
+      // so it can never read stale here.
+      if (s.pid != null && s.recent === false) return 'red';
     }
   }
   // An unanswered prompt is the one thing that keeps the work from going on: a WorkBuddy chat sitting on a question is
