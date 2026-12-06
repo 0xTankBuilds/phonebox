@@ -62,3 +62,33 @@ the one file under `~/.workbuddy` PhoneBox writes besides the hook; later reques
 allowed without a card. The file holds the workspace path, the tool name and the time, at most 256 pairs. The
 settings section lists them under **Allowed always**, with **Forget** for one and **Forget all**, which deletes the
 file. Turning the switch off stops applying the list and remembering anything new, without deleting it.
+
+## Answering a form from the phone
+
+While you are away, a chat may put up a form or a question (WorkBuddy's Elicitation) that just hangs the chat
+until someone answers it. PhoneBox can show such a form on the phone: turn on **Answer WorkBuddy's forms on the
+phone** (Settings › General › WorkBuddy, next to **Ask on the phone**; both switches must be on) and add the hook
+to `~/.workbuddy/settings.json` by hand — a `command` hook under the event name `"Elicitation"` that posts to
+`http://127.0.0.1:<agent port>/api/hooks/workbuddy/elicitation`. The hook is not installed for you: the shape of an
+Elicitation entry in the settings file has no documented sample, so PhoneBox does not write one.
+
+The shapes PhoneBox reads and prints are taken from the WorkBuddy 5.12.3 bundled engine — the
+`executeElicitationHooks` step in `versions/5.12.3/resources/app.asar.unpacked/cli/dist/codebuddy-lite-wb.mjs` —
+not from a wire capture. The hook receives the question as `message` and the form as `requested_schema`, and it
+answers with `{"hookSpecificOutput":{"action":"accept","content":{…}}}`, the answer keyed by the schema field's
+name. What the engine builds is a single-field form, and that is the form PhoneBox supports: one field of type
+`string`, either with an `enum` of choices (the phone shows the choices, and the picked value goes back) or
+without one (the phone offers a text field, and the typed text goes back). Anything else — no `requested_schema`,
+an empty `properties` (the A2A approval form, which stays WorkBuddy's own dialog), more than one field, a field
+that is not a string, an enum that is not a non-empty list of strings, oneOf and other forms not observed in the
+engine — is not answered by PhoneBox.
+
+What the phone sees is the question text and the labels of up to six choices — nothing else. No conversation
+context, no prompt text, and no schema descriptions or the hook's other fields (the session id, the working
+directory, the transcript path) ever leave the computer; the labels are also capped (80 characters). The answer
+itself is never logged.
+
+If no phone is there, the time runs out (the same **time to answer** as the permission prompts) or the form's
+shape is not one PhoneBox reads, the hook prints no output: the engine treats an empty output as a malformed
+answer and cancels the form, the chat does not hang, and the model carries on as if no input had arrived —
+an unanswered card can never wedge the chat.

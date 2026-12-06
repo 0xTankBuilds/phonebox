@@ -11,6 +11,10 @@ public static class WorkBuddyHook
     private static readonly string Home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
     public static readonly string SettingsPath = Path.Combine(Home, ".workbuddy", "settings.json");
     public const string Endpoint = "/api/hooks/workbuddy/permission";
+    /// <summary>WorkBuddy's Elicitation hook: its endpoint exists and reads its switch, but
+    /// no hook is written into the settings file — the shape of an Elicitation entry there is
+    /// unknown, so it is set up by hand (see docs/WORKBUDDY.md).</summary>
+    public const string ElicitationEndpoint = "/api/hooks/workbuddy/elicitation";
 
     internal static bool Allowed(AgentConfig cfg) =>
         cfg.WorkBuddy.PhoneApprovals &&

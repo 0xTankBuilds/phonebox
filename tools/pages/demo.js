@@ -242,6 +242,8 @@
     // WorkBuddy's card for a read-only tool: Always allow (remembered for the workspace + tool on the agent) only while
     // Settings › General › WorkBuddy › Allow always is on, see wbAlways below
     { tool: 'Read a file', detail: 'src/config/quota.json', description: '', project: 'phonebox-dev', cwd: '/Users/me/work/phonebox-dev', source: 'WorkBuddy', always: true },
+    // a WorkBuddy Elicitation form, answered on the phone (a question card with choices)
+    { tool: 'WorkBuddy has a question', detail: 'Which environment should this deploy to?', source: 'WorkBuddy', project: 'WorkBuddy', cwd: '', kind: 'question', options: [{ value: 'Staging', label: 'Staging' }, { value: 'Production', label: 'Production' }] },
   ];
   // like ClaudeHook.DecideAsync: a WorkBuddy card offers Always allow only with the switch on, and never for a question
   // or a high-risk request; every other source keeps what the sample says (OpenCode's own cards)
