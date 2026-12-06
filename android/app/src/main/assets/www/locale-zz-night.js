@@ -22,7 +22,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "tr": {
     "strings": {
-      "s.r.onlyWhileNight": "Sadece süresi dolana kadar (sonra gece ekranı kapanır)"
+      "s.r.onlyWhileNight": "Yalnızca sürdüğü sürece (sonra gece ekranı kapanır)"
     },
     "catalog": {
       "show the night screen": "gece ekranını göster",
