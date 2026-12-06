@@ -367,6 +367,37 @@ public class ConfigTests
         finally { File.Delete(path); }
     }
 
+    [Theory]
+    [InlineData("0", false)]
+    [InlineData("1", false)]
+    [InlineData("\"yes\"", false)]
+    [InlineData("null", false)]
+    [InlineData("[true]", false)]
+    [InlineData("{\"on\":true}", false)]
+    [InlineData("true", true)]
+    public void VibePhoneApprovalsIsOnOnlyForTrue(string value, bool expected)
+    {
+        var config = Load($$$"""{"vibe":{"phoneApprovals":{{{value}}},"timeoutSec":90}}""");
+        Assert.Equal(expected, config.Vibe.PhoneApprovals);
+        Assert.Equal(90, config.Vibe.TimeoutSec); // the rest of the section still loads
+    }
+
+    [Theory]
+    [InlineData("null", 90)]
+    [InlineData("\"soon\"", 90)]
+    [InlineData("{}", 90)]
+    [InlineData("[90]", 90)]
+    [InlineData("90", 90)]
+    [InlineData("120.4", 120)]
+    [InlineData("5", 10)]     // Normalize still clamps to 10–3600
+    [InlineData("9999", 3600)]
+    public void VibeTimeoutSecReadsAs90ForNonNumbers(string value, int expected)
+    {
+        var config = Load($$$"""{"vibe":{"phoneApprovals":true,"timeoutSec":{{{value}}}}}""");
+        Assert.True(config.Vibe.PhoneApprovals);
+        Assert.Equal(expected, config.Vibe.TimeoutSec);
+    }
+
     [Fact]
     public void DisplayApprovalSoundIsOffUntilTurnedOn()
     {

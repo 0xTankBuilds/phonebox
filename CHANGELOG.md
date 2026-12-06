@@ -31,6 +31,7 @@
   wallpaper's. Nothing new goes online: the pictures stay on the computer and go only to your phone.
 - Power controls widget: choose which of the sleep, restart and shutdown buttons it shows (part of #1308, request by
   [muditdua](https://github.com/muditdua)).
+- Mistral Vibe approvals on the phone: the agent polls Vibe's local app server and shows open approval callbacks on the phone through the existing approvals card, answered via the same local API (approach B, off by default) (#1314, by [seguinGregory]).
 
 ## 0.10.13 — 2026-12-05
 

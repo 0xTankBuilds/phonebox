@@ -1167,6 +1167,12 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="opencode.watchWsl"><span></span></label> <span data-i18n="s.opencode.watchWsl">Also watch OpenCode in WSL</span></div>
         <div class="field" style="max-width:260px"><label data-i18n="s.opencode.countdown">Seconds before Allow always can be pressed (0 = at once)</label><input type="number" min="0" max="60" data-bind="opencode.alwaysCountdownSec" data-type="int"></div>
 
+        <div class="row" style="margin:14px 0 8px"><b style="min-width:92px">Vibe</b></div>
+        <p class="hint" style="margin:-2px 0 12px" data-i18n="s.vibe.approvalsHint">Mistral Vibe permission prompts reach the phone through the agent's loopback connection to the local Vibe app server. Off until you turn it on here. The same per-widget gate as the other approvals applies.</p>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="vibe.phoneApprovals" aria-labelledby="vibeAskOnPhoneLabel"><span></span></label> <span id="vibeAskOnPhoneLabel" data-i18n="s.vibe.askOnPhone">Ask on the phone for Vibe</span></div>
+        <div class="field" style="max-width:260px"><label for="vibeTimeout" data-i18n="s.vibe.timeout">Seconds to answer before the terminal takes over</label><input id="vibeTimeout" type="number" min="10" max="3600" data-bind="vibe.timeoutSec" data-type="int"></div>
+        <p class="hint" style="margin:4px 0 0" data-i18n="s.vibe.timeoutReinstall">Changing this takes effect for new prompts; existing prompts use the value when they appeared.</p>
+
         <div class="row" style="margin:14px 0 8px"><b style="min-width:92px">Pi</b><button class="btn" id="piHookBtn" data-i18n="s.claude.installHook">Install hook</button><span class="hint" id="piHookState"></span></div>
         <p class="hint" style="margin:-2px 0 12px" data-i18n="s.pi.approvalsHint">Every bash, write and edit tool call reaches the phone, a read-only command like pwd included. With no phone, no answer, or PhoneBox closed, the call goes ahead as usual. Install hook writes a small Pi extension into each agent folder it finds; Remove hook deletes it.</p>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="pi.phoneApprovals" aria-labelledby="piAskOnPhoneLabel"><span></span></label> <span id="piAskOnPhoneLabel" data-i18n="s.pi.askOnPhone">Ask on the phone for Pi</span></div>
@@ -5632,7 +5638,7 @@ function fillDefaults() {
   cfg.workBuddy = { sessions: false, phoneApprovals: false, onlyWhenAway: false, timeoutSec: 90, alwaysAllow: false, alwaysCountdownSec: 10, showProgress: false, shareSessionTitles: false, progressDetail: 'off', showUsage: false, ...cfg.workBuddy };
   // Pi and Gentle Shell ask through the same hook; the switches are what tells the two prompts apart
   cfg.pi = { sessions: false, shareSessionTitles: false, phoneApprovals: false, ...cfg.pi };
-  cfg.vibe = { sessions: false, shareSessionTitles: false, ...cfg.vibe };
+  cfg.vibe = { sessions: false, shareSessionTitles: false, phoneApprovals: false, timeoutSec: 90, ...cfg.vibe };
   cfg.gentleShell = { sessions: false, shareSessionTitles: false, phoneApprovals: false, ...cfg.gentleShell };
 }
 

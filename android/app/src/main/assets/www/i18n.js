@@ -709,6 +709,10 @@
       's.vibe.hint': 'Show recent Mistral Vibe sessions on the AI sessions widget (off by default). Vibe keeps its sessions under ~/.vibe/logs/session (or $VIBE_HOME/logs/session). Only session metadata and token counters are kept; prompts, replies and tool arguments are never shown, stored or sent.',
       's.vibe.sessions': 'Show Vibe sessions',
       's.vibe.shareSessionTitles': 'Show Vibe session titles on the phone (Vibe writes a title for each session)',
+      's.vibe.approvalsHint': 'Mistral Vibe permission prompts reach the phone through the agent\'s loopback connection to the local Vibe app server. Off until you turn it on here. The same per-widget gate as the other approvals applies.',
+      's.vibe.askOnPhone': 'Ask on the phone for Vibe',
+      's.vibe.timeout': 'Seconds to answer before the terminal takes over',
+      's.vibe.timeoutReinstall': 'Changing this takes effect for new prompts; existing prompts use the value when they appeared.',
       's.gentleShell.title': 'Gentle Shell sessions',
       's.gentleShell.hint': 'Show recent Gentle Shell sessions on the AI sessions widget (off by default). Gentle Shell keeps its own agent folder (~/.gentle-shell/agent), so its sessions are listed as their own entry next to Pi\'s. Only session metadata and token counters are kept; prompts, replies and tool arguments are never shown, stored or sent. (One entry when Pi is pointed at that same folder.)',
       's.gentleShell.sessions': 'Show Gentle Shell sessions',
@@ -6209,6 +6213,10 @@
       's.vibe.hint': 'Mostra as sessões recentes do Mistral Vibe no widget de sessões de IA (desativado por padrão). Apenas os metadados da sessão e os contadores de tokens são mantidos; prompts, respostas e argumentos de ferramentas nunca são mostrados, armazenados ou enviados.',
       's.vibe.sessions': 'Mostrar sessões do Vibe',
       's.vibe.shareSessionTitles': 'Mostrar os títulos das sessões do Vibe no telefone (o Vibe cria um título para cada sessão)',
+      's.vibe.approvalsHint': 'Os pedidos de aprovação do Mistral Vibe chegam ao telefone pela ligação de loopback do agente ao servidor de aplicação Vibe local. Desativado até o ativar aqui. Aplica-se a mesma permissão por widget das outras aprovações.',
+      's.vibe.askOnPhone': 'Pedir no telefone para o Vibe',
+      's.vibe.timeout': 'Segundos para responder antes de o terminal assumir',
+      's.vibe.timeoutReinstall': 'Esta alteração vale para novos pedidos; os pedidos existentes usam o valor que tinham quando apareceram.',
       's.gentleShell.title': 'Sessões do Gentle Shell',
       's.gentleShell.hint': 'Mostra as sessões recentes do Gentle Shell no widget de sessões de IA (desativado por padrão). O Gentle Shell usa uma pasta de agente própria, então suas sessões aparecem como um item separado ao lado das do Pi. Apenas os metadados da sessão e os contadores de tokens são mantidos; prompts, respostas e argumentos de ferramentas nunca são exibidos, armazenados ou enviados. (Uma única entrada se o Pi apontar para essa mesma pasta.)',
       's.gentleShell.sessions': 'Mostrar sessões do Gentle Shell',
@@ -9369,6 +9377,10 @@
       's.vibe.hint': 'Εμφάνιση πρόσφατων συνεδριών Mistral Vibe στο widget συνεδριών AI (απενεργοποιημένο από προεπιλογή). Κρατούνται μόνο τα μεταδεδομένα της συνεδρίας και οι μετρητές token· τα μηνύματα, οι απαντήσεις και τα ορίσματα εργαλείων δεν εμφανίζονται, δεν αποθηκεύονται ούτε αποστέλλονται ποτέ.',
       's.vibe.sessions': 'Εμφάνιση συνεδριών Vibe',
       's.vibe.shareSessionTitles': 'Εμφάνιση των τίτλων των συνεδριών Vibe στο τηλέφωνο (το Vibe γράφει έναν τίτλο για κάθε συνεδρία)',
+      's.vibe.approvalsHint': 'Τα μηνύματα έγκρισης του Mistral Vibe φτάνουν στο τηλέφωνο μέσω της σύνδεσης loopback του agent στον τοπικό διακομιστή εφαρμογής Vibe. Ανενεργό μέχρι να το ενεργοποιήσετε εδώ. Ισχύει η ίδια άδεια ανά widget με τις άλλες εγκρίσεις.',
+      's.vibe.askOnPhone': 'Να ζητείται στο τηλέφωνο για το Vibe',
+      's.vibe.timeout': 'Δευτερόλεπτα για απάντηση πριν αναλάβει το τερματικό',
+      's.vibe.timeoutReinstall': 'Η αλλαγή ισχύει για νέα μηνύματα· τα υπάρχοντα μηνύματα χρησιμοποιούν την τιμή που είχαν όταν εμφανίστηκαν.',
       's.gentleShell.title': 'Συνεδρίες Gentle Shell',
       's.gentleShell.hint': 'Εμφάνιση των πρόσφατων συνεδριών Gentle Shell στο widget Συνεδρίες AI (απενεργοποιημένο από προεπιλογή). Το Gentle Shell χρησιμοποιεί δικό του φάκελο agent, οπότε οι συνεδρίες του εμφανίζονται ως ξεχωριστή καταχώριση δίπλα σε αυτές του Pi. Κρατιούνται μόνο τα μεταδεδομένα της συνεδρίας και οι μετρητές token· οι εντολές, οι απαντήσεις και τα ορίσματα εργαλείων δεν εμφανίζονται, δεν αποθηκεύονται και δεν στέλνονται ποτέ. (Μία καταχώριση αν το Pi δείχνει τον ίδιο φάκελο.)',
       's.gentleShell.sessions': 'Εμφάνιση συνεδριών Gentle Shell',
@@ -10075,6 +10087,10 @@
       's.vibe.hint': 'Hiện các phiên Mistral Vibe gần đây trong widget phiên AI (tắt theo mặc định). Chỉ giữ siêu dữ liệu phiên và bộ đếm token; không bao giờ hiển thị, lưu trữ hay gửi lời nhắc, câu trả lời và đối số công cụ.',
       's.vibe.sessions': 'Hiện phiên Vibe',
       's.vibe.shareSessionTitles': 'Hiện tiêu đề phiên Vibe trên điện thoại (Vibe tạo tiêu đề cho từng phiên)',
+      's.vibe.approvalsHint': 'Lời nhắc phê duyệt Mistral Vibe sẽ đến điện thoại thông qua kết nối vòng lặp của tác nhân đến máy chủ ứng dụng Vibe cục bộ. Tắt cho đến khi bạn bật tại đây. Cơ chế giới hạn theo từng widget giống các phê duyệt khác cũng được áp dụng.',
+      's.vibe.askOnPhone': 'Yêu cầu trên điện thoại cho Vibe',
+      's.vibe.timeout': 'Giây trước khi terminal tiếp quản',
+      's.vibe.timeoutReinstall': 'Thay đổi này sẽ có hiệu lực đối với các lời nhắc mới; các lời nhắc hiện có sử dụng giá trị khi chúng xuất hiện.',
       's.gentleShell.title': 'Phiên Gentle Shell',
       's.gentleShell.hint': 'Hiện các phiên Gentle Shell gần đây trên widget phiên AI (tắt mặc định). Gentle Shell dùng thư mục agent riêng (~/.gentle-shell/agent), nên các phiên của nó hiện thành một mục riêng bên cạnh phiên của Pi. Chỉ giữ siêu dữ liệu phiên và bộ đếm token; câu lệnh, phản hồi và tham số công cụ không bao giờ được hiện, lưu hoặc gửi đi. (Một mục nếu Pi trỏ tới cùng thư mục.)',
       's.gentleShell.sessions': 'Hiện phiên Gentle Shell',
@@ -15926,6 +15942,34 @@
   };
   for (const [lang, label] of Object.entries(WORKBUDDY_APPROVAL_LABEL)) {
     CATALOG[lang] = { ...CATALOG[lang], 'Allow WorkBuddy approvals on the phone': label };
+  }
+  const VIBE_APPROVAL_LABEL = {
+    "tr": "Vibe onaylarına telefonda izin ver",
+    "de": "Vibe-Freigaben am Telefon erlauben",
+    "fr": "Autoriser les approbations Vibe sur le téléphone",
+    "es": "Permitir aprobaciones de Vibe en el teléfono",
+    "it": "Consenti le approvazioni Vibe sul telefono",
+    "pt": "Permitir aprovações Vibe no telemóvel",
+    "pt-BR": "Permitir aprovações do Vibe no telefone",
+    "nl": "Vibe-goedkeuringen op de telefoon toestaan",
+    "pl": "Zezwalaj na zatwierdzanie Vibe na telefonie",
+    "ru": "Разрешить подтверждения Vibe на телефоне",
+    "el": "Να επιτρέπονται οι εγκρίσεις Vibe στο τηλέφωνο",
+    "vi": "Cho phép phê duyệt Vibe trên điện thoại",
+    "zh": "允许在手机上审批 Vibe 请求",
+    "ja": "スマートフォンで Vibe の承認を許可",
+    "ko": "휴대폰에서 Vibe 승인 허용",
+    "id": "Izinkan persetujuan Vibe di ponsel",
+    "th": "อนุญาตให้อนุมัติ Vibe บนโทรศัพท์",
+    "uk": "Дозволити підтвердження Vibe на телефоні",
+    "hi": "फ़ोन पर Vibe की मंज़ूरी देने दें",
+    "cs": "Povolit schvalování Vibe na telefonu",
+    "ro": "Permite aprobările Vibe pe telefon",
+    "ar": "السماح بموافقات Vibe على الهاتف",
+    "zh-Hant": "允許在手機上審批 Vibe 請求"
+  };
+  for (const [lang, label] of Object.entries(VIBE_APPROVAL_LABEL)) {
+    CATALOG[lang] = { ...CATALOG[lang], 'Allow Vibe approvals on the phone': label };
   }
   const GUBA_CATALOG = {
     "en": {

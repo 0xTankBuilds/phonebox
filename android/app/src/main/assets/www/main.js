@@ -1827,9 +1827,9 @@ export function renderApproval() {
   $('apCustom').hidden = !(asking && a.custom);
   if (asking && a.custom) $('apCustomText').placeholder = t('panel.answerCustom');
   const source = a.source || 'AI agent';
-  const sourceKind = /opencode/i.test(source) ? 'opencode' : /codex/i.test(source) ? 'codex' : /claude/i.test(source) ? 'claude' : /workbuddy/i.test(source) ? 'workbuddy' : 'agent';
-  // the card wears the agent's own glyph: OpenCode's diamond (as on the sessions widget), Codex's circle, Claude's asterisk
-  $('apLogo').textContent = sourceKind === 'opencode' ? '◈' : sourceKind === 'codex' ? '◎' : sourceKind === 'claude' ? '✳' : sourceKind === 'workbuddy' ? '❖' : '◆';
+  const sourceKind = /opencode/i.test(source) ? 'opencode' : /codex/i.test(source) ? 'codex' : /claude/i.test(source) ? 'claude' : /vibe/i.test(source) ? 'vibe' : /workbuddy/i.test(source) ? 'workbuddy' : 'agent';
+  // the card wears the agent's own glyph: OpenCode's diamond (as on the sessions widget), Codex's circle, Claude's asterisk, Vibe's star
+  $('apLogo').textContent = sourceKind === 'opencode' ? '◈' : sourceKind === 'codex' ? '◎' : sourceKind === 'claude' ? '✳' : sourceKind === 'vibe' ? '✦' : sourceKind === 'workbuddy' ? '❖' : '◆';
   $('apLogo').className = `ap-logo ${sourceKind}`;
   $('apSource').textContent = source;
   $('apProject').textContent = a.project || a.session || '';
@@ -1842,7 +1842,8 @@ export function renderApproval() {
   $('apDesc').textContent = a.description || '';
   // the agent judged this a high-risk write; the card says so before any
   // button is touched, so the second tap is a decision, not a surprise
-  const risk = !a.kind || a.kind === 'permission' ? !!a.highRisk : false;
+  // The badge follows the same flag the answer gate uses: a Vibe question that is not an approval is not high-risk.
+  const risk = !!a.highRisk;
   $('apRisk').textContent = risk ? t('panel.highRisk') : '';
   $('apRisk').hidden = !risk;
   // the detail collapses to its first lines when it is long: the whole text is
@@ -1866,6 +1867,16 @@ export function renderApproval() {
   tickApproval();
 }
 
+// One button per answer the question offers. paintChoice (re)builds the
+// button's content, so the confirm arm can put "tap again" on it and take it off.
+function paintChoice(b, o) {
+  b.replaceChildren();
+  const label = document.createElement('b');
+  label.textContent = o.label || o.value || '';
+  b.appendChild(label);
+  if (o.description) { const d = document.createElement('small'); d.textContent = o.description; b.appendChild(d); }
+}
+
 // Agent questions (OpenCode forms, Claude Code questions): one button per answer. Built only when the card changes, so the five-second list
 // poll never rebuilds the buttons mid-tap or disturbs the typed answer.
 function renderChoices(a) {
@@ -1876,11 +1887,8 @@ function renderChoices(a) {
     b.type = 'button';
     b.className = 'ap-opt';
     b.disabled = submitting.has(a.id);
-    const label = document.createElement('b');
-    label.textContent = o.label || o.value || '';
-    b.appendChild(label);
-    if (o.description) { const d = document.createElement('small'); d.textContent = o.description; b.appendChild(d); }
-    b.addEventListener('click', () => decide('answer', o.value, o.label || o.value));
+    paintChoice(b, o);
+    b.addEventListener('click', () => confirmGateChoice(b, o));
     return b;
   }));
 }
@@ -2027,23 +2035,24 @@ export async function decide(decision, value, label) {
   renderApproval();
 }
 // A high-risk write (judged by the agent, the card only carries the flag) does
-// not allow on the first tap: the tapped button becomes a "tap again to
+// not allow on the first tap: the tapped control becomes a "tap again to
 // confirm" for a few seconds, and only a second tap on it sends the answer.
 // The gate covers Allow and Always alike — a permanent rule deserves the same
-// second look. Deny is never held back. The arm resets with every new card.
-let confirmAllow = null; // the id of the button that is armed, or null
+// second look — and a high-risk approval choice (Vibe's approve*) the same way.
+// Deny is never held back. The arm resets with every new card.
+let confirmArmed = null; // { btn, plain } — the armed control and how to restore its label, or null
 
-function armConfirmAllow(btnId) {
+function armConfirm(btn, plain) {
   clearConfirmAllow();
-  const b = $(btnId);
   const id = approvalShown;
   let left = 5;
-  b.textContent = `${t('panel.confirmAllow')} · ${left}`;
-  confirmAllow = btnId;
+  confirmArmed = { btn, plain };
+  const paint = () => { btn.textContent = `${t('panel.confirmAllow')} · ${left}`; };
+  paint();
   confirmAllowTimer = setInterval(() => {
     left -= 1;
-    if (left > 0 && approvalShown === id) { b.textContent = `${t('panel.confirmAllow')} · ${left}`; return; }
-    clearConfirmAllow(); // puts the plain label back on the button too
+    if (left > 0 && approvalShown === id) { paint(); return; }
+    clearConfirmAllow(); // puts the plain label back on the armed control too
   }, 1000);
 }
 
@@ -2051,12 +2060,10 @@ let confirmAllowTimer = null;
 
 function clearConfirmAllow() {
   if (confirmAllowTimer !== null) { clearInterval(confirmAllowTimer); confirmAllowTimer = null; }
-  // the plain label goes back on the armed button: the buttons are shared
+  // the plain label goes back on the armed control: the buttons are shared
   // between cards, and renderApproval only relabels Allow, so an armed
   // Always must not carry its "tap again" text over to the next card
-  if (confirmAllow !== null)
-    $(confirmAllow).textContent = t(confirmAllow === 'apAlways' ? 'panel.allowAlways' : 'panel.allow');
-  confirmAllow = null;
+  if (confirmArmed !== null) { confirmArmed.plain(); confirmArmed = null; }
 }
 
 // The tap that armed the confirm, so a double-tap cannot ride through it: two taps under
@@ -2070,20 +2077,45 @@ let armedAt = 0;
 function confirmGate(btnId, decision) {
   const a = approvals[0];
   const risk = a && (a.kind === 'permission' || !a.kind) && !!a.highRisk;
-  if (a && risk && confirmAllow === null && !submitting.has(a.id)) {
+  if (!a || !risk) { decide(decision); return; }
+  const btn = $(btnId);
+  const plain = () => { btn.textContent = t(btnId === 'apAlways' ? 'panel.allowAlways' : 'panel.allow'); };
+  if (confirmArmed === null && !submitting.has(a.id)) {
     armedAt = Date.now();
-    armConfirmAllow(btnId);
+    armConfirm(btn, plain);
     return;
   }
-  if (a && risk && confirmAllow !== null && Date.now() - armedAt < 400) return; // a double-tap keeps the arm
+  if (confirmArmed !== null && confirmArmed.btn === btn && Date.now() - armedAt < 400) return; // a double-tap on the armed control keeps the arm
   // armed on the other button: this tap starts its own gate cleanly
-  if (a && risk && confirmAllow !== null && confirmAllow !== btnId) {
-    clearConfirmAllow();
+  if (confirmArmed !== null && confirmArmed.btn !== btn) {
     armedAt = Date.now();
-    armConfirmAllow(btnId);
+    armConfirm(btn, plain);
     return;
   }
   decide(decision);
+}
+
+// A high-risk approval choice (Vibe's approve / approve_for_session /
+// approve_permanently) gets the same second tap as Allow: the first tap arms
+// the choice, the second one answers. A refusal (deny / cancel_turn) and an
+// ordinary question's answers are never held back.
+function confirmGateChoice(btn, o) {
+  const a = approvals[0];
+  const gated = a && !!a.highRisk && /^approve/.test(o.value || '');
+  if (!gated) { decide('answer', o.value, o.label || o.value); return; }
+  if (confirmArmed === null && !submitting.has(a.id)) {
+    armedAt = Date.now();
+    armConfirm(btn, () => paintChoice(btn, o));
+    return;
+  }
+  if (confirmArmed !== null && confirmArmed.btn === btn && Date.now() - armedAt < 400) return; // a double-tap on the armed control keeps the arm
+  // armed on another choice: this tap starts its own gate cleanly
+  if (confirmArmed !== null && confirmArmed.btn !== btn) {
+    armedAt = Date.now();
+    armConfirm(btn, () => paintChoice(btn, o));
+    return;
+  }
+  decide('answer', o.value, o.label || o.value);
 }
 
 $('apAllow').addEventListener('click', () => confirmGate('apAllow', 'allow'));
