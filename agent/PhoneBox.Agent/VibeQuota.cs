@@ -110,6 +110,9 @@ internal static class VibeQuota
     /// <summary>macOS: reads from Keychain service <c>ai.mistral.vibe</c> account <c>MISTRAL_API_KEY</c>.</summary>
     private static string? ReadMacOsKeychain()
     {
+#if WINDOWS
+        return null; // Sh lives in Unix/**, compiled out of the Windows target frameworks
+#else
         try
         {
             return Sh.Run("security", "find-generic-password", "-s", "ai.mistral.vibe", "-a", "MISTRAL_API_KEY", "-w")?.Trim();
@@ -118,6 +121,7 @@ internal static class VibeQuota
         {
             return null;
         }
+#endif
     }
 
     /// <summary>Windows: reads from Credential Manager target <c>ai.mistral.vibe</c>.</summary>
@@ -150,6 +154,9 @@ internal static class VibeQuota
     /// <summary>Linux: reads from Secret Service via secret-tool.</summary>
     private static string? ReadLinuxSecretService()
     {
+#if WINDOWS
+        return null; // Sh lives in Unix/**, compiled out of the Windows target frameworks
+#else
         // Try secret-tool (the standard CLI for Secret Service on Linux)
         try
         {
@@ -160,6 +167,7 @@ internal static class VibeQuota
             // secret-tool may not be installed - per requirements: "Linux headless without Secret Service = no credential"
             return null;
         }
+#endif
     }
 
     /// <summary>

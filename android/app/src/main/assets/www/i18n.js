@@ -12648,6 +12648,7 @@
       'Long-lived access tokens': 'Διακριτικά πρόσβασης μακράς διάρκειας',
       'Cursor': 'Cursor',
       'Grok': 'Grok',
+      'Mistral Vibe': 'Mistral Vibe',
     },
     vi: {
       // Categories
@@ -13208,6 +13209,7 @@
       'Antigravity': 'Antigravity',
       'Cursor': 'Cursor',
       'Grok': 'Grok',
+      'Mistral Vibe': 'Mistral Vibe',
       'EUR': 'EUR',
       'GBP': 'GBP',
       'USD': 'USD',
@@ -14087,6 +14089,7 @@
       'Devices to show (empty = all)': 'Dispositivos para exibir (vazio = todos)',
       'Cursor': 'Cursor',
       'Grok': 'Grok',
+      'Mistral Vibe': 'Mistral Vibe',
       'Play a sound when a step ends': 'Tocar um som quando uma etapa terminar',
       'Start each step with a tap': 'Iniciar cada etapa com um toque',
       'Focus history': 'Histórico de foco',

@@ -1547,6 +1547,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "GitHub workflows": "Aliran kerja GitHub",
       "Grid": "Grid",
       "Grok": "Kuning",
+      "Mistral Vibe": "Mistral Vibe",
       "Guided breathing; tap to start or stop.": "Pernapasan yang dipandu; tekan untuk mulai atau berhenti.",
       "HTML (with <style> and <script>; phonebox.on('state', fn) gets the data)": "HTML (dengan <style> dan <script> ; phonebox.on('state', fn) mendapatkan data)",
       "Hacker News": "Berita Hacker",
