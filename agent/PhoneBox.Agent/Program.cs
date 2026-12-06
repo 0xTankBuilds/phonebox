@@ -1547,7 +1547,8 @@ app.MapDelete("/api/settings/shortcut-icon", (string id, HttpRequest req, Config
     {
         if (!cfg.Get().Shortcuts.Any(s => s.Id == id)) return Results.NotFound();
         if (cfg.VersionConflict(req.Headers["X-Config-Version"])) return Results.Json(new { error = ConfigStore.Conflict }, statusCode: StatusCodes.Status409Conflict);
-        icons.Remove(id);
+        if (!icons.Remove(id))
+            return Results.Json(new { error = "Could not remove the custom icon. Check that the file is writable and try again." }, statusCode: StatusCodes.Status409Conflict);
         cfg.Touch();
         return Results.Ok(new { version = cfg.VersionText });
     }

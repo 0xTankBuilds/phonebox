@@ -4792,9 +4792,10 @@ function customIconField(s) {
     // revoke the newer call's URL out from under the <img>, or overwrite it with its own (stale) response
     const mine = ++refreshSeq;
     preview.style.visibility = 'hidden';
+    preview.removeAttribute('src');
     if (previewUrl) { URL.revokeObjectURL(previewUrl); previewUrl = null; }
     try {
-      const res = await fetch(`/api/shortcuts/icon?id=${encodeURIComponent(s.id)}&v=${Date.now()}`);
+      const res = await fetch(`/api/shortcuts/icon?id=${encodeURIComponent(s.id)}&upload=true&v=${Date.now()}`);
       if (!res.ok || mine !== refreshSeq) return;
       const blob = await res.blob();
       if (mine !== refreshSeq) return;

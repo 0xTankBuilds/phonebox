@@ -20,9 +20,18 @@ async function openSettings(page, holdPicture = false, pictureBody = PICTURE) {
       const target = String(url);
       if (target.includes('/api/config')) return Promise.resolve(new Response(JSON.stringify(uploads), { headers: { 'Content-Type': 'application/json' } }));
       // the editor's own upload: this very picture replaces the card's, without rebuilding the grid
-      if (target.includes('/api/settings/shortcut-icon')) return Promise.resolve(new Response(JSON.stringify({ version: 1 }), { headers: { 'Content-Type': 'application/json' } }));
+      if (target.includes('/api/settings/shortcut-icon')) {
+        uploads.config.shortcuts[0].iconUpload = options.method !== 'DELETE';
+        return Promise.resolve(new Response(JSON.stringify({ version: 1 }), { headers: { 'Content-Type': 'application/json' } }));
+      }
       if (!target.includes('/api/shortcuts/icon')) return real(url, options);
       const q = new URL(target, location.href).searchParams;
+      if (q.has('v')) {
+        // The editor's key runs a program with its own icon, available even after its upload is removed.
+        if (q.get('id') === 'up' && (uploads.config.shortcuts[0].iconUpload || q.get('upload') !== 'true'))
+          return Promise.resolve(new Response(picture, { headers: { 'Content-Type': 'image/svg+xml' } }));
+        return Promise.resolve(new Response(null, { status: 404 }));
+      }
       window.__iconRequests.push({ id: q.get('id'), upload: q.get('upload') });
       if (q.get('upload') === 'true' && q.get('id') === 'up') {
         // `body` is what the agent sends: the picture, or bytes the browser cannot decode as an image
@@ -44,7 +53,7 @@ async function openSettings(page, holdPicture = false, pictureBody = PICTURE) {
   await expect(page.locator('#deck .key:not(.add)')).toHaveCount(2);
   return page.locator('#deck .key:not(.add)');
 }
-/** The picture requests the cards made ("upload=true"): the editor's own preview asks for the same route without it. */
+/** The upload-only picture requests made by the cards. */
 const cardRequests = (page) => page.evaluate(() => window.__iconRequests.filter((r) => r.upload === 'true').map((r) => r.id));
 
 test('a grid card shows the uploaded picture instead of the emoji, and an emoji when there is none', async ({ page }) => {
@@ -107,7 +116,7 @@ test('a card asks again after the agent fails, and still shows the emoji meanwhi
       if (target.includes('/api/config')) return Promise.resolve(new Response(JSON.stringify({ config: { shortcuts: [{ id: 'up', iconUpload: true }, { id: 'plain', iconUpload: false }] } }), { headers: { 'Content-Type': 'application/json' } }));
       if (!target.includes('/api/shortcuts/icon')) return real(url, options);
       const q = new URL(target, location.href).searchParams;
-      if (q.get('upload') !== 'true' || q.get('id') !== 'up') return Promise.resolve(new Response('', { status: 404 }));
+      if (q.has('v') || q.get('upload') !== 'true' || q.get('id') !== 'up') return Promise.resolve(new Response('', { status: 404 }));
       window.__iconAttempts += 1;
       // the agent is up but has a bad moment: the first answer is a 500, the second one the picture
       if (window.__iconAttempts === 1) return Promise.resolve(new Response('boom', { status: 500 }));
@@ -153,4 +162,17 @@ test('an error from the picture a repaint replaced does not take the new picture
   // the late error, dispatched by hand: the engine delivers it on its own schedule, not when a test can wait for it
   await page.evaluate(() => window.__replacedPicture.dispatchEvent(new Event('error')));
   expect(await page.evaluate(() => window.__newPicture.isConnected)).toBe(true); // the new picture stays on the card
+});
+
+test('removing an upload clears the custom preview even when the program has its own icon', async ({ page }) => {
+  const cards = await openSettings(page);
+  const preview = page.locator('#editor .custom-icon-preview');
+  await expect(preview).toBeVisible();
+  await expect(cards.first().locator('.ki img')).toBeVisible();
+  await page.locator('#editor').getByRole('button', { name: 'Remove', exact: true }).click();
+  await expect(cards.first().locator('.ki svg')).toBeVisible();
+  await expect(preview).toBeHidden();
+  await cards.nth(1).click();
+  await cards.first().click();
+  await expect(preview).toBeHidden();
 });
