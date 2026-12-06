@@ -109,7 +109,7 @@ internal sealed partial class WindowsDeckNative
                     _ = Task.Run(async () =>
                     {
                         await Task.Delay(500);
-                        try { if (!SetSuspendState(true, false, false)) await Run("shutdown.exe", ["/h"], CancellationToken.None); }
+                        try { if (!SetSuspendState(true, false, false)) await Run("shutdown.exe", ["/h"], ct); }
                         catch { }
                     });
                     return true;
@@ -258,6 +258,6 @@ internal sealed partial class WindowsDeckNative
         catch { return false; }
     }
     [DllImport("powrprof.dll", SetLastError = true)] private static extern bool SetSuspendState(bool hibernate, bool force, bool disableWake);
-    [DllImport("powrprof.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool IsPwrHibernateAllowed();
+    [DllImport("powrprof.dll")] [return: MarshalAs(UnmanagedType.U1)] private static extern bool IsPwrHibernateAllowed();
 }
 #endif

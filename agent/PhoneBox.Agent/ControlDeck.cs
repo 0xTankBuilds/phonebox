@@ -117,6 +117,10 @@ public sealed partial class ControlDeck : BackgroundService
     /// the phone" ticked (off by default, like the other widgets that control the computer): only then may the phone turn
     /// the equalizer on, move a band or reset it, so removing or hiding the widget, or unticking the option, takes that
     /// control away. Turning it off is always allowed.</summary>
+    /// <summary>Whether an enabled page holds a Power controls widget with "Show the hibernate button" enabled
+    /// (off by default so existing layouts and unconfigured hibernates stay hidden).</summary>
+    internal static bool HibernateShown(AgentConfig config) =>
+        config.Widgets(enabledPagesOnly: true).Any(w => w.Type == "power-controls" && w.Bool("showHibernate") == true);
     internal static bool EqualizerShown(AgentConfig config) =>
         config.Widgets(enabledPagesOnly: true).Any(w => w.Type == "equalizer" && w.Bool("control") == true);
 
@@ -442,9 +446,11 @@ public sealed partial class ControlDeck : BackgroundService
                     break;
                 case "power-arm":
                     if (!_config.Get().Controls.AllowPower || id is not ("sleep" or "restart" or "shutdown" or "hibernate")) return new(false, "Enable power controls in desktop settings");
+                    if (id == "hibernate" && !HibernateShown(_config.Get())) return new(false, "Enable Hibernate in the Power controls widget settings first");
                     return new(true, Lease: _power.Arm(id));
                 case "power":
                     if (!_config.Get().Controls.AllowPower || lease is null || !_power.Consume(lease, id)) return new(false, "Hold the power button to confirm");
+                    if (id == "hibernate" && !HibernateShown(_config.Get())) return new(false, "Enable Hibernate in the Power controls widget settings first");
                     ok = await _native.PlatformAction("power", id, null, 0, ct);
                     if (!ok && id == "hibernate") return new(false, "Hibernation is disabled or not supported on this device");
                     break;

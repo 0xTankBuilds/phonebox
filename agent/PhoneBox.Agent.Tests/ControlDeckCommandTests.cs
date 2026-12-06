@@ -205,29 +205,48 @@ public sealed class ControlDeckCommandTests
             Assert.Equal("Enable power controls in desktop settings", refused.Error);
         }
 
-        using var f = new Fixture("""{"allowPower":true}""");
-        var armed = await f.Act("power-arm", "hibernate");
-        var armedFail = await f.Act("power-arm", "hibernate");
-        Assert.True(armed.Ok);
-        Assert.NotNull(armed.Lease);
-        Assert.True(armedFail.Ok);
-        Assert.NotNull(armedFail.Lease);
+        using (var hiddenWidget = new Fixture("""{"allowPower":true}"""))
+        {
+            var blocked = await hiddenWidget.Act("power-arm", "hibernate");
+            Assert.False(blocked.Ok);
+        }
 
-        // too early (< 1500 ms hold)
-        Assert.False((await f.Deck.Act("power", "hibernate", null, null, null, armed.Lease, default)).Ok);
+        var cfgDir = Path.Combine(Path.GetTempPath(), "phonebox-hibernate-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(cfgDir);
+        try
+        {
+            var cfgPath = Path.Combine(cfgDir, "config.json");
+            File.WriteAllText(cfgPath, """{"controls":{"allowPower":true},"pages":[{"id":"p1","enabled":true,"widgets":[{"id":"pc1","type":"power-controls","options":{"showHibernate":true}}]}]}""");
+            var store = new ConfigStore(cfgPath);
+            var native = new Native();
+            using var deck = new ControlDeck(store, native, NullLogger<ControlDeck>.Instance, () => 1000);
 
-        await Task.Delay(1600);
-        var ok = await f.Deck.Act("power", "hibernate", null, null, null, armed.Lease, default);
-        Assert.True(ok.Ok);
-        Assert.Null(ok.Error);
-        Assert.Equal("hibernate", f.Native.LastPlatformTarget);
+            var armed = await deck.Act("power-arm", "hibernate", null, null, null, null, default);
+            var armedFail = await deck.Act("power-arm", "hibernate", null, null, null, null, default);
+            Assert.True(armed.Ok);
+            Assert.NotNull(armed.Lease);
+            Assert.True(armedFail.Ok);
+            Assert.NotNull(armedFail.Lease);
 
-        // disabled/unsupported on Windows returns a clean error instead of throwing
-        f.Native.PlatformActionResult = false;
-        var fail = await f.Deck.Act("power", "hibernate", null, null, null, armedFail.Lease, default);
-        Assert.False(fail.Ok);
-        Assert.Equal("Hibernation is disabled or not supported on this device", fail.Error);
+            // too early (< 1500 ms hold)
+            Assert.False((await deck.Act("power", "hibernate", null, null, null, armed.Lease, default)).Ok);
 
+            await Task.Delay(1600);
+            var ok = await deck.Act("power", "hibernate", null, null, null, armed.Lease, default);
+            Assert.True(ok.Ok);
+            Assert.Null(ok.Error);
+            Assert.Equal("hibernate", native.LastPlatformTarget);
+
+            // disabled/unsupported on Windows returns a clean error instead of throwing
+            native.PlatformActionResult = false;
+            var fail = await deck.Act("power", "hibernate", null, null, null, armedFail.Lease, default);
+            Assert.False(fail.Ok);
+            Assert.Equal("Hibernation is disabled or not supported on this device", fail.Error);
+        }
+        finally
+        {
+            if (Directory.Exists(cfgDir)) Directory.Delete(cfgDir, true);
+        }
         // non-Windows portable backend returns false cleanly
         using var portable = new PortableDeckNative(new AudioControl(), new MediaMonitor(NullLogger<MediaMonitor>.Instance), _ => null);
         Assert.False(await portable.PlatformAction("power", "hibernate", null, 0, default));
