@@ -1778,7 +1778,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "started": "başlatıldı",
       "restarted": "yeniden başlatıldı",
       "Good": "İyi",
-      "Fair": "Orta",
+      "Fair": "Makul",
       "Moderate": "Orta",
       "Poor": "Kötü",
       "Very poor": "Çok kötü",

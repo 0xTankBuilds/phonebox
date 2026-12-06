@@ -88,7 +88,7 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
       "w.bambu.left": "{dur} kaldı",
       "w.bambu.done": "bitiş {time}",
       "w.bambu.layer": "Katman {n}/{total}",
-      "w.bambu.nozzle": "Nozül",
+      "w.bambu.nozzle": "Nozul",
       "w.bambu.bed": "Tabla",
       "w.bambu.chamber": "Kabin",
       "w.bambu.error": "Yazıcı hatası {code}",

@@ -19,8 +19,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   "tr": {
     "strings": {
       "w.ghstars.title": "GitHub yıldızları",
-      "w.ghstars.today": "bugün +{n}",
-      "w.ghstars.days": "{d} günde +{n}",
+      "w.ghstars.today": "bugün {n}",
+      "w.ghstars.days": "{d} günde {n}",
       "w.ghstars.none": "Widget seçeneklerinde depoları listeleyin (sahip/ad)",
       "w.ghstars.invalid": "Depo değil: sahip/ad biçimini kullanın",
       "w.ghstars.notFound": "Bulunamadı ya da herkese açık değil",
