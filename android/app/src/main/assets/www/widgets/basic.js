@@ -195,7 +195,6 @@ W.media = {
     counter.setAttribute('aria-label', t('w.upNext'));
     counter.style.cssText = 'margin-left:6px;opacity:.7;font-weight:600;cursor:pointer;padding:0 4px;background:none;border:0;color:inherit;font:inherit';
     appRow.append(counter);
-    top.style.touchAction = 'pan-y';
     // the card follows the finger, slides out on release and the next player's card slides in from the other side
     const EASE = 'cubic-bezier(.22,.8,.3,1)';
     const setTop = (x, alpha, ms) => {
@@ -206,7 +205,7 @@ W.media = {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     let switching = false;
     const selectPlayer = async (step) => {
-      if (switching || !media || media.phone || !(media.players > 1)) { setTop(0, 1, 220); return; }
+      if (switching || !perApp || !media || media.phone || !(media.players > 1)) { setTop(0, 1, 220); return; }
       switching = true;
       haptic();
       const w = Math.max(120, top.getBoundingClientRect().width);
@@ -227,7 +226,7 @@ W.media = {
     let swipe = null;
     top.addEventListener('pointerdown', (e) => { if (!switching) swipe = { x: e.clientX, y: e.clientY, id: e.pointerId, dragging: false }; });
     top.addEventListener('pointermove', (e) => {
-      if (!swipe || swipe.id !== e.pointerId || !(media?.players > 1) || media?.phone) return;
+      if (!swipe || swipe.id !== e.pointerId || !perApp || !(media?.players > 1) || media?.phone) return;
       const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
       if (!swipe.dragging && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) swipe.dragging = true;
       if (swipe.dragging) setTop(dx, Math.max(.35, 1 - Math.abs(dx) / 300), 0);
@@ -412,6 +411,7 @@ W.media = {
           q('.m-app-name').textContent = tp('Media');
           counter.textContent = '';
           counter.hidden = true;
+          top.style.touchAction = '';
           sourceIcon.replaceChildren();
           q('.m-title').textContent = t('w.nothingPlaying');
           q('.m-artist').textContent = t('w.pressToResume');
@@ -423,8 +423,10 @@ W.media = {
         }
         box.classList.toggle('playing', m.playing);
         q('.m-app-name').textContent = m.app || tp('Media');
-        counter.textContent = !m.phone && m.players > 1 ? `‹ ${(m.playerIndex || 0) + 1} / ${m.players} ›` : '';
-        counter.hidden = !(!m.phone && m.players > 1);
+        const canSwitch = perApp && !m.phone && m.players > 1;
+        counter.textContent = canSwitch ? `‹ ${(m.playerIndex || 0) + 1} / ${m.players} ›` : '';
+        counter.hidden = !canSwitch;
+        top.style.touchAction = canSwitch ? 'pan-y' : '';
         sourceIcon.innerHTML = sourceIcons[m.app] || '';
         q('.m-title').textContent = m.title || tp('Unknown track');
         q('.m-artist').textContent = [m.artist, m.album].filter(Boolean).join(' · ') || '—';
