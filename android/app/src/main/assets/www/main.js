@@ -214,21 +214,20 @@ let chimeCtx = null, chimeIdle = 0;
 // needs 0.3 to 0.4 s more, which swallowed a whole chime scheduled right away.
 const CHIME_RESUME_LEAD = 0.4;
 /**
- * A short tone for timers, made with Web Audio so the app needs no sound file. Silent on the night screen, like
- * buzz(). volume is a percentage (10–100); tone is one of the names in tones.js, or, as the timers pass it, true
- * for the rising three-note pattern and false for two beeps.
+ * Plays a sound made with Web Audio on the panel's one AudioContext. Silent on the night screen, like buzz().
+ * schedule(ctx, lead) schedules the sound to start lead seconds after the context's clock and returns how long it
+ * lasts, in seconds.
  */
-export const chime = (volume, tone = false) => {
+export const playSound = (schedule) => {
   try {
     if (nightOn) return;
     const Ctx = window.AudioContext || window.webkitAudioContext;
     if (!Ctx) return;
     if (!chimeCtx) chimeCtx = new Ctx();
     const ctx = chimeCtx;
-    const name = tone === true ? 'rising' : tone === false ? 'beeps' : tone;
     const play = (lead) => {
       try {
-        const length = PhoneBoxTones.play(ctx, name, volume, lead);
+        const length = +schedule(ctx, lead) || 0;
         clearTimeout(chimeIdle);
         chimeIdle = setTimeout(() => {
           try { if (ctx.state === 'running' && ctx.suspend) { const r = ctx.suspend(); if (r && r.catch) r.catch(() => {}); } } catch (_) {}
@@ -236,14 +235,15 @@ export const chime = (volume, tone = false) => {
       } catch (_) {}
     };
     if (ctx.state !== 'suspended') { play(0.02); return; }
-    // Suspended after the last chime, or made without a tap in a desktop browser (the phone's WebView allows
-    // playback). The tones are scheduled only once it runs again, and later than usual. A resume
-    // that takes seconds (a browser waiting for a tap) drops the chime; it would ring long after its moment.
+    // Suspended after the last sound, or made without a tap in a desktop browser (the phone's WebView allows
+    // playback). The sound is scheduled only once it runs again, and later than usual. A resume
+    // that takes seconds (a browser waiting for a tap) drops the sound; it would play long after its moment.
     clearTimeout(chimeIdle);
     const asked = performance.now();
     const resumed = () => {
-      if (performance.now() - asked < 3000) { play(CHIME_RESUME_LEAD); return; }
-      // dropped: let the output sleep again, as it would have after the chime
+      // the night screen may have come on while it waited: it stays quiet then too
+      if (!nightOn && performance.now() - asked < 3000) { play(CHIME_RESUME_LEAD); return; }
+      // dropped: let the output sleep again, as it would have after the sound
       clearTimeout(chimeIdle);
       chimeIdle = setTimeout(() => {
         try { if (ctx.state === 'running' && ctx.suspend) { const r = ctx.suspend(); if (r && r.catch) r.catch(() => {}); } } catch (_) {}
@@ -252,6 +252,15 @@ export const chime = (volume, tone = false) => {
     const r = ctx.resume();
     if (r && r.then) r.then(resumed, () => {}); else resumed();
   } catch (_) {}
+};
+/**
+ * A short tone for timers, made with Web Audio so the app needs no sound file. volume is a percentage (10–100); tone
+ * is one of the names in tones.js, or, as the timers pass it, true for the rising three-note pattern and false for
+ * two beeps.
+ */
+export const chime = (volume, tone = false) => {
+  const name = tone === true ? 'rising' : tone === false ? 'beeps' : tone;
+  playSound((ctx, lead) => PhoneBoxTones.play(ctx, name, volume, lead));
 };
 /** The tone chosen in Settings › Display for a sound ('finish', 'approval' or 'notify'), or the one it always had (#1210). */
 export const soundTone = (sound) => PhoneBoxTones.pick(cfg.display?.[sound + 'Tone'], sound);

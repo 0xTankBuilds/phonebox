@@ -8,6 +8,10 @@ export const CHEER_MS = 8000;  // how long a finished AI turn or a passing CI ke
 export const GPU_HOT_C = 80;
 export const RAM_HIGH = 90;
 export const QUOTA_HIGH = 90;
+// With sounds on, it babbles when one of these starts (not while an AI session works or something plays: those last
+// long and come and go), at most once in BABBLE_GAP_MS, and a tap bloops.
+export const BABBLE_REASONS = ['ai-waiting', 'ci-failed', 'pc-hot', 'quota-high', 'ai-done', 'ci-passed'];
+export const BABBLE_GAP_MS = 20_000;
 
 const BUSY = new Set(['busy', 'shell']);
 const CI_RANK = { FAILURE: 3, ERROR: 3, PENDING: 2, EXPECTED: 2, SUCCESS: 1 };
@@ -23,7 +27,17 @@ export function petOptions(o = {}) {
     reactQuota: o.reactQuota !== false,
     cpuHigh: num(o.cpuHigh, 85, 50, 100),
     sleepAfterMs: num(o.sleepAfter, 5, 1, 120) * 60_000,
+    sound: o.sound === true,
+    soundVolume: num(o.soundVolume, 50, 10, 100),
   };
+}
+
+/**
+ * Whether a change of reason (prev to reason) makes it babble: sounds on, a reason in BABBLE_REASONS that just started,
+ * and the last babble at least BABBLE_GAP_MS ago.
+ */
+export function babbles(prev, reason, opts, lastAt, now = Date.now()) {
+  return !!opts.sound && reason !== prev && BABBLE_REASONS.includes(reason) && now - (lastAt || 0) >= BABBLE_GAP_MS;
 }
 
 /** The worst CI state of one's own pull requests: FAILURE (also ERROR), PENDING, SUCCESS, or null without any. */

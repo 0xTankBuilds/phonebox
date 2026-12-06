@@ -14,7 +14,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to GitHub CI": "GitHub CI'a tepki ver",
       "React to AI quotas": "Yapay zekâ kotalarına tepki ver",
       "React to sound playing (music, podcasts, videos)": "Çalan sese tepki ver (müzik, podcast, video)",
-      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "Şu süreden sonra uyu (sessiz dakika: dokunuş yok, tepki verecek bir şey yok)"
+      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "Şu süreden sonra uyu (sessiz dakika: dokunuş yok, tepki verecek bir şey yok)",
+      "Make sounds (a babble when something happens, a bloop on a tap)": "Ses çıkar (bir şey olduğunda mırıldanır, dokunulduğunda \"blup\" der)",
+      "Sound volume (%)": "Ses düzeyi (%)"
     }
   },
   "de": {
@@ -29,7 +31,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to GitHub CI": "Auf GitHub CI reagieren",
       "React to AI quotas": "Auf KI-Kontingente reagieren",
       "React to sound playing (music, podcasts, videos)": "Auf laufenden Ton reagieren (Musik, Podcasts, Videos)",
-      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "Einschlafen nach (ruhigen Minuten: keine Berührung und nichts, worauf es reagiert)"
+      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "Einschlafen nach (ruhigen Minuten: keine Berührung und nichts, worauf es reagiert)",
+      "Make sounds (a babble when something happens, a bloop on a tap)": "Geräusche machen (ein Brabbeln, wenn etwas passiert, ein Blubb bei Berührung)",
+      "Sound volume (%)": "Lautstärke (%)"
     }
   },
   "fr": {
@@ -44,7 +48,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to GitHub CI": "Réagir à GitHub CI",
       "React to AI quotas": "Réagir aux quotas d'IA",
       "React to sound playing (music, podcasts, videos)": "Réagir au son en cours (musique, podcasts, vidéos)",
-      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "S'endormir après (minutes calmes : aucun toucher et rien à quoi réagir)"
+      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "S'endormir après (minutes calmes : aucun toucher et rien à quoi réagir)",
+      "Make sounds (a babble when something happens, a bloop on a tap)": "Faire des sons (un babil quand il se passe quelque chose, un « bloup » au toucher)",
+      "Sound volume (%)": "Volume du son (%)"
     }
   },
   "es": {
@@ -59,7 +65,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to GitHub CI": "Reaccionar a GitHub CI",
       "React to AI quotas": "Reaccionar a las cuotas de IA",
       "React to sound playing (music, podcasts, videos)": "Reaccionar al audio que suena (música, pódcasts, vídeos)",
-      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "Dormirse tras (minutos de calma: sin tocarla y sin nada a lo que reaccionar)"
+      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "Dormirse tras (minutos de calma: sin tocarla y sin nada a lo que reaccionar)",
+      "Make sounds (a babble when something happens, a bloop on a tap)": "Hacer sonidos (un balbuceo cuando pasa algo, un «blup» al tocarla)",
+      "Sound volume (%)": "Volumen del sonido (%)"
     }
   },
   "it": {
@@ -74,7 +82,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to GitHub CI": "Reagisci a GitHub CI",
       "React to AI quotas": "Reagisci alle quote di IA",
       "React to sound playing (music, podcasts, videos)": "Reagisci all'audio in riproduzione (musica, podcast, video)",
-      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "Addormentati dopo (minuti tranquilli: nessun tocco e niente a cui reagire)"
+      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "Addormentati dopo (minuti tranquilli: nessun tocco e niente a cui reagire)",
+      "Make sounds (a babble when something happens, a bloop on a tap)": "Emetti suoni (un balbettio quando succede qualcosa, un «blup» al tocco)",
+      "Sound volume (%)": "Volume dei suoni (%)"
     }
   },
   "pt": {
@@ -89,7 +99,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to GitHub CI": "Reagir ao GitHub CI",
       "React to AI quotas": "Reagir às quotas de IA",
       "React to sound playing (music, podcasts, videos)": "Reagir ao som a tocar (música, podcasts, vídeos)",
-      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "Adormecer após (minutos calmos: sem toque e sem nada a que reagir)"
+      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "Adormecer após (minutos calmos: sem toque e sem nada a que reagir)",
+      "Make sounds (a babble when something happens, a bloop on a tap)": "Fazer sons (um balbucio quando algo acontece, um «blup» ao toque)",
+      "Sound volume (%)": "Volume do som (%)"
     }
   },
   "pt-BR": {
@@ -104,7 +116,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to GitHub CI": "Reagir ao GitHub CI",
       "React to AI quotas": "Reagir às cotas de IA",
       "React to sound playing (music, podcasts, videos)": "Reagir ao som tocando (música, podcasts, vídeos)",
-      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "Dormir depois de (minutos tranquilos: sem toque e sem nada a que reagir)"
+      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "Dormir depois de (minutos tranquilos: sem toque e sem nada a que reagir)",
+      "Make sounds (a babble when something happens, a bloop on a tap)": "Fazer sons (um balbucio quando algo acontece, um \"blup\" ao toque)",
+      "Sound volume (%)": "Volume do som (%)"
     }
   },
   "ro": {
@@ -119,7 +133,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to GitHub CI": "Reacționează la GitHub CI",
       "React to AI quotas": "Reacționează la cotele AI",
       "React to sound playing (music, podcasts, videos)": "Reacționează la sunetul redat (muzică, podcasturi, videoclipuri)",
-      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "Adoarme după (minute liniștite: fără atingere și nimic la care să reacționeze)"
+      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "Adoarme după (minute liniștite: fără atingere și nimic la care să reacționeze)",
+      "Make sounds (a babble when something happens, a bloop on a tap)": "Scoate sunete (un gângurit când se întâmplă ceva, un „blup” la atingere)",
+      "Sound volume (%)": "Volumul sunetului (%)"
     }
   },
   "nl": {
@@ -134,7 +150,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to GitHub CI": "Reageren op GitHub CI",
       "React to AI quotas": "Reageren op AI-quota",
       "React to sound playing (music, podcasts, videos)": "Reageren op geluid dat speelt (muziek, podcasts, video's)",
-      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "In slaap vallen na (rustige minuten: geen aanraking en niets om op te reageren)"
+      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "In slaap vallen na (rustige minuten: geen aanraking en niets om op te reageren)",
+      "Make sounds (a babble when something happens, a bloop on a tap)": "Geluid maken (gebrabbel als er iets gebeurt, een bloep bij aanraking)",
+      "Sound volume (%)": "Geluidsvolume (%)"
     }
   },
   "pl": {
@@ -149,7 +167,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to GitHub CI": "Reaguj na GitHub CI",
       "React to AI quotas": "Reaguj na limity AI",
       "React to sound playing (music, podcasts, videos)": "Reaguj na odtwarzany dźwięk (muzyka, podcasty, filmy)",
-      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "Zaśnij po (spokojnych minutach: bez dotyku i bez niczego, na co reaguje)"
+      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "Zaśnij po (spokojnych minutach: bez dotyku i bez niczego, na co reaguje)",
+      "Make sounds (a babble when something happens, a bloop on a tap)": "Wydawaj dźwięki (gaworzenie, gdy coś się dzieje, „blup” po dotknięciu)",
+      "Sound volume (%)": "Głośność dźwięku (%)"
     }
   },
   "ru": {
@@ -164,7 +184,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to GitHub CI": "Реагировать на GitHub CI",
       "React to AI quotas": "Реагировать на квоты ИИ",
       "React to sound playing (music, podcasts, videos)": "Реагировать на звук (музыка, подкасты, видео)",
-      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "Засыпать через (минут покоя: без касаний и без поводов для реакции)"
+      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "Засыпать через (минут покоя: без касаний и без поводов для реакции)",
+      "Make sounds (a babble when something happens, a bloop on a tap)": "Издавать звуки (лепет, когда что-то происходит, «бульк» при касании)",
+      "Sound volume (%)": "Громкость звука (%)"
     }
   },
   "el": {
@@ -179,7 +201,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to GitHub CI": "Αντίδραση στο GitHub CI",
       "React to AI quotas": "Αντίδραση στα όρια ΤΝ",
       "React to sound playing (music, podcasts, videos)": "Αντίδραση στον ήχο που παίζει (μουσική, podcast, βίντεο)",
-      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "Ύπνος μετά από (ήσυχα λεπτά: χωρίς άγγιγμα και χωρίς κάτι για να αντιδράσει)"
+      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "Ύπνος μετά από (ήσυχα λεπτά: χωρίς άγγιγμα και χωρίς κάτι για να αντιδράσει)",
+      "Make sounds (a babble when something happens, a bloop on a tap)": "Να βγάζει ήχους (ένα μουρμουρητό όταν συμβαίνει κάτι, ένα «μπλουπ» στο άγγιγμα)",
+      "Sound volume (%)": "Ένταση ήχου (%)"
     }
   },
   "vi": {
@@ -194,7 +218,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to GitHub CI": "Phản ứng với GitHub CI",
       "React to AI quotas": "Phản ứng với hạn mức AI",
       "React to sound playing (music, podcasts, videos)": "Phản ứng với âm thanh đang phát (nhạc, podcast, video)",
-      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "Ngủ sau (số phút yên tĩnh: không chạm và không có gì để phản ứng)"
+      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "Ngủ sau (số phút yên tĩnh: không chạm và không có gì để phản ứng)",
+      "Make sounds (a babble when something happens, a bloop on a tap)": "Phát âm thanh (bập bẹ khi có chuyện xảy ra, kêu \"bụp\" khi chạm)",
+      "Sound volume (%)": "Âm lượng (%)"
     }
   },
   "zh": {
@@ -209,7 +235,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to GitHub CI": "对 GitHub CI 做出反应",
       "React to AI quotas": "对 AI 配额做出反应",
       "React to sound playing (music, podcasts, videos)": "对正在播放的声音做出反应（音乐、播客、视频）",
-      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "多久后入睡（安静的分钟数：没有触摸，也没有需要反应的事）"
+      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "多久后入睡（安静的分钟数：没有触摸，也没有需要反应的事）",
+      "Make sounds (a babble when something happens, a bloop on a tap)": "发出声音（有事发生时咿咿呀呀，被触摸时“啵”一声）",
+      "Sound volume (%)": "音量 (%)"
     }
   },
   "ja": {
@@ -224,7 +252,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to GitHub CI": "GitHub CI に反応する",
       "React to AI quotas": "AI のクォータに反応する",
       "React to sound playing (music, podcasts, videos)": "再生中の音に反応する（音楽、ポッドキャスト、動画）",
-      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "眠るまでの時間（静かな分数：タッチも反応することもない）"
+      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "眠るまでの時間（静かな分数：タッチも反応することもない）",
+      "Make sounds (a babble when something happens, a bloop on a tap)": "音を出す（何か起きたときにおしゃべりし、タッチすると「ぷるん」と鳴る）",
+      "Sound volume (%)": "音量 (%)"
     }
   },
   "ko": {
@@ -239,7 +269,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to GitHub CI": "GitHub CI에 반응",
       "React to AI quotas": "AI 할당량에 반응",
       "React to sound playing (music, podcasts, videos)": "재생 중인 소리에 반응 (음악, 팟캐스트, 동영상)",
-      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "잠들기까지 (조용한 분: 터치도 반응할 일도 없음)"
+      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "잠들기까지 (조용한 분: 터치도 반응할 일도 없음)",
+      "Make sounds (a babble when something happens, a bloop on a tap)": "소리 내기 (무슨 일이 생기면 옹알이, 터치하면 '뽀용')",
+      "Sound volume (%)": "소리 크기 (%)"
     }
   },
   "id": {
@@ -254,7 +286,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to GitHub CI": "Bereaksi terhadap GitHub CI",
       "React to AI quotas": "Bereaksi terhadap kuota AI",
       "React to sound playing (music, podcasts, videos)": "Bereaksi terhadap suara yang diputar (musik, podcast, video)",
-      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "Tertidur setelah (menit tenang: tanpa sentuhan dan tanpa hal untuk ditanggapi)"
+      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "Tertidur setelah (menit tenang: tanpa sentuhan dan tanpa hal untuk ditanggapi)",
+      "Make sounds (a babble when something happens, a bloop on a tap)": "Bersuara (celoteh saat ada kejadian, bunyi \"blup\" saat disentuh)",
+      "Sound volume (%)": "Volume suara (%)"
     }
   },
   "th": {
@@ -269,7 +303,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to GitHub CI": "ตอบสนองต่อ GitHub CI",
       "React to AI quotas": "ตอบสนองต่อโควตา AI",
       "React to sound playing (music, podcasts, videos)": "ตอบสนองต่อเสียงที่กำลังเล่น (เพลง พอดแคสต์ วิดีโอ)",
-      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "หลับหลังจาก (นาทีที่เงียบ: ไม่มีการแตะและไม่มีอะไรให้ตอบสนอง)"
+      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "หลับหลังจาก (นาทีที่เงียบ: ไม่มีการแตะและไม่มีอะไรให้ตอบสนอง)",
+      "Make sounds (a babble when something happens, a bloop on a tap)": "ส่งเสียง (พึมพำเมื่อมีเรื่องเกิดขึ้น และดัง \"บลุ๊บ\" เมื่อแตะ)",
+      "Sound volume (%)": "ระดับเสียง (%)"
     }
   },
   "uk": {
@@ -284,7 +320,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to GitHub CI": "Реагувати на GitHub CI",
       "React to AI quotas": "Реагувати на квоти ШІ",
       "React to sound playing (music, podcasts, videos)": "Реагувати на звук (музика, подкасти, відео)",
-      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "Засинати через (хвилин спокою: без дотиків і без приводів для реакції)"
+      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "Засинати через (хвилин спокою: без дотиків і без приводів для реакції)",
+      "Make sounds (a babble when something happens, a bloop on a tap)": "Видавати звуки (белькіт, коли щось стається, «бульк» від дотику)",
+      "Sound volume (%)": "Гучність звуку (%)"
     }
   },
   "hi": {
@@ -299,7 +337,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to GitHub CI": "GitHub CI पर प्रतिक्रिया दें",
       "React to AI quotas": "AI कोटा पर प्रतिक्रिया दें",
       "React to sound playing (music, podcasts, videos)": "चल रही आवाज़ पर प्रतिक्रिया दें (संगीत, पॉडकास्ट, वीडियो)",
-      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "इसके बाद सो जाए (शांत मिनट: न स्पर्श, न प्रतिक्रिया देने को कुछ)"
+      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "इसके बाद सो जाए (शांत मिनट: न स्पर्श, न प्रतिक्रिया देने को कुछ)",
+      "Make sounds (a babble when something happens, a bloop on a tap)": "आवाज़ें निकाले (कुछ होने पर बड़बड़ाहट, छूने पर \"ब्लप\")",
+      "Sound volume (%)": "आवाज़ का स्तर (%)"
     }
   },
   "cs": {
@@ -314,7 +354,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to GitHub CI": "Reagovat na GitHub CI",
       "React to AI quotas": "Reagovat na kvóty AI",
       "React to sound playing (music, podcasts, videos)": "Reagovat na přehrávaný zvuk (hudba, podcasty, videa)",
-      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "Usnout po (klidných minutách: bez doteku a bez ničeho, na co reagovat)"
+      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "Usnout po (klidných minutách: bez doteku a bez ničeho, na co reagovat)",
+      "Make sounds (a babble when something happens, a bloop on a tap)": "Vydávat zvuky (žvatlání, když se něco stane, „blup“ při doteku)",
+      "Sound volume (%)": "Hlasitost zvuku (%)"
     }
   },
   "ar": {
@@ -329,7 +371,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to GitHub CI": "التفاعل مع GitHub CI",
       "React to AI quotas": "التفاعل مع حصص الذكاء الاصطناعي",
       "React to sound playing (music, podcasts, videos)": "التفاعل مع الصوت المشغَّل (موسيقى، بودكاست، فيديو)",
-      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "النوم بعد (دقائق هادئة: دون لمس ودون ما يتفاعل معه)"
+      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "النوم بعد (دقائق هادئة: دون لمس ودون ما يتفاعل معه)",
+      "Make sounds (a babble when something happens, a bloop on a tap)": "إصدار أصوات (ثرثرة عند حدوث شيء، و«بلوب» عند اللمس)",
+      "Sound volume (%)": "مستوى الصوت (%)"
     }
   },
   "zh-Hant": {
@@ -344,7 +388,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to GitHub CI": "對 GitHub CI 做出反應",
       "React to AI quotas": "對 AI 配額做出反應",
       "React to sound playing (music, podcasts, videos)": "對正在播放的聲音做出反應（音樂、Podcast、影片）",
-      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "多久後入睡（安靜的分鐘數：沒有觸碰，也沒有需要反應的事）"
+      "Fall asleep after (quiet minutes: no tap and nothing to react to)": "多久後入睡（安靜的分鐘數：沒有觸碰，也沒有需要反應的事）",
+      "Make sounds (a babble when something happens, a bloop on a tap)": "發出聲音（有事發生時咿咿呀呀，被觸碰時「啵」一聲）",
+      "Sound volume (%)": "音量 (%)"
     }
   }
 }));

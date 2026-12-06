@@ -2,8 +2,9 @@
 // pet-mood.js, to what the computer is doing (AI sessions, load, GitHub CI, music and quotas). Drawn as one SVG whose
 // attributes change every frame; the loop runs only while the widget is really on screen.
 import { W } from '../registry.js';
-import { D, I18n, approvals, curPage, eInk, gpusOf, haptic, idle, media, pages, quotaProviders } from '../main.js';
-import { petMood, petOptions, readSignals } from './pet-mood.js';
+import { D, I18n, approvals, curPage, eInk, gpusOf, haptic, idle, media, pages, playSound, quotaProviders } from '../main.js';
+import { babbles, petMood, petOptions, readSignals } from './pet-mood.js';
+import { babblePlan, playPlan, touchPlan } from './pet-voice.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -122,6 +123,16 @@ W.pet = {
     const born = Date.now();
     let memory = null, signals = {}, mood = 'idle', reason = 'free';
     let touchAt = 0, touchMood = 'happy', activeAt = born, freeMood = 'idle', freeUntil = born + 12_000;
+    // ---- its voice (the "sound" option, off by default): playSound() keeps quiet on the night screen
+    // heard is what is going on under a tap's face too, so the face passing does not make it new again; due is a
+    // babble for something that started under the tap's face, said once the face has passed
+    // seenAt is the last update it had on screen: one on screen gets one every second (the tick), so a longer gap means
+    // it was away (a page further than the next one gets no updates) and heard may be stale
+    let babbledAt = 0, bloopedAt = 0, heard = 'free', due = null, seenAt = 0, wasOnScreen = null;
+    // a sound can wait up to 3 s for the output to resume: by then the pet may be gone or off screen
+    const voice = (plan) => {
+      if (opts.sound && box.isConnected) playSound((ctx, lead) => (box.isConnected && shows() ? playPlan(ctx, plan, opts.soundVolume, lead) : 0));
+    };
     const decide = () => {
       const now = Date.now();
       if (now >= freeUntil) {
@@ -136,6 +147,25 @@ W.pet = {
         if (r.mood === 'surprised') { squishV -= 2.5; hopV -= 2; }
       }
       const changed = r.mood !== mood || r.reason !== reason;
+      const under = r.reason === 'touch' ? petMood({ ...signals, touchAt: 0, activeAt, freeMood }, opts, now).reason : r.reason;
+      const onScreen = shows();
+      // Back from another page (or a stack card) is a fresh start: seenAt went stale while it was away, so a change
+      // that starts just after the return must not look like one that was missed. Hidden updates keep heard current;
+      // this only makes the first update after the return count as seen now, not as catch-up.
+      if (onScreen && wasOnScreen === false) seenAt = now;
+      wasOnScreen = onScreen;
+      const followed = onScreen && now - seenAt < 2500;
+      if (onScreen) seenAt = now;
+      if (under !== heard) {
+        // not for what was already going on when the panel opened, nor for what started while it was off screen
+        due = now - born > 3000 && followed && babbles(heard, under, opts, babbledAt, now) ? under : null;
+        heard = under;
+      }
+      if (due && r.reason !== 'touch') {
+        // nor on a page nobody is looking at
+        if (due === r.reason && shows()) { babbledAt = now; voice(babblePlan(r.mood, now)); }
+        due = null;
+      }
       mood = r.mood;
       reason = r.reason;
       box.dataset.mood = mood;
@@ -301,6 +331,8 @@ W.pet = {
       touchAt = Date.now();
       decide();
       kick(true);
+      // a quick run of taps makes one sound at a time, not a buzz
+      if (touchAt - bloopedAt > 150) { bloopedAt = touchAt; voice(touchPlan(touchMood)); }
     };
     svg.addEventListener('pointerdown', (e) => { down = true; gazeAt(e); poke(); });
     // a screen reader's "activate" arrives as a click with no pointer behind it (detail 0); a real tap's click
