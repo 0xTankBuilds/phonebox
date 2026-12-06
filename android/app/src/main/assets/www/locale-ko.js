@@ -1259,6 +1259,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "w.discord.dmCount": "DM {n}"
     },
     "catalog": {
+      "Equalizer": "이퀄라이저",
+      "Allow turning the equalizer on and changing it from the phone": "휴대폰에서 이퀄라이저를 켜고 변경하도록 허용",
+      "Ten-band equalizer for everything this computer plays (Linux with PipeWire).": "이 컴퓨터에서 재생되는 모든 소리를 위한 10밴드 이퀄라이저(PipeWire가 있는 Linux).",
       "Swap": "스왑",
       "Swap used": "스왑 사용량",
       "1": "1",
@@ -2029,6 +2032,14 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Hide when there are no recent pings (the widgets next to it take its place)": "최근 알림이 없을 때 숨기기 (인접 위젯이 그 자리를 차지합니다)"
     },
     "panel": {
+      "Equalizer": "이퀄라이저",
+      "Equalizer on": "이퀄라이저 켜짐",
+      "{name} Hz": "{name} Hz",
+      "Equalizer off": "이퀄라이저 꺼짐",
+      "Turn on": "켜기",
+      "Turn off": "끄기",
+      "The equalizer needs PipeWire (pipewire, pw-cli, pw-dump and pactl)": "이퀄라이저에는 PipeWire가 필요합니다(pipewire, pw-cli, pw-dump, pactl)",
+      "The equalizer is available on Linux only": "이퀄라이저는 Linux에서만 사용할 수 있습니다",
       "Swap": "스왑",
       "SWAP": "스왑",
       "No swap": "스왑 없음",

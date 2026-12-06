@@ -581,6 +581,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "w.discord.dmCount": "DM {n}"
     },
     "catalog": {
+      "Equalizer": "Ekolayzır",
+      "Allow turning the equalizer on and changing it from the phone": "Ekolayzırı telefondan açmaya ve değiştirmeye izin ver",
+      "Ten-band equalizer for everything this computer plays (Linux with PipeWire).": "Bu bilgisayarın çaldığı her şey için on bantlı ekolayzır (PipeWire'lı Linux).",
       "Swap": "Swap",
       "Swap used": "Kullanılan swap",
       "1": "1",
@@ -1336,6 +1339,14 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Hide when there are no recent pings (the widgets next to it take its place)": "Yakın tarihli bildirim yokken gizle (yanındaki bileşenler yerini alır)"
     },
     "panel": {
+      "Equalizer": "Ekolayzır",
+      "Equalizer on": "Ekolayzır açık",
+      "{name} Hz": "{name} Hz",
+      "Equalizer off": "Ekolayzır kapalı",
+      "Turn on": "Aç",
+      "Turn off": "Kapat",
+      "The equalizer needs PipeWire (pipewire, pw-cli, pw-dump and pactl)": "Ekolayzır için PipeWire gerekir (pipewire, pw-cli, pw-dump ve pactl)",
+      "The equalizer is available on Linux only": "Ekolayzır yalnızca Linux'ta kullanılabilir",
       "Swap": "Swap",
       "SWAP": "SWAP",
       "No swap": "Swap yok",

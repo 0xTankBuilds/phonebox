@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -28,6 +29,8 @@ public sealed partial class ControlDeck : BackgroundService
     // reading never removes a newer record.
     private int _micsRecorded;
     private readonly PowerConfirmations _power = new(() => Environment.TickCount64);
+    // Linux: the ten-band equalizer of the Equalizer widget (a PipeWire filter chain); elsewhere it only says it is unavailable
+    private readonly AudioEqualizer _equalizer = new();
     private readonly SemaphoreSlim _profiles = new(1, 1);
     private readonly SemaphoreSlim _listeners = new(2, 2);
     private readonly Lock _state = new();
@@ -109,6 +112,13 @@ public sealed partial class ControlDeck : BackgroundService
     /// </summary>
     internal static bool BrightnessShown(AgentConfig config) =>
         config.Widgets(enabledPagesOnly: true).Any(w => w.Type == "brightness");
+
+    /// <summary>Whether an enabled page holds an Equalizer widget with "Allow turning the equalizer on and changing it from
+    /// the phone" ticked (off by default, like the other widgets that control the computer): only then may the phone turn
+    /// the equalizer on, move a band or reset it, so removing or hiding the widget, or unticking the option, takes that
+    /// control away. Turning it off is always allowed.</summary>
+    internal static bool EqualizerShown(AgentConfig config) =>
+        config.Widgets(enabledPagesOnly: true).Any(w => w.Type == "equalizer" && w.Bool("control") == true);
 
     /// <summary>Whether a phone's state request may start meters: read now, not from a config taken before an await, so a
     /// request in flight while "Show sound levels on Linux" is turned off starts nothing.</summary>
@@ -249,6 +259,7 @@ public sealed partial class ControlDeck : BackgroundService
             allowListening = ListeningAllowed(c), allowPower = c.Controls.AllowPower,
             ducking = _duckPercent is not null,
             micsToUnmute = MicsToUnmute(),
+            equalizer = _equalizer.State(),
             sleep,
         };
     }
@@ -437,6 +448,19 @@ public sealed partial class ControlDeck : BackgroundService
                     ok = await _native.PlatformAction("power", id, null, 0, ct); break;
                 case "lock": case "monitor-off":
                     ok = Shortcuts.Execute(new Shortcut { Cmd = "builtin:" + kind, Label = kind }, _log, _config.Get()) is null; break;
+                case "equalizer":
+                    if (op != "off" && !EqualizerShown(_config.Get())) return new(false, "Allow the phone to control the equalizer in the Equalizer widget's settings first");
+                    // band: id is the band, value its gain in tenths of a dB; on/off/reset take no value
+                    ok = op switch
+                    {
+                        "band" => int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var band) && value is >= -(int)(AudioEqualizer.Limit * 10) and <= (int)(AudioEqualizer.Limit * 10)
+                            && _equalizer.SetBand(band, value.Value / 10.0),
+                        "reset" => _equalizer.Reset(),
+                        "on" => await Task.Run(() => _equalizer.Enable(ct), ct),
+                        "off" => await Task.Run(_equalizer.Disable, ct),
+                        _ => false,
+                    };
+                    break;
                 default: return new(false, "Unknown control action");
             }
             Invalidate();
@@ -815,6 +839,10 @@ public sealed partial class ControlDeck : BackgroundService
 
     /// <summary>How often a listening stream checks that the opt-in is still on and the widget still shown.</summary>
     internal int ListenCheckMs { get; init; } = 1000;
+
+    /// <summary>Brings the equalizer back after an agent or sound-server restart when it was on (called once from Program).</summary>
+    internal void RestoreEqualizer() =>
+        _ = Task.Run(() => { try { if (EqualizerShown(_config.Get())) _equalizer.RestoreIfWanted(); } catch (Exception ex) { _log.LogDebug(ex, "Equalizer restore failed"); } });
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {

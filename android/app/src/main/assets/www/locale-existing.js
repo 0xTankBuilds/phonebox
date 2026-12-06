@@ -630,6 +630,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "w.discord.dmCount": "DN {n}"
     },
     "catalog": {
+      "Equalizer": "Equalizer",
+      "Allow turning the equalizer on and changing it from the phone": "Erlauben, den Equalizer vom Telefon aus einzuschalten und zu ändern",
+      "Ten-band equalizer for everything this computer plays (Linux with PipeWire).": "Zehnband-Equalizer für alles, was dieser Computer wiedergibt (Linux mit PipeWire).",
       "Swap": "Swap",
       "Swap used": "Swap gebraucht",
       "1": "1",
@@ -1385,6 +1388,14 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Hide when there are no recent pings (the widgets next to it take its place)": "Ausblenden, wenn keine aktuellen Hinweise vorliegen (benachbarte Widgets übernehmen den Platz)"
     },
     "panel": {
+      "Equalizer": "Equalizer",
+      "Equalizer on": "Equalizer an",
+      "{name} Hz": "{name} Hz",
+      "Equalizer off": "Equalizer aus",
+      "Turn on": "Einschalten",
+      "Turn off": "Ausschalten",
+      "The equalizer needs PipeWire (pipewire, pw-cli, pw-dump and pactl)": "Der Equalizer benötigt PipeWire (pipewire, pw-cli, pw-dump und pactl)",
+      "The equalizer is available on Linux only": "Der Equalizer ist nur unter Linux verfügbar",
       "Swap": "Swap",
       "SWAP": "SWAP",
       "No swap": "Kein Swap",
@@ -2416,6 +2427,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "w.discord.dmCount": "MP {n}"
     },
     "catalog": {
+      "Equalizer": "Égaliseur",
+      "Allow turning the equalizer on and changing it from the phone": "Autoriser l'activation et la modification de l'égaliseur depuis le téléphone",
+      "Ten-band equalizer for everything this computer plays (Linux with PipeWire).": "Égaliseur à dix bandes pour tout ce que cet ordinateur lit (Linux avec PipeWire).",
       "Swap": "Swap",
       "Swap used": "Swap utilisé",
       "1": "1",
@@ -3171,6 +3185,14 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Hide when there are no recent pings (the widgets next to it take its place)": "Masquer lorsqu'il n'y a aucune notification récente (les widgets voisins prennent sa place)"
     },
     "panel": {
+      "Equalizer": "Égaliseur",
+      "Equalizer on": "Égaliseur activé",
+      "{name} Hz": "{name} Hz",
+      "Equalizer off": "Égaliseur désactivé",
+      "Turn on": "Activer",
+      "Turn off": "Désactiver",
+      "The equalizer needs PipeWire (pipewire, pw-cli, pw-dump and pactl)": "L'égaliseur nécessite PipeWire (pipewire, pw-cli, pw-dump et pactl)",
+      "The equalizer is available on Linux only": "L'égaliseur n'est disponible que sous Linux",
       "Swap": "Swap",
       "SWAP": "SWAP",
       "No swap": "Pas de swap",
@@ -4202,6 +4224,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "w.discord.dmCount": "MD {n}"
     },
     "catalog": {
+      "Equalizer": "Ecualizador",
+      "Allow turning the equalizer on and changing it from the phone": "Permitir activar y cambiar el ecualizador desde el teléfono",
+      "Ten-band equalizer for everything this computer plays (Linux with PipeWire).": "Ecualizador de diez bandas para todo lo que reproduce este ordenador (Linux con PipeWire).",
       "Swap": "Swap",
       "Swap used": "Swap usado",
       "1": "1",
@@ -4957,6 +4982,14 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Hide when there are no recent pings (the widgets next to it take its place)": "Ocultar cuando no haya avisos recientes (los widgets vecinos ocupan su lugar)"
     },
     "panel": {
+      "Equalizer": "Ecualizador",
+      "Equalizer on": "Ecualizador activado",
+      "{name} Hz": "{name} Hz",
+      "Equalizer off": "Ecualizador desactivado",
+      "Turn on": "Activar",
+      "Turn off": "Desactivar",
+      "The equalizer needs PipeWire (pipewire, pw-cli, pw-dump and pactl)": "El ecualizador necesita PipeWire (pipewire, pw-cli, pw-dump y pactl)",
+      "The equalizer is available on Linux only": "El ecualizador solo está disponible en Linux",
       "Swap": "Swap",
       "SWAP": "SWAP",
       "No swap": "Sin swap",
@@ -5988,6 +6021,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "w.discord.dmCount": "MD {n}"
     },
     "catalog": {
+      "Equalizer": "Equalizzatore",
+      "Allow turning the equalizer on and changing it from the phone": "Consenti di attivare e modificare l'equalizzatore dal telefono",
+      "Ten-band equalizer for everything this computer plays (Linux with PipeWire).": "Equalizzatore a dieci bande per tutto ciò che questo computer riproduce (Linux con PipeWire).",
       "Swap": "Swap",
       "Swap used": "Swap usata",
       "1": "1",
@@ -6743,6 +6779,14 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Hide when there are no recent pings (the widgets next to it take its place)": "Nascondi quando non ci sono notifiche recenti (i widget vicini occupano il suo spazio)"
     },
     "panel": {
+      "Equalizer": "Equalizzatore",
+      "Equalizer on": "Equalizzatore attivo",
+      "{name} Hz": "{name} Hz",
+      "Equalizer off": "Equalizzatore disattivato",
+      "Turn on": "Attiva",
+      "Turn off": "Disattiva",
+      "The equalizer needs PipeWire (pipewire, pw-cli, pw-dump and pactl)": "L'equalizzatore richiede PipeWire (pipewire, pw-cli, pw-dump e pactl)",
+      "The equalizer is available on Linux only": "L'equalizzatore è disponibile solo su Linux",
       "Swap": "Swap",
       "SWAP": "SWAP",
       "No swap": "Nessuno swap",
@@ -7774,6 +7818,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "w.discord.dmCount": "MD {n}"
     },
     "catalog": {
+      "Equalizer": "Equalizador",
+      "Allow turning the equalizer on and changing it from the phone": "Permitir ligar e alterar o equalizador a partir do telemóvel",
+      "Ten-band equalizer for everything this computer plays (Linux with PipeWire).": "Equalizador de dez bandas para tudo o que este computador reproduz (Linux com PipeWire).",
       "Swap": "Swap",
       "Swap used": "Swap usado",
       "1": "1",
@@ -8529,6 +8576,14 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Hide when there are no recent pings (the widgets next to it take its place)": "Ocultar quando não houver avisos recentes (os widgets vizinhos ocupam o seu lugar)"
     },
     "panel": {
+      "Equalizer": "Equalizador",
+      "Equalizer on": "Equalizador ligado",
+      "{name} Hz": "{name} Hz",
+      "Equalizer off": "Equalizador desligado",
+      "Turn on": "Ligar",
+      "Turn off": "Desligar",
+      "The equalizer needs PipeWire (pipewire, pw-cli, pw-dump and pactl)": "O equalizador precisa do PipeWire (pipewire, pw-cli, pw-dump e pactl)",
+      "The equalizer is available on Linux only": "O equalizador só está disponível no Linux",
       "Swap": "Swap",
       "SWAP": "SWAP",
       "No swap": "Sem swap",
@@ -9093,6 +9148,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.js.keepTwoRotation": "Mantenha pelo menos duas páginas na rotação"
     },
     "catalog": {
+      "Equalizer": "Equalizador",
+      "Allow turning the equalizer on and changing it from the phone": "Permitir ligar e alterar o equalizador pelo celular",
+      "Ten-band equalizer for everything this computer plays (Linux with PipeWire).": "Equalizador de dez bandas para tudo o que este computador reproduz (Linux com PipeWire).",
       "Swap": "Swap",
       "Swap used": "Swap usado",
       "1": "1",
@@ -9122,6 +9180,14 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Hide when there are no recent pings (the widgets next to it take its place)": "Ocultar quando não houver avisos recentes (os widgets vizinhos ocupam o lugar)"
     },
     "panel": {
+      "Equalizer": "Equalizador",
+      "Equalizer on": "Equalizador ligado",
+      "{name} Hz": "{name} Hz",
+      "Equalizer off": "Equalizador desligado",
+      "Turn on": "Ligar",
+      "Turn off": "Desligar",
+      "The equalizer needs PipeWire (pipewire, pw-cli, pw-dump and pactl)": "O equalizador precisa do PipeWire (pipewire, pw-cli, pw-dump e pactl)",
+      "The equalizer is available on Linux only": "O equalizador só está disponível no Linux",
       "Swap": "Swap",
       "SWAP": "SWAP",
       "No swap": "Sem swap",
@@ -9835,6 +9901,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "w.discord.dmCount": "PB {n}"
     },
     "catalog": {
+      "Equalizer": "Equalizer",
+      "Allow turning the equalizer on and changing it from the phone": "Toestaan de equalizer vanaf de telefoon in te schakelen en te wijzigen",
+      "Ten-band equalizer for everything this computer plays (Linux with PipeWire).": "Tienbands-equalizer voor alles wat deze computer afspeelt (Linux met PipeWire).",
       "Swap": "Swap",
       "Swap used": "Swap gebruikt",
       "1": "1",
@@ -10590,6 +10659,14 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Hide when there are no recent pings (the widgets next to it take its place)": "Verbergen als er geen recente meldingen zijn (aangrenzende widgets nemen de ruimte in)"
     },
     "panel": {
+      "Equalizer": "Equalizer",
+      "Equalizer on": "Equalizer aan",
+      "{name} Hz": "{name} Hz",
+      "Equalizer off": "Equalizer uit",
+      "Turn on": "Inschakelen",
+      "Turn off": "Uitschakelen",
+      "The equalizer needs PipeWire (pipewire, pw-cli, pw-dump and pactl)": "De equalizer heeft PipeWire nodig (pipewire, pw-cli, pw-dump en pactl)",
+      "The equalizer is available on Linux only": "De equalizer is alleen beschikbaar op Linux",
       "Swap": "Swap",
       "SWAP": "SWAP",
       "No swap": "Geen swap",
@@ -11621,6 +11698,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "w.discord.dmCount": "PW {n}"
     },
     "catalog": {
+      "Equalizer": "Korektor graficzny",
+      "Allow turning the equalizer on and changing it from the phone": "Zezwalaj na włączanie i zmianę korektora z telefonu",
+      "Ten-band equalizer for everything this computer plays (Linux with PipeWire).": "Dziesięciopasmowy korektor graficzny dla wszystkiego, co odtwarza ten komputer (Linux z PipeWire).",
       "Swap": "Swap",
       "Swap used": "Swap zajęty",
       "1": "1",
@@ -12376,6 +12456,14 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Hide when there are no recent pings (the widgets next to it take its place)": "Ukryj, gdy nie ma ostatnich powiadomień (sąsiednie widżety zajmą jego miejsce)"
     },
     "panel": {
+      "Equalizer": "Korektor graficzny",
+      "Equalizer on": "Korektor włączony",
+      "{name} Hz": "{name} Hz",
+      "Equalizer off": "Korektor wyłączony",
+      "Turn on": "Włącz",
+      "Turn off": "Wyłącz",
+      "The equalizer needs PipeWire (pipewire, pw-cli, pw-dump and pactl)": "Korektor wymaga PipeWire (pipewire, pw-cli, pw-dump i pactl)",
+      "The equalizer is available on Linux only": "Korektor jest dostępny tylko w systemie Linux",
       "Swap": "Swap",
       "SWAP": "SWAP",
       "No swap": "Brak swapa",
@@ -13407,6 +13495,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "w.discord.dmCount": "ЛС {n}"
     },
     "catalog": {
+      "Equalizer": "Эквалайзер",
+      "Allow turning the equalizer on and changing it from the phone": "Разрешить включать и менять эквалайзер с телефона",
+      "Ten-band equalizer for everything this computer plays (Linux with PipeWire).": "Десятиполосный эквалайзер для всего, что воспроизводит этот компьютер (Linux с PipeWire).",
       "Swap": "Swap",
       "Swap used": "Использовано swap",
       "1": "1",
@@ -14259,6 +14350,14 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Hide when there are no recent pings (the widgets next to it take its place)": "Скрывать, когда нет недавних уведомлений (соседние виджеты займут его место)"
     },
     "panel": {
+      "Equalizer": "Эквалайзер",
+      "Equalizer on": "Эквалайзер включён",
+      "{name} Hz": "{name} Hz",
+      "Equalizer off": "Эквалайзер выключен",
+      "Turn on": "Включить",
+      "Turn off": "Выключить",
+      "The equalizer needs PipeWire (pipewire, pw-cli, pw-dump and pactl)": "Эквалайзеру нужен PipeWire (pipewire, pw-cli, pw-dump и pactl)",
+      "The equalizer is available on Linux only": "Эквалайзер доступен только в Linux",
       "Swap": "Swap",
       "SWAP": "SWAP",
       "No swap": "Нет swap",
@@ -14836,6 +14935,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "w.discord.dmCount": "Μήν. {n}"
     },
     "catalog": {
+      "Equalizer": "Ισοσταθμιστής",
+      "Allow turning the equalizer on and changing it from the phone": "Να επιτρέπεται η ενεργοποίηση και η αλλαγή του ισοσταθμιστή από το τηλέφωνο",
+      "Ten-band equalizer for everything this computer plays (Linux with PipeWire).": "Ισοσταθμιστής δέκα ζωνών για ό,τι αναπαράγει αυτός ο υπολογιστής (Linux με PipeWire).",
       "Swap": "Swap",
       "Swap used": "Swap σε χρήση",
       "1": "1",
@@ -14868,6 +14970,14 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Hide when there are no recent pings (the widgets next to it take its place)": "Απόκρυψη όταν δεν υπάρχουν πρόσφατες ειδοποιήσεις (τα διπλανά γραφικά παίρνουν τη θέση της)"
     },
     "panel": {
+      "Equalizer": "Ισοσταθμιστής",
+      "Equalizer on": "Ισοσταθμιστής ενεργός",
+      "{name} Hz": "{name} Hz",
+      "Equalizer off": "Ισοσταθμιστής ανενεργός",
+      "Turn on": "Ενεργοποίηση",
+      "Turn off": "Απενεργοποίηση",
+      "The equalizer needs PipeWire (pipewire, pw-cli, pw-dump and pactl)": "Ο ισοσταθμιστής χρειάζεται το PipeWire (pipewire, pw-cli, pw-dump και pactl)",
+      "The equalizer is available on Linux only": "Ο ισοσταθμιστής είναι διαθέσιμος μόνο σε Linux",
       "Swap": "Swap",
       "SWAP": "SWAP",
       "No swap": "Χωρίς swap",
@@ -15422,6 +15532,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "w.discord.dmCount": "TN {n}"
     },
     "catalog": {
+      "Equalizer": "Bộ cân bằng âm thanh",
+      "Allow turning the equalizer on and changing it from the phone": "Cho phép bật và thay đổi bộ cân bằng từ điện thoại",
+      "Ten-band equalizer for everything this computer plays (Linux with PipeWire).": "Bộ cân bằng âm thanh mười băng tần cho mọi âm thanh máy tính này phát (Linux với PipeWire).",
       "Swap": "Swap",
       "Swap used": "Swap đã dùng",
       "1": "1",
@@ -15454,6 +15567,14 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Hide when there are no recent pings (the widgets next to it take its place)": "Ẩn khi không có thông báo gần đây (các widget bên cạnh sẽ lấp chỗ trống)"
     },
     "panel": {
+      "Equalizer": "Bộ cân bằng âm thanh",
+      "Equalizer on": "Bộ cân bằng đang bật",
+      "{name} Hz": "{name} Hz",
+      "Equalizer off": "Bộ cân bằng đang tắt",
+      "Turn on": "Bật",
+      "Turn off": "Tắt",
+      "The equalizer needs PipeWire (pipewire, pw-cli, pw-dump and pactl)": "Bộ cân bằng cần PipeWire (pipewire, pw-cli, pw-dump và pactl)",
+      "The equalizer is available on Linux only": "Bộ cân bằng chỉ có trên Linux",
       "Swap": "Swap",
       "SWAP": "SWAP",
       "No swap": "Không có swap",
@@ -16530,6 +16651,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "w.stopListening": "停止收听"
     },
     "catalog": {
+      "Equalizer": "均衡器",
+      "Allow turning the equalizer on and changing it from the phone": "允许从手机开启和调整均衡器",
+      "Ten-band equalizer for everything this computer plays (Linux with PipeWire).": "适用于这台电脑播放的所有声音的十段均衡器（Linux + PipeWire）。",
       "Swap": "交换空间",
       "Swap used": "已用交换空间",
       "1": "1",
@@ -17381,6 +17505,14 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "We": "周三"
     },
     "panel": {
+      "Equalizer": "均衡器",
+      "Equalizer on": "均衡器已开启",
+      "{name} Hz": "{name} Hz",
+      "Equalizer off": "均衡器已关闭",
+      "Turn on": "开启",
+      "Turn off": "关闭",
+      "The equalizer needs PipeWire (pipewire, pw-cli, pw-dump and pactl)": "均衡器需要 PipeWire（pipewire、pw-cli、pw-dump 和 pactl）",
+      "The equalizer is available on Linux only": "均衡器仅在 Linux 上可用",
       "Swap": "交换空间",
       "SWAP": "交换空间",
       "No swap": "无交换空间",

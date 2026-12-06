@@ -43,6 +43,33 @@ public sealed class ControlDeckCommandTests
         public void Dispose(){Deck.Dispose();Directory.Delete(_directory,true);}
     }
 
+    private static AgentConfig Pages(string widgets, bool enabled = true) => System.Text.Json.JsonSerializer.Deserialize<AgentConfig>(
+        $$"""{"pages":[{"id":"p","enabled":{{(enabled ? "true" : "false")}},"widgets":{{widgets}}}]}""",
+        new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
+
+    [Theory]
+    [InlineData("""[{"type":"equalizer","options":{"control":true}}]""", true, true)]
+    [InlineData("""[{"type":"stack","options":{"widgets":[{"type":"equalizer","options":{"control":true}}]}}]""", true, true)]
+    [InlineData("""[{"type":"equalizer"}]""", true, false)] // the option is off by default
+    [InlineData("""[{"type":"equalizer","options":{"control":false}}]""", true, false)]
+    [InlineData("""[{"type":"equalizer","options":{"control":true}}]""", false, false)] // on a disabled page
+    [InlineData("""[{"type":"device-volume","options":{"control":true}}]""", true, false)]
+    [InlineData("[]", true, false)]
+    public void TheEqualizerNeedsItsWidgetWithTheControlOptionOnAnEnabledPage(string widgets, bool pageEnabled, bool shown) =>
+        Assert.Equal(shown, ControlDeck.EqualizerShown(Pages(widgets, pageEnabled)));
+
+    [Theory]
+    [InlineData("on",null,"")]
+    [InlineData("band",50,"5")]
+    [InlineData("reset",null,"")]
+    public async Task ThePhoneCannotControlTheEqualizerWithoutTheOption(string op,int? value,string id)
+    {
+        // no page holds an Equalizer widget that allows it: the phone can neither start the filter chain nor move a band
+        using var f=new Fixture();
+        var r=await f.Act("equalizer",id,value,op);
+        Assert.False(r.Ok);
+        Assert.Contains("equalizer",r.Error);
+    }
     [Fact]
     public async Task APowerPlanChosenOnThePhoneIsShownActiveAtOnce()
     {

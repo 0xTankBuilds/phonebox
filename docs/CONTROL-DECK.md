@@ -186,3 +186,28 @@ loses its response, the app reports an unknown result rather than retrying a pos
 - Destructive power actions require an explicit hold/confirmation interaction. Device controls use the actual
   selected device identity. Push-to-talk must restore the previous microphone state after release, disconnect or timeout.
 - Live validation must preserve the user's active work and restore temporary audio changes.
+
+## Equalizer (Linux)
+
+The **Equalizer** widget is a ten-band graphic equalizer (31, 62, 125, 250, 500 Hz, 1, 2, 4, 8 and 16 kHz) for everything
+the computer plays. It needs PipeWire with `pw-cli`, `pw-dump` and `pactl` (the package that provides `pactl` is
+`pipewire-pulse` or `pulseaudio-utils`); without them, and on Windows and macOS, the widget says it is unavailable.
+
+- **Turn on** starts a PipeWire filter chain of peaking filters (one octave wide) as an output named "PhoneBox EQ". It
+  plays into the output that was the default and becomes the default, so every application goes through it.
+- **Turn off** makes the previous output the default again and stops the chain. The PhoneBox agent only ever stops
+  the process it started itself.
+- A fader changes its band while the sound plays; it sends once the finger lifts, in half-dB steps within ±12 dB.
+  **Reset** sets every band to 0 dB. The curve and the on/off choice are kept in `equalizer.json` next to `agent.log`,
+  and the agent turns the equalizer on again at start when it was on.
+- Playing into another output later (a Bluetooth headset, say) is not equalized: the chain plays into the output it
+  started with. To move it to another output, turn the equalizer **off** first (that gives the old output back), pick the
+  new output as the default, then turn the equalizer **on** again. Turning it off and on after picking the output would
+  only bring the old output back and capture it again.
+- If the computer cannot say which output is the default, the equalizer does not start rather than risk playing into
+  itself; and if it cannot switch to its own output, the start is undone and reported as failed.
+- The phone only sends a band number and a gain; the agent runs no command the phone supplies.
+- Like the other widgets that control the computer, the phone may turn it on, move a band or **Reset** only while an
+  Equalizer widget on an enabled page has **Allow turning the equalizer on and changing it from the phone** ticked (off by
+  default). Removing or hiding the widget, or unticking the option, takes that control away; turning it off always
+  works, and a restart brings the equalizer back only while such a widget is on a page.

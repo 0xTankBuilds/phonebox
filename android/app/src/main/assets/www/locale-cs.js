@@ -1259,6 +1259,9 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "w.discord.dmCount": "SZ {n}"
     },
     "catalog": {
+      "Equalizer": "Ekvalizér",
+      "Allow turning the equalizer on and changing it from the phone": "Povolit zapínání a změny ekvalizéru z telefonu",
+      "Ten-band equalizer for everything this computer plays (Linux with PipeWire).": "Desetipásmový ekvalizér pro vše, co tento počítač přehrává (Linux s PipeWire).",
       "Swap": "Swap",
       "Swap used": "Využité swap",
       "1": "1",
@@ -2029,6 +2032,14 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Hide when there are no recent pings (the widgets next to it take its place)": "Skrýt, když nejsou žádná nedávná upozornění (sousední widgety zaberou jeho místo)"
     },
     "panel": {
+      "Equalizer": "Ekvalizér",
+      "Equalizer on": "Ekvalizér zapnutý",
+      "{name} Hz": "{name} Hz",
+      "Equalizer off": "Ekvalizér vypnutý",
+      "Turn on": "Zapnout",
+      "Turn off": "Vypnout",
+      "The equalizer needs PipeWire (pipewire, pw-cli, pw-dump and pactl)": "Ekvalizér potřebuje PipeWire (pipewire, pw-cli, pw-dump a pactl)",
+      "The equalizer is available on Linux only": "Ekvalizér je dostupný pouze v Linuxu",
       "Swap": "Swap",
       "SWAP": "SWAP",
       "No swap": "Žádný swap",

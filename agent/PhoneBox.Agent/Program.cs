@@ -215,6 +215,7 @@ Shortcuts.OnLocked = cfgNow =>
 
 ControlDeck.MapState(app);
 ControlDeck.MapLevels(app);
+app.Services.GetRequiredService<ControlDeck>().RestoreEqualizer();
 app.MapPost("/api/controls/command/{kind}", async (string kind, string? id, string? op, int? value, bool? muted,
     string? lease, ControlDeck deck, CancellationToken ct) => Results.Json(await deck.Act(kind, id, op, value, muted, lease, ct)));
 app.MapGet("/api/controls/listen", async (HttpRequest req, HttpResponse response, string? widget, ControlDeck deck, CancellationToken ct) =>

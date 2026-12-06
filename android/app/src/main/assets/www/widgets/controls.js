@@ -43,9 +43,10 @@ export async function deckCommand(kind, values = {}) {
 }
 // the Plex page-gate messages are translated on every path, also when a deck control (a playlist) is refused
 const fail = error => toast(plexText(error?.message) || tp('The computer did not answer'), 'err');
-const button = (label, click, name = label) => {
+// `locked` says whether the button must stay disabled once its request has settled (read then, not when it was pressed)
+const button = (label, click, name = label, locked = () => false) => {
   const b = h('button', 'deck-button', label); b.type = 'button'; b.setAttribute('aria-label', name);
-  b.onclick = async () => { haptic(); b.disabled = true; try { await click(); } catch (e) { fail(e); } finally { b.disabled = false; } };
+  b.onclick = async () => { haptic(); b.disabled = true; try { await click(); } catch (e) { fail(e); } finally { b.disabled = locked(); } };
   return b;
 };
 const selectedPlayer = (data, options) => {
@@ -739,6 +740,57 @@ function listening(box, key) {
   return { render(data) { toggle.disabled = !data.allowListening; if (!data.allowListening) state.textContent = tp('Enable listening in desktop settings'); }, destroy: stop };
 }
 
+// Equalizer: one fader per band (31 Hz to 16 kHz) of the ten-band equalizer the agent runs on this computer's sound
+// server (Linux, PipeWire). Faders move in half-dB steps and send once the finger lifts; the agent keeps the curve.
+function equalizerView(box, options) {
+  const root = h('div', 'deck-eq');
+  const bands = h('div', 'deck-eq-bands');
+  const caption = h('div', 'deck-caption');
+  let enabled = false;
+  // like the other widgets that control the computer, the phone may only change it when the widget's option allows it
+  const allowed = options?.control === true;
+  // a widget that may not control the equalizer can turn it off, but then cannot turn it back on
+  const power = button('', () => deckCommand('equalizer', { op: enabled ? 'off' : 'on' }), undefined, () => !enabled && !allowed);
+  const reset = button(tp('Reset'), () => deckCommand('equalizer', { op: 'reset' }));
+  // turning it off always works, so a widget that may not control it can still turn it off
+  reset.disabled = !allowed;
+  const head = h('div', 'deck-eq-head', caption, power, reset);
+  root.append(head, bands);
+  box.append(root);
+  const text = half => (half > 0 ? '+' : '') + (half / 2).toFixed(1).replace('.0', '');
+  const hz = f => f >= 1000 ? (f / 1000) + 'k' : String(f);
+  // the range counts half dB (up to 24): what a screen reader says is the gain, like the number on screen
+  const spoken = half => text(half) + ' dB';
+  let rows = [], key = '';
+  return data => {
+    const eq = data.equalizer;
+    if (!eq?.available) { rows = []; key = ''; empty(root, eq?.error || tp('The equalizer is available on Linux only')); return; }
+    if (!bands.isConnected) root.replaceChildren(head, bands);
+    const shape = eq.freqs.join(',');
+    if (shape !== key) {
+      key = shape;
+      const limit = Math.round(eq.limit * 2);
+      rows = eq.freqs.map((f, band) => {
+        const s = slider(tpv('{name} Hz', { name: f }), half => deckCommand('equalizer', { op: 'band', id: band, value: half * 5 }), limit);
+        s.input.min = -limit; s.input.max = limit; s.input.step = 1;
+        s.input.disabled = !allowed;
+        const show = () => { s.number.textContent = text(+s.input.value); s.input.setAttribute('aria-valuetext', spoken(+s.input.value)); };
+        s.input.addEventListener('input', show);
+        const set = s.set; s.set = half => { set(half); show(); };
+        const el = h('div', 'deck-eq-band', s.number, s.input, h('div', 'deck-eq-hz', hz(f)));
+        return { s, el };
+      });
+      bands.replaceChildren(...rows.map(r => r.el));
+    }
+    enabled = eq.enabled;
+    caption.textContent = enabled ? tp('Equalizer on') : tp('Equalizer off');
+    power.textContent = enabled ? tp('Turn off') : tp('Turn on');
+    power.disabled = !enabled && !allowed;
+    power.setAttribute('aria-pressed', String(enabled));
+    rows.forEach((r, i) => r.s.set(Math.round(eq.gains[i] * 2)));
+  };
+}
+
 export function registerDeckWidget(type, title, mode = type) {
   W[type] = {
     needs: ['tick'],
@@ -750,6 +802,7 @@ export function registerDeckWidget(type, title, mode = type) {
       if (meterView) meterViews.add(meterView);
       let render = null, component = null, alive = true, loading = false;
       if (['apps', 'app', 'mic', 'output', 'balance', 'meter'].includes(mode)) render = audioView(box, o, mode);
+      else if (mode === 'equalizer') render = equalizerView(box, o);
       else if(mode === 'external-mixer')render=mixerView(box,o);
       else if (mode === 'inputs' || mode === 'outputs') render = chooser(box, o, mode === 'inputs' ? 'input' : 'output');
       else if (mode === 'sources' || mode === 'plans') render = chooser(box, o, mode === 'sources' ? 'media' : 'plans');
@@ -813,6 +866,7 @@ export function registerDeckWidget(type, title, mode = type) {
 for (const [type, title, mode] of [
   ['audio-mixer', 'Application mixer', 'apps'], ['app-volume', 'Application volume', 'app'],
   ['device-volume', 'Device volume', 'output'], ['audio-balance', 'Channel balance', 'balance'], ['audio-meter', 'Audio levels', 'meter'],
+  ['equalizer', 'Equalizer', 'equalizer'],
   ['panic-mute', 'Emergency mute', 'panic'], ['mics-camera-off', 'Mics off, camera off', 'mics-camera-off'], ['microphone', 'Microphone', 'mic'], ['audio-inputs', 'Microphone selection', 'inputs'],
   ['audio-outputs', 'Output selection', 'outputs'], ['push-to-talk', 'Push to talk', 'ptt'], ['audio-profiles', 'Audio profiles', 'profiles'],
   ['audio-ducking', 'Audio ducking', 'duck'], ['media-sources', 'Media sources', 'sources'], ['media-remote', 'Media remote', 'remote'],
