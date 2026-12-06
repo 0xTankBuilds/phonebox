@@ -1582,6 +1582,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Language (e.g. en-US; blank = the phone's)": "Bahasa (misalnya en-US; kosong = telepon)",
       "Launch configured applications and projects.": "Lancarkan aplikasi dan proyek yang telah dikonfigurasi.",
       "Layout": "Tata Letak",
+      "Classic": "Klasik",
+      "Big": "Besar",
       "Left side": "Kiri",
       "Light up for": "Menyalakan untuk",
       "Light vibration": "Getaran cahaya",

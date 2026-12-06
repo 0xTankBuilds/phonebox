@@ -893,6 +893,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Language (e.g. en-US; blank = the phone's)": "Dil (örneğin en-US; boş = telefonun)",
       "Launch configured applications and projects.": "Yapıştırılmış uygulamaları ve projeleri başlat.",
       "Layout": "Düzenleme",
+      "Classic": "Klasik",
+      "Big": "Büyük",
       "Left side": "Sol taraf",
       "Light up for": "Işıklar için",
       "Light vibration": "Işık titreşimi",

@@ -167,8 +167,22 @@ const WINDOWS_ONLY = {
   balance: () => tp('Balance is only on Windows for now'),
 };
 
+let verticalRangeSupported;
+function supportsVerticalRange() {
+  if (verticalRangeSupported !== undefined) return verticalRangeSupported;
+  // Writing-mode alone can be accepted while a native range input stays horizontal in older WebViews.
+  const range = document.createElement('input');
+  range.type = 'range';
+  verticalRangeSupported = !!window.CSS?.supports
+    && CSS.supports('writing-mode', 'vertical-lr')
+    && ('orient' in range || CSS.supports('appearance', 'slider-vertical')
+      || CSS.supports('-webkit-appearance', 'slider-vertical'));
+  return verticalRangeSupported;
+}
+
 function audioView(box, options, mode) {
-  const root = h('div', `deck-list ${options.layout === 'vertical' ? 'deck-vertical' : ''}`);
+  const bigMic = mode === 'mic' && options.layout === 'big';
+  const root = h('div', `deck-list ${options.layout === 'vertical' ? 'deck-vertical' : ''}${bigMic ? ' deck-mic-big-list' : ''}`);
   box.append(root);
   const rows = new Map();
   return data => {
@@ -188,8 +202,8 @@ function audioView(box, options, mode) {
     const nodes = items.map(item => {
       let row = rows.get(item.id);
       if (!row) {
-        const el = h('div', 'deck-channel');
-        const name = h('div', 'deck-channel-name', item.name);
+        const el = h('div', bigMic ? 'deck-mic-big-content' : 'deck-channel');
+        const name = bigMic ? null : h('div', 'deck-channel-name', item.name);
         const signal = meter(item.peak, options.meterStyle === 'vertical');
         if (options.meterStyle === 'vertical') el.classList.add('deck-vmeter');
         if (options.meterStyle === 'vertical' && mode === 'meter') el.classList.add('deck-vmeter-alone');
@@ -197,19 +211,25 @@ function audioView(box, options, mode) {
         signal.dataset.level = (kind === 'session' ? 's:' : 'd:') + item.id; // the id /controls/levels answers with
         const controls = slider(tpv('{name} volume', { name: item.name }), value => deckCommand(kind, { id: item.id, value }));
         const mute = button('', () => deckCommand(kind, { id: item.id, muted: !row.item.muted }), 'Mute ' + item.name);
-        mute.classList.add('deck-mute');
+        mute.classList.add(bigMic ? 'deck-mic-big-mute' : 'deck-mute');
         const balance = [];
-        el.append(name, signal);
+        if (bigMic) {
+          controls.input.classList.add('deck-mic-big-slider');
+          const fader = h('div', 'deck-mic-big-fader', controls.input, controls.number);
+          el.append(h('div', 'deck-mic-big-controls', fader, mute), signal);
+        } else {
+          el.append(name, signal);
+        }
         if (mode === 'balance') {
           const left = slider(tp('Left channel'), value => deckCommand('device', { id: item.id, op: 'left', value }));
           const right = slider(tp('Right channel'), value => deckCommand('device', { id: item.id, op: 'right', value }));
           left.set(item.volume); right.set(item.volume);
           balance.push(left, right);
           el.append(h('label', '', 'L', left.input, left.number), h('label', '', 'R', right.input, right.number));
-        } else if (mode !== 'meter') el.append(controls.input, h('div', 'deck-channel-foot', controls.number, mute));
+        } else if (!bigMic && mode !== 'meter') el.append(controls.input, h('div', 'deck-channel-foot', controls.number, mute));
         row = { el, name, signal, controls, mute, item, balance }; rows.set(item.id, row);
       }
-      row.item = item; row.name.textContent = item.name;
+      row.item = item; if (row.name) row.name.textContent = item.name;
       row.controls.set(item.volume);
       const muteAction = item.muted ? t('w.unmute') : t('w.mute');
       row.mute.replaceChildren(icon(item.muted ? 'volume-x' : 'volume-2'));
@@ -794,14 +814,22 @@ function equalizerView(box, options) {
 export function registerDeckWidget(type, title, mode = type) {
   W[type] = {
     needs: ['tick'],
-    create(box, { o, page, w }) {
+    create(box, { o, page, w, at }) {
       box.classList.add('control-deck');
       const heading = h('div', 'w-title', o.title || en(title));
       box.append(heading);
       const meterView = METER_TYPES.has(type) ? { box, page } : null;
       if (meterView) meterViews.add(meterView);
+      const bigMicRequested = mode === 'mic' && o.layout === 'big';
+      const bigMic = bigMicRequested && supportsVerticalRange();
+      const audioOptions = bigMicRequested && !bigMic ? { ...o, layout: 'classic' } : o;
+      if (bigMic) {
+        box.classList.add('deck-mic-big');
+        if (at.w === 2 && at.h === 2) box.classList.add('deck-mic-big-no-value');
+        if ((at.w >= 5 && at.h === 2) || (at.w >= 7 && at.h >= 3)) box.classList.add('deck-mic-big-value-left');
+      }
       let render = null, component = null, alive = true, loading = false;
-      if (['apps', 'app', 'mic', 'output', 'balance', 'meter'].includes(mode)) render = audioView(box, o, mode);
+      if (['apps', 'app', 'mic', 'output', 'balance', 'meter'].includes(mode)) render = audioView(box, audioOptions, mode);
       else if (mode === 'equalizer') render = equalizerView(box, o);
       else if(mode === 'external-mixer')render=mixerView(box,o);
       else if (mode === 'inputs' || mode === 'outputs') render = chooser(box, o, mode === 'inputs' ? 'input' : 'output');

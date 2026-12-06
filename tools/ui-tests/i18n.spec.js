@@ -140,6 +140,17 @@ test('every translated key is really translated, and the rest fall back to Engli
   expect(result.translated).toBe('Thêm widget');
 });
 
+test('microphone layouts are translated in every language', async ({ page }) => {
+  await page.goto('/panel/');
+  const gaps = await page.evaluate(() => {
+    const { LANGUAGES, CATALOG } = window.PhoneBoxI18n;
+    return LANGUAGES.filter(({ code }) => code !== 'en').flatMap(({ code }) =>
+      ['Layout', 'Classic', 'Big'].filter(label => !CATALOG[code]?.[label] || (label !== 'Layout' && CATALOG[code][label] === label))
+        .map(label => `${code}:${label}`));
+  });
+  expect(gaps).toEqual([]);
+});
+
 // Keep dedicated checks for the two established full dictionaries.
 for (const lang of ['vi', 'pt-BR']) {
 test(`the ${lang} dictionary is complete`, async ({ page }) => {

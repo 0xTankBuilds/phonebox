@@ -1582,6 +1582,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Language (e.g. en-US; blank = the phone's)": "언어 (예: en-US; 비어 있음 = 전화의)",
       "Launch configured applications and projects.": "구성된 애플리케이션 및 프로젝트를 시작합니다.",
       "Layout": "레이아웃",
+      "Classic": "클래식",
+      "Big": "대형",
       "Left side": "왼쪽",
       "Light up for": "빛을 켜라",
       "Light vibration": "빛 진동",

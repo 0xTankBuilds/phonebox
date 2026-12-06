@@ -1566,6 +1566,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Language (e.g. en-US; blank = the phone's)": "Limbă (de ex. en-US; gol = cea a telefonului)",
       "Launch configured applications and projects.": "Lansează aplicațiile și proiectele configurate.",
       "Layout": "Aspect",
+      "Classic": "Clasic",
+      "Big": "Mare",
       "Left side": "Partea stângă",
       "Light up for": "Aprinde timp de",
       "Light vibration": "Vibrație ușoară",

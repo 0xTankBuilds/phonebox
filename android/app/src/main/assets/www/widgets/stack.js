@@ -93,6 +93,7 @@ W.stack = {
         w: subW,
         o: subW.options,
         box: subBox,
+        at: ctx.at,
       };
 
       let inst = {};

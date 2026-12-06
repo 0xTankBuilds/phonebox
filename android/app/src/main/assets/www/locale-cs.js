@@ -1582,6 +1582,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Language (e.g. en-US; blank = the phone's)": "Jazyk (např. en-US; prázdné = telefonní)",
       "Launch configured applications and projects.": "Spuštění nakonfigurovaných aplikací a projektů.",
       "Layout": "Layout",
+      "Classic": "Klasický",
+      "Big": "Velký",
       "Left side": "Levá strana",
       "Light up for": "Rozsvítí se pro",
       "Light vibration": "Světelná vibrace",

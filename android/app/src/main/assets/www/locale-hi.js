@@ -1582,6 +1582,8 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "Language (e.g. en-US; blank = the phone's)": "भाषा (उदा. en-US; रिक्त = फोन का)",
       "Launch configured applications and projects.": "कॉन्फ़िगर किए अनुप्रयोग तथा परियोजनाएँ प्रारंभ करें.",
       "Layout": "खाका",
+      "Classic": "क्लासिक",
+      "Big": "बड़ा",
       "Left side": "बायाँ किनारा",
       "Light up for": "के लिए प्रज्वलित करें",
       "Light vibration": "प्रकाश कम्पन",

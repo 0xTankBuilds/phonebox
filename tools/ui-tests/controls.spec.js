@@ -1,14 +1,44 @@
 const { test, expect } = require('@playwright/test');
 
-async function show(page, type, options = {}, { w = 12, h = 6, widgets = [] } = {}) {
+async function show(page, type, options = {}, { w = 12, h = 6, x = 0, y = 0, widgets = [] } = {}) {
   await page.goto('/panel/style.css');
-  await page.evaluate(({ type, options, w, h, widgets }) => {
+  await page.evaluate(({ type, options, w, h, x, y, widgets }) => {
     localStorage.clear();
     localStorage.setItem('pb-demo-config', JSON.stringify({ night: { enabled: false }, shortcuts: [],
-      pages: [{ id: 'controls', title: 'Controls', widgets: [{ id: 'control', type, x: 0, y: 0, w, h, options }, ...widgets] }] }));
-  }, { type, options, w, h, widgets });
+      pages: [{ id: 'controls', title: 'Controls', widgets: [{ id: 'control', type, x, y, w, h, options }, ...widgets] }] }));
+  }, { type, options, w, h, x, y, widgets });
   await page.goto('/panel/');
   await expect(page.locator('body')).not.toHaveClass(/night/);
+}
+
+async function verticalSliderCenters(page, slider) {
+  const image = (await slider.screenshot()).toString('base64');
+  return page.evaluate(async base64 => {
+    const img = new Image();
+    img.src = 'data:image/png;base64,' + base64;
+    await img.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+    const context = canvas.getContext('2d');
+    context.drawImage(img, 0, 0);
+    const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+    const trackCenters = [], thumbCenters = [];
+    for (let y = 0; y < canvas.height; y++) {
+      const xs = [];
+      for (let x = 0; x < canvas.width; x++) {
+        const i = (y * canvas.width + x) * 4;
+        if (pixels[i] > 210 && pixels[i + 1] > 210 && pixels[i + 2] > 210) xs.push(x);
+      }
+      if (!xs.length) continue;
+      const width = xs[xs.length - 1] - xs[0] + 1;
+      const center = (xs[0] + xs[xs.length - 1]) / 2;
+      if (width >= 4 && width <= 10) trackCenters.push(center);
+      if (width >= 12 && width <= 20) thumbCenters.push(center);
+    }
+    const average = values => values.reduce((sum, value) => sum + value, 0) / values.length;
+    return { track: average(trackCenters), thumb: average(thumbCenters) };
+  }, image);
 }
 
 test('application mixer changes only the chosen session and reports its actual state', async ({ page }) => {
@@ -24,6 +54,166 @@ test('application mixer changes only the chosen session and reports its actual s
   await mute.click();
   await expect(page.getByRole('button', { name: 'Unmute Spotify', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });
+
+for (const layout of ['classic', 'big']) {
+  test(`microphone ${layout} layout mutes and changes gain from the keyboard`, async ({ page }) => {
+    const options = layout === 'big' ? { layout } : {};
+    await show(page, 'microphone', options, { w: 2, h: 3 });
+    const widget = page.locator('.control-deck');
+    const slider = page.getByRole('slider', { name: 'Desk microphone volume', exact: true });
+    const mute = page.getByRole('button', { name: 'Unmute Desk microphone', exact: true });
+    await expect(slider).toHaveValue('75');
+    await expect(mute).toHaveAttribute('aria-pressed', 'true');
+
+    if (layout === 'big') {
+      await expect(widget).toHaveClass(/deck-mic-big/);
+      await expect(widget.locator('.deck-channel')).toHaveCount(0);
+      await expect(slider).toHaveClass(/deck-mic-big-slider/);
+      expect(await slider.evaluate(el => getComputedStyle(el).writingMode)).toBe('vertical-lr');
+      expect(await widget.locator('.deck-mic-big-fader').evaluate(el => el.children[1].tagName)).toBe('OUTPUT');
+      expect(await widget.getByRole('button').evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThan(100);
+      const muteSurface = await mute.evaluate(el => {
+        const button = el.getBoundingClientRect(), icon = el.querySelector('svg').getBoundingClientRect();
+        const style = getComputedStyle(el);
+        return {
+          background: style.backgroundColor,
+          borderWidth: style.borderWidth,
+          iconWidth: icon.width,
+          iconHeight: icon.height,
+          iconFits: icon.width <= button.width && icon.height <= button.height
+            && icon.left >= button.left && icon.right <= button.right
+            && icon.top >= button.top && icon.bottom <= button.bottom,
+        };
+      });
+      expect(muteSurface.background).toBe('rgba(0, 0, 0, 0)');
+      expect(muteSurface.borderWidth).toBe('1px');
+      expect(muteSurface.iconFits).toBe(true);
+      expect(muteSurface.iconWidth).toBe(20);
+      expect(muteSurface.iconHeight).toBe(20);
+      await page.screenshot({ path: '../../.temp_files/microphone-big.png' });
+      await page.evaluate(() => { document.documentElement.dir = 'rtl'; });
+      expect(await slider.evaluate(el => getComputedStyle(el).direction)).toBe('rtl');
+      const bounds = await widget.evaluate(el => {
+        const outer = el.getBoundingClientRect();
+        return [...el.querySelectorAll('.deck-mic-big-slider, .deck-mic-big-mute')].map(control => {
+          const rect = control.getBoundingClientRect();
+          return rect.left >= outer.left && rect.right <= outer.right;
+        });
+      });
+      expect(bounds).toEqual([true, true]);
+      await page.evaluate(() => { document.documentElement.dir = 'ltr'; });
+    } else {
+      await expect(widget).not.toHaveClass(/deck-mic-big/);
+      await expect(widget.locator('.deck-channel')).toHaveCount(1);
+      await page.screenshot({ path: '../../.temp_files/microphone-classic.png' });
+    }
+
+    await mute.click();
+    await expect(page.getByRole('button', { name: 'Mute Desk microphone', exact: true })).toHaveAttribute('aria-pressed', 'false');
+    await slider.focus();
+    await slider.press('ArrowUp');
+    await expect(slider).toHaveValue('76');
+    await expect.poll(() => page.evaluate(async () =>
+      (await (await fetch('/agent/api/controls/state')).json()).audio.devices.find(d => d.id === 'mic').volume)).toBe(76);
+    await slider.evaluate(el => {
+      el.value = '55';
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(await page.evaluate(async () =>
+      (await (await fetch('/agent/api/controls/state')).json()).audio.devices.find(d => d.id === 'mic').volume)).toBe(76);
+    await slider.dispatchEvent('change');
+    await expect.poll(() => page.evaluate(async () =>
+      (await (await fetch('/agent/api/controls/state')).json()).audio.devices.find(d => d.id === 'mic').volume)).toBe(55);
+    expect(await widget.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  });
+}
+
+test('big microphone uses resolved grid dimensions when its saved size is clipped', async ({ page }) => {
+  await show(page, 'microphone', { layout: 'big' }, { w: 8, h: 2, x: 10 });
+  const widget = page.locator('.control-deck');
+  await expect(widget).toHaveClass(/deck-mic-big-no-value/);
+  await expect(widget).not.toHaveClass(/deck-mic-big-value-left/);
+});
+
+test('big microphone renders inside a Smart Stack', async ({ page }) => {
+  await show(page, 'stack', { widgets: [{ type: 'microphone', options: { layout: 'big' } }] });
+  const widget = page.locator('.stack-item.active .control-deck');
+  await expect(widget).toHaveClass(/deck-mic-big/);
+  await expect(widget.locator('.deck-mic-big-slider')).toBeVisible();
+  await expect(page.locator('.stack-item.active .empty')).toHaveCount(0);
+});
+
+test('big microphone falls back to classic when vertical range orientation is unavailable', async ({ page }) => {
+  await page.addInitScript(() => {
+    const supports = CSS.supports.bind(CSS);
+    Object.defineProperty(CSS, 'supports', {
+      configurable: true,
+      value: (property, value) => (property === 'appearance' || property === '-webkit-appearance')
+        && value === 'slider-vertical' ? false : supports(property, value),
+    });
+  });
+  await show(page, 'microphone', { layout: 'big' }, { w: 2, h: 3 });
+  const widget = page.locator('.control-deck');
+  await expect(widget).not.toHaveClass(/deck-mic-big/);
+  await expect(widget.locator('.deck-channel')).toHaveCount(1);
+});
+
+for (const { label, viewport, w, h, valuePosition } of [
+  { label: 'minimum 2x2', viewport: { width: 780, height: 360 }, w: 2, h: 2, valuePosition: 'hidden' },
+  { label: 'short 5x2', viewport: { width: 780, height: 360 }, w: 5, h: 2, valuePosition: 'left' },
+  { label: 'target 2x3', viewport: { width: 780, height: 360 }, w: 2, h: 3, valuePosition: 'below' },
+  { label: 'medium 7x3', viewport: { width: 780, height: 360 }, w: 7, h: 3, valuePosition: 'left' },
+  { label: 'large 8x4', viewport: { width: 780, height: 460 }, w: 8, h: 4, valuePosition: 'left' },
+  { label: 'maximum 12x6', viewport: { width: 780, height: 460 }, w: 12, h: 6, valuePosition: 'left' },
+]) {
+  test(`big microphone layout fits a ${label} widget`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await show(page, 'microphone', { layout: 'big' }, { w, h });
+    const widget = page.locator('.control-deck');
+    const slider = page.getByRole('slider', { name: 'Desk microphone volume', exact: true });
+    const mute = page.getByRole('button', { name: 'Unmute Desk microphone', exact: true });
+    await expect(slider).toBeVisible();
+    await expect(mute).toBeVisible();
+    const centers = await verticalSliderCenters(page, slider);
+    expect(Math.abs(centers.track - centers.thumb)).toBeLessThanOrEqual(1);
+    const bounds = await widget.evaluate(el => {
+      const outer = el.getBoundingClientRect();
+      return [...el.querySelectorAll('.deck-mic-big-slider, .deck-mic-big-mute, .deck-mic-big-mute svg')]
+        .map(control => {
+          const rect = control.getBoundingClientRect();
+          return rect.width > 0 && rect.height > 0 && rect.left >= outer.left
+            && rect.right <= outer.right && rect.top >= outer.top && rect.bottom <= outer.bottom;
+        });
+    });
+    expect(bounds).toEqual([true, true, true]);
+    const faderStyle = await widget.locator('.deck-mic-big-fader').evaluate(el => {
+      const slider = el.querySelector('.deck-mic-big-slider');
+      const sliderRect = slider.getBoundingClientRect();
+      const faderRect = el.getBoundingClientRect();
+      return {
+        direction: getComputedStyle(el).flexDirection,
+        value: getComputedStyle(el.querySelector('.deck-value')),
+        icon: getComputedStyle(el.closest('.deck-mic-big-content').querySelector('.deck-mic-big-mute svg')),
+        sliderWidth: sliderRect.width,
+        sliderCentered: Math.abs((sliderRect.left + sliderRect.right) / 2 - (faderRect.left + faderRect.right) / 2) <= 1,
+      };
+    });
+    expect(faderStyle.direction).toBe(valuePosition === 'left' ? 'row' : 'column');
+    expect(faderStyle.value.display === 'none').toBe(valuePosition === 'hidden');
+    expect(faderStyle.value.order).toBe(valuePosition === 'left' ? '-1' : '0');
+    const valueFontSize = parseFloat(faderStyle.value.fontSize);
+    expect(valueFontSize).toBeGreaterThanOrEqual(12);
+    expect(valueFontSize).toBeLessThanOrEqual(20);
+    expect(valueFontSize > 16).toBe(w >= 7);
+    expect(parseFloat(faderStyle.icon.width)).toBe(20);
+    expect(parseFloat(faderStyle.icon.height)).toBe(20);
+    expect(faderStyle.sliderWidth).toBe(32);
+    if (valuePosition !== 'left') expect(faderStyle.sliderCentered).toBe(true);
+    const buttonStyle = await mute.evaluate(el => getComputedStyle(el));
+    expect(buttonStyle.borderTopWidth).toBe('1px');
+    expect(buttonStyle.backgroundColor).toBe('rgba(0, 0, 0, 0)');
+  });
+}
 
 test('output selection follows the authoritative default device', async ({ page }) => {
   await show(page, 'audio-outputs');
