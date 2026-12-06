@@ -299,6 +299,8 @@ phone; it gets their data through `window.phonebox`: `phonebox.on('state' | 'pus
 calls `fn` with each update (and `phonebox.data` holds the latest), `phonebox.goto('page')` switches the page,
 `phonebox.run('shortcut-id')` runs a shortcut, and `phonebox.run('shortcut-id', 37)` sends it a number, for a key
 that takes one ([Numbers for a shortcut](#numbers-for-a-shortcut)).
+[WATCH-NOTIFICATIONS.md](WATCH-NOTIFICATIONS.md) has a ready-made example: notifications shown full screen like on a
+smartwatch, from a pushed value.
 
 ### Numbers for a shortcut
 
