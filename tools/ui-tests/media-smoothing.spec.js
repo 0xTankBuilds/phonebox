@@ -99,3 +99,26 @@ test('Now Playing widget renders time scaled by playback rate between agent samp
   await page.evaluate(async () => (await import('/panel/main.js')).emit('fast'));
   await expect(page.locator('.w-media .m-pos').first()).toHaveText('0:11');
 });
+
+test('pausing updates the Now Playing widget state and snaps its displayed position before the next fast tick', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-01-01T12:00:00Z') });
+  await page.goto('/panel/');
+  await expect(page.locator('.w-media .m-pos').first()).toBeVisible();
+  await page.evaluate(() => window.onAppPause(true));
+  await page.clock.pauseAt(new Date('2026-01-01T12:01:00Z'));
+
+  await page.evaluate(async (m) => {
+    const main = await import('/panel/main.js');
+    main.applyState({ ts: Date.now() + 1e12 + (window.__n = (window.__n || 0) + 1), evSeq: 0, media: m });
+    main.emit('fast');
+  }, track(10000));
+  await expect(page.locator('.w-media').first()).toHaveClass(/playing/);
+  await expect(page.locator('.w-media .m-pos').first()).toHaveText('0:10');
+
+  await page.evaluate(async (m) => {
+    const main = await import('/panel/main.js');
+    main.applyState({ ts: Date.now() + 1e12 + (window.__n = (window.__n || 0) + 1), evSeq: 0, media: m });
+  }, track(15000, { playing: false }));
+  await expect(page.locator('.w-media').first()).not.toHaveClass(/playing/);
+  await expect(page.locator('.w-media .m-pos').first()).toHaveText('0:15');
+});

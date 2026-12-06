@@ -15,8 +15,22 @@ public sealed class AgentConfig
     public string? DeviceSerial { get; set; }
     public string[] IgnoredDeviceSerials { get; set; } = [];
 
-    internal bool UsesUsbDevice(string serial) => (string.IsNullOrEmpty(DeviceSerial) || DeviceSerial == serial)
+    /// <summary>
+    /// Whether the agent sets up and updates the adb device with this serial. A USB phone: when "Phone to use" is empty
+    /// or names it. A device adb reaches over the network (Wi-Fi ADB, #1213) only when "Phone to use" names exactly its
+    /// serial: adb reconnects a paired phone by itself, under a serial other than its USB one, so neither "all phones"
+    /// nor an ignored USB serial may let it in.
+    /// </summary>
+    internal bool UsesUsbDevice(string serial) => (string.IsNullOrEmpty(DeviceSerial) ? !IsNetworkSerial(serial) : DeviceSerial == serial)
         && !IgnoredDeviceSerials.Contains(serial, StringComparer.Ordinal);
+
+    /// <summary>
+    /// An adb serial of a network transport: an address and port (<c>192.168.1.20:41000</c>, <c>[fd00::7]:5555</c>, what
+    /// <c>adb connect</c> gives), another socket spec with a colon (<c>vsock:3:5555</c>), or a service adb found by mDNS
+    /// (<c>adb-R58M12345-AbCdEf._adb-tls-connect._tcp</c>). USB serials have none of these.
+    /// </summary>
+    internal static bool IsNetworkSerial(string serial) =>
+        serial.Contains(':') || serial.EndsWith("._tcp", StringComparison.OrdinalIgnoreCase);
     public string? AdbPath { get; set; }
     public int LibreHardwareMonitorPort { get; set; } = DefaultLibreHardwareMonitorPort;
     /// <summary>
@@ -49,6 +63,8 @@ public sealed class AgentConfig
     public GentleShellConfig GentleShell { get; set; } = new();
     /// <summary>Antigravity chats on the AI sessions widget (off by default).</summary>
     public AntigravityConfig Antigravity { get; set; } = new();
+    /// <summary>Mistral Vibe sessions on the AI sessions widget (off by default).</summary>
+    public VibeConfig Vibe { get; set; } = new();
     /// <summary>Usage stats of the local llama-swap LLM router; off until its address is entered.</summary>
     [JsonConverter(typeof(LlamaSwapSectionJsonConverter))]
     public LlamaSwapConfig LlamaSwap { get; set; } = new();
@@ -59,7 +75,7 @@ public sealed class AgentConfig
     public List<Shortcut> Shortcuts { get; set; } = [];
     public List<RuleConfig> Rules { get; set; } = [];
     public ChargeConfig Charge { get; set; } = new();
-    /// <summary>Per-phone settings when several phones use this agent: a name and which pages each one shows.</summary>
+    /// <summary>Per-phone settings when several phones use this agent: name, pages, home page, and screen-protection overrides.</summary>
     public List<PhoneConfig> Phones { get; set; } = [];
     /// <summary>iCalendar feeds for the Agenda widget; the URLs are secrets and never go to the phone.</summary>
     public List<CalendarSource> Calendars { get; set; } = [];
@@ -81,19 +97,28 @@ public sealed class AgentConfig
     public SteamConfig Steam { get; set; } = new();
     /// <summary>Slack unread mentions and direct messages (the user token is write-only and stays on this computer).</summary>
     public SlackConfig Slack { get; set; } = new();
+    /// <summary>Ollama Cloud quotas: the API key is write-only and stays on this computer (OLLAMA_API_KEY is used without one).</summary>
+    public OllamaConfig Ollama { get; set; } = new();
     /// <summary>An MQTT broker the agent connects to (off by default). Like the Home Assistant token, none of it goes to the phone.</summary>
     public MqttConfig Mqtt { get; set; } = new();
     /// <summary>Klipper printers on the local network, read through Moonraker (off by default). The phone gets their names and state, never their addresses or API keys.</summary>
     public KlipperConfig Klipper { get; set; } = new();
     /// <summary>Bambu Lab printers on the local network (off by default). The phone gets their names and reports, never their access codes.</summary>
     public BambuConfig Bambu { get; set; } = new();
+    /// <summary>OctoPrint printers on the local network (off by default). The phone gets their names and state, never their addresses or API keys.</summary>
+    public OctoPrintConfig OctoPrint { get; set; } = new();
+    /// <summary>Websites checked with a plain GET for the Website status widget and the "a website is down" rule (off by default). The phone gets their names and results, never their addresses.</summary>
+    public WebsiteConfig Websites { get; set; } = new();
     /// <summary>The phone's microphone, played into a virtual audio cable (Windows; off by default).</summary>
     public PhoneMicConfig PhoneMic { get; set; } = new();
+
+    private PhoneConfig? PhoneFor(string? deviceId) =>
+        string.IsNullOrWhiteSpace(deviceId) ? null : Phones.FirstOrDefault(p => p.Id == deviceId);
 
     /// <summary>The pages a phone shows: its own selection (Settings › Phones), or all of them.</summary>
     public IEnumerable<PageConfig> PagesFor(string? deviceId)
     {
-        var ids = Phones.FirstOrDefault(p => p.Id == deviceId)?.Pages;
+        var ids = PhoneFor(deviceId)?.Pages;
         if (ids is not { Count: > 0 }) return Pages;
         var chosen = Pages.Where(p => ids.Contains(p.Id)).ToList();
         return chosen.Count > 0 ? chosen : Pages;
@@ -103,7 +128,7 @@ public sealed class AgentConfig
     /// otherwise, so a disabled one falls back to the global home page (the panel drops disabled pages before it looks).</summary>
     public string? HomePageFor(string? deviceId)
     {
-        var home = Phones.FirstOrDefault(p => p.Id == deviceId)?.HomePage;
+        var home = PhoneFor(deviceId)?.HomePage;
         return home is not null && PagesFor(deviceId).Any(p => p.Id == home && p.Enabled) ? home : null;
     }
 
@@ -116,19 +141,25 @@ public sealed class AgentConfig
     /// value loses its last digits as a JavaScript number, and two pictures could then share a cached URL.</param>
     /// <param name="standbyForPhone">Whether an ignored or unselected USB phone should use standby mode.</param>
     /// <param name="bridgeExists">Whether this computer has a phone bridge at all (null uses the platform default).</param>
+    /// <param name="pagePicture">A page's own uploaded picture revision by page id (null without one), sent as text like
+    /// <paramref name="wallpaperRev"/>; asked only for a page whose photo background uses its own picture.</param>
     public object ToPublic(string? deviceId = null, Func<Shortcut, (long? Rev, bool Upload)>? shortcutIcon = null,
-        long? wallpaperRev = null, bool standbyForPhone = false, bool? bridgeExists = null) => new
+        long? wallpaperRev = null, bool standbyForPhone = false, bool? bridgeExists = null,
+        Func<string, long?>? pagePicture = null) => new
     {
         weather = Weather,
         codexBar = CodexBar,
         night = Night,
-        display = Display.ForPhone(standbyForPhone && DeviceSerial is { Length: > 0 } serial && UsesUsbDevice(serial)),
+        display = Display.ForPhone(standbyForPhone && DeviceSerial is { Length: > 0 } serial && UsesUsbDevice(serial), PhoneFor(deviceId)),
         // this device's own home page (Settings › Phones), when it has one among the pages it shows
         homePage = HomePageFor(deviceId),
         wallpaperRev = wallpaperRev?.ToString(System.Globalization.CultureInfo.InvariantCulture),
         pages = PagesFor(deviceId).Select(p => new
         {
             p.Id, p.Title, p.Icon, p.Enabled, p.IdleSec, p.Appearance, p.PhotoBg, p.Upright,
+            // the page's own picture (photo background "A picture for this page"): its revision goes in the address
+            pictureRev = p.PhotoBg is { Enabled: true, Source: PhotoBgConfig.ImageSource } && pagePicture?.Invoke(p.Id) is { } pictureRev
+                ? pictureRev.ToString(System.Globalization.CultureInfo.InvariantCulture) : null,
             widgets = (p.Widgets ?? []).Select(w => new
             {
                 w.Id, w.Type, w.X, w.Y, w.W, w.H, w.Appearance, w.Upright, w.LandscapeHidden,
@@ -155,7 +186,7 @@ public sealed class AgentConfig
         // the settings page has a checkbox of its own for it, and a checkbox drawn from a stale value would lie.
         // ProgressDetail rides too: the row's own step rendering is the phone's choice to draw, but the phone can
         // only draw what it is told (an older agent that sends no field reads as off on the phone).
-        workBuddy = new { WorkBuddy.PhoneApprovals, WorkBuddy.Sessions, WorkBuddy.OnlyWhenAway, WorkBuddy.ShowProgress, WorkBuddy.ShareSessionTitles, ProgressDetail = WorkBuddy.ProgressDetail.ToString().ToLowerInvariant() },
+        workBuddy = new { WorkBuddy.PhoneApprovals, WorkBuddy.Sessions, WorkBuddy.OnlyWhenAway, WorkBuddy.ShowProgress, WorkBuddy.ShareSessionTitles, WorkBuddy.AlwaysCountdownSec, ProgressDetail = WorkBuddy.ProgressDetail.ToString().ToLowerInvariant() },
         // the bridge switches: the phone's Phone bridge screen follows them (nothing here is a secret). "supported" is what the
         // panel's Phone bridge button waits for: on Windows and Linux there is no bridge, and the screen could only say so.
         bridge = new { Bridge.Clipboard, Bridge.Notifications, Bridge.CopyCodes, supported = bridgeExists ?? BridgeConfig.PlatformHasBridge },
@@ -194,6 +225,13 @@ public sealed class AgentConfig
     /// Antigravity.
     /// </summary>
     public bool ShowAntigravityQuota() => ShowProviderQuota("antigravity");
+
+    /// <summary>
+    /// True when an enabled page (including enabled Smart Stack children) shows Ollama quotas: a Quotas or CodexBar
+    /// widget, or a Clock with its status line, whose providers include Ollama, or a Quota ring set to Ollama.
+    /// Ollama is not in the default provider list, so this stays false until someone picks it.
+    /// </summary>
+    public bool ShowOllamaQuota() => ShowProviderQuota("ollama");
 
     private bool ShowProviderQuota(string id) => Widgets(enabledPagesOnly: true)
         .Any(w => w.Type switch
@@ -292,6 +330,9 @@ public sealed class DisplayConfig
     public bool Vibrate { get; set; } = true;
     /// <summary>Show a message when a session finishes. The "needs input" message always shows.</summary>
     public bool FinishToast { get; set; } = true;
+    /// <summary>How long that message stays, in seconds (3-30); 0 keeps it until it is tapped (#1164).</summary>
+    [JsonConverter(typeof(FinishToastSecJsonConverter))]
+    public int FinishToastSec { get; set; } = 3;
     /// <summary>Play a chime when a session finishes.</summary>
     public bool FinishSound { get; set; }
     /// <summary>Play a chime when a permission prompt appears on the phone, at the finish sound's volume.</summary>
@@ -300,6 +341,13 @@ public sealed class DisplayConfig
     /// <summary>Play a chime when a notification arrives, at the finish sound's volume. A notification's own "sound" wins.</summary>
     [JsonConverter(typeof(OptInBoolJsonConverter))]
     public bool NotifySound { get; set; }
+    /// <summary>The tone each of the three sounds plays, one of <see cref="SoundTone.Names"/> (#1210). The defaults are what they played before there was a choice.</summary>
+    [JsonConverter(typeof(LenientStringJsonConverter))]
+    public string FinishTone { get; set; } = SoundTone.Rising;
+    [JsonConverter(typeof(LenientStringJsonConverter))]
+    public string ApprovalTone { get; set; } = SoundTone.Beeps;
+    [JsonConverter(typeof(LenientStringJsonConverter))]
+    public string NotifyTone { get; set; } = SoundTone.Beeps;
     /// <summary>Sound volume (% of the phone's media volume).</summary>
     public int FinishSoundVolume { get; set; } = 70;
     /// <summary>The phone's volume keys switch pages.</summary>
@@ -313,16 +361,23 @@ public sealed class DisplayConfig
     /// <summary>Seconds the computer may be absent before the hold is released. Debounces a host reboot and a
     /// network hiccup; the system's own screen-off timeout is what actually sleeps the display.</summary>
     public int StandbyGraceSec { get; set; } = 30;
-        /// <summary>
+    /// <summary>
     /// The display settings as the phone should see them. Standby only works with a phone named in Settings
     /// (deviceSerial), so without one the phone is told "off": the app must not release its keep-awake hold
-    /// when the agent will not write the matching system setting. The saved value is left alone.
+    /// when the agent will not write the matching system setting. Per-device burn-in overrides (Settings › Phones)
+    /// are applied here as well so mixed setups (for example an OLED phone and an LCD tablet) can differ without
+    /// changing the saved global values.
     /// </summary>
-    public DisplayConfig ForPhone(bool standbyForPhone)
+    public DisplayConfig ForPhone(bool standbyForPhone, PhoneConfig? phone = null)
     {
-        if (Standby == "off" || standbyForPhone) return this;
+        var clearStandby = Standby != "off" && !standbyForPhone;
+        var overrideIdleDim = phone?.IdleDimMin is { } dim && dim != IdleDimMin;
+        var overridePixelShift = phone?.PixelShift is { } shift && shift != PixelShift;
+        if (!clearStandby && !overrideIdleDim && !overridePixelShift) return this;
         var copy = (DisplayConfig)MemberwiseClone();
-        copy.Standby = "off";
+        if (clearStandby) copy.Standby = "off";
+        if (phone?.IdleDimMin is { } d) copy.IdleDimMin = d;
+        if (phone?.PixelShift is { } s) copy.PixelShift = s;
         return copy;
     }
     /// <summary>landscape, portrait or auto (follow the phone). In portrait the widgets are arranged automatically.</summary>
@@ -332,11 +387,14 @@ public sealed class DisplayConfig
     /// page holds more widgets. Off by default: turning it on changes how an arranged tablet looks.
     /// </summary>
     public bool TabletRows { get; set; }
-    /// <summary>default, amoled, midnight, warm, graphite or white.</summary>
+    /// <summary>default, amoled, midnight, warm, graphite, white, instrument or terminal.</summary>
     public string Theme { get; set; } = "default";
     /// <summary>Reduce motion and fast widget refreshes on e-ink displays.</summary>
     [JsonConverter(typeof(OptInBoolJsonConverter))]
     public bool EInk { get; set; }
+    public bool NoShadows { get; set; }
+    /// <summary>Widget surface fill as a percentage of the selected appearance's default opacity.</summary>
+    public int WidgetFill { get; set; } = 100;
     /// <summary>Accent colour (background glow, page dots), e.g. "#2dd4bf".</summary>
     public string Accent { get; set; } = "#2dd4bf";
     /// <summary>Tint the background with the album art's colour while music plays.</summary>
@@ -355,9 +413,13 @@ public sealed class DisplayConfig
     public bool PixelShift { get; set; }
     /// <summary>The page dots and the permission prompt's Allow / Deny buttons at the top, for a panel whose bottom edge is hard to reach.</summary>
     public bool ControlsTop { get; set; }
+    /// <summary>The same controls stacked down an edge instead: left or right (wins over <see cref="ControlsTop"/>), or none.</summary>
+    // a hand-edited number or object reads as "none" instead of stopping the whole file from loading
+    [JsonConverter(typeof(LenientStringJsonConverter))]
+    public string ControlsSide { get; set; } = "none";
     /// <summary>How the panel shows its pages: dots, auto (a bar with each page's icon and name while the dots are used), bar (always, with its own strip of the screen) or hidden (no dots: swipe, and hold an empty spot for all pages).</summary>
     public string PageBar { get; set; } = "dots";
-    /// <summary>Where the page bar goes: bottom (the top with <see cref="ControlsTop"/>), left or right.</summary>
+    /// <summary>Where the page bar goes: bottom (the top with <see cref="ControlsTop"/>, the edge of <see cref="ControlsSide"/>), left or right.</summary>
     public string PageBarSide { get; set; } = "bottom";
     /// <summary>OLED burn-in protection: dim the panel after this many minutes without a touch; 0 = never.</summary>
     public int IdleDimMin { get; set; }
@@ -534,12 +596,37 @@ public sealed class AntigravityConfig
     public bool ShareSessionTitles { get; set; }
 }
 
+public sealed class VibeConfig
+{
+    /// <summary>Show recent Mistral Vibe sessions on the AI sessions widget (off by default).</summary>
+    public bool Sessions { get; set; }
+    /// <summary>Show each Vibe session's title on the phone. The title is the session name from Vibe, so it
+    /// stays off the phone until you turn it on, like Pi's and Antigravity's.</summary>
+    public bool ShareSessionTitles { get; set; }
+    /// <summary>Show Mistral Vibe permission prompts on the phone, answered through Vibe's local app server
+    /// (off by default, Settings › General; no file is written into the Vibe home). Only a JSON true turns it on:
+    /// a hand-edited 0, "no", null or object reads as off instead of failing the whole file.</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
+    public bool PhoneApprovals { get; set; }
+    /// <summary>How long the phone may answer a Vibe prompt before it is left to Vibe's own terminal prompt.
+    /// A value that is not a number reads as 90 instead of failing the whole file.</summary>
+    [JsonConverter(typeof(VibeTimeoutSecJsonConverter))]
+    public int TimeoutSec { get; set; } = 90;
+}
+
 /// <summary>WorkBuddy: permission prompts reuse the Claude Code hook protocol (its own settings file),
 /// sessions come from ~/.workbuddy/sessions. Like Claude's, the hook is installed from Settings.</summary>
 public sealed class WorkBuddyConfig
 {
     /// <summary>Show WorkBuddy permission prompts on the phone (uses the Claude hook protocol).</summary>
     public bool PhoneApprovals { get; set; }
+    /// <summary>Answer WorkBuddy's Elicitation forms on the phone: the question text and the option
+    /// labels go out, the typed answer comes back, and no answer in time leaves the form to
+    /// WorkBuddy's own UI. The hook itself is not installed automatically (its settings entry's
+    /// shape is unknown), so this only matters once the hook is set up by hand. Off until you
+    /// turn it on, like Claude's answerQuestions.</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
+    public bool AnswerElicitations { get; set; }
     /// <summary>Show WorkBuddy's live sessions on the AI sessions widget (off by default: sharing
     /// what you chat about is opt-in, like OpenCode's and Cursor's).</summary>
     public bool Sessions { get; set; }
@@ -550,6 +637,16 @@ public sealed class WorkBuddyConfig
     // config (and so the previous value of this switch) in force
     [JsonConverter(typeof(OptInBoolJsonConverter))]
     public bool ShowProgress { get; set; }
+    /// <summary>Show what WorkBuddy's model calls cost on the phone: today's and this month's
+    /// tokens and credit, plus the busiest models. Read from
+    /// ~/.workbuddy/model-usage-transcripts.json (aggregates only; the per-request
+    /// archive is never touched). Off by default — spending is yours alone, like
+    /// the sessions and the progress above. It needs <see cref="Sessions"/> too: the totals are
+    /// drawn in a WorkBuddy row's details panel, and without rows the file is not read.</summary>
+    // a hand-edited "showUsage": 0 must read as off rather than fail the whole file, which would leave the
+    // previous config (and so the previous value of this switch) in force
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
+    public bool ShowUsage { get; set; }
     /// <summary>Show the text of those two things on the phone: the step running now ("Sum the quarter · 3/7") and
     /// the names of the files the last turn touched. Both are sentences from the chat, so they stay here unless this
     /// is turned on, like Claude's shareSessionTitles. With it off the counts are still shared — "3/7" and
@@ -571,6 +668,16 @@ public sealed class WorkBuddyConfig
     public int TimeoutSec { get; set; } = 90;
     /// <summary>Only use the phone when the PC has been idle for a minute.</summary>
     public bool OnlyWhenAway { get; set; }
+    /// <summary>Offer Always allow on the card of a read-only request, and allow a request the phone allowed always
+    /// before without a card (see WorkBuddyAlways). Off by default: while off, nothing remembered is applied and
+    /// nothing new is remembered. Only a JSON true turns it on: a hand-edited 0, "no", null or object reads as off
+    /// instead of failing the file, which would keep a previous true in force.</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
+    public bool AlwaysAllow { get; set; }
+    /// <summary>Seconds the Always allow button waits before it can be pressed (it is remembered for
+    /// the workspace); 0 arms it at once. A value that is not a number reads as 10 instead of failing the whole file.</summary>
+    [JsonConverter(typeof(AlwaysCountdownSecJsonConverter))]
+    public int AlwaysCountdownSec { get; set; } = 10;
 }
 
 /// <summary>How far a session row itself draws a chat's step list: not at all (the details panel
@@ -641,7 +748,7 @@ public sealed class PageConfig
     public int? IdleSec { get; set; }
     /// <summary>Widgets on a 12-column grid: 6 rows on a phone, more on a tablet (up to <see cref="Catalog.MaxRows"/>).</summary>
     public List<WidgetConfig>? Widgets { get; set; }
-    /// <summary>A dimmed photo behind this page's widgets, using the Photo frame's folder; null = off.</summary>
+    /// <summary>A dimmed photo behind this page's widgets, from the Photo frame's source or the page's own picture; null = off.</summary>
     public PhotoBgConfig? PhotoBg { get; set; }
     /// <summary>
     /// True when the page has its own upright layout, arranged in Settings › Pages › Upright: held upright, each
@@ -659,14 +766,22 @@ public sealed class PageConfig
 }
 
 /// <summary>
-/// A dimmed photo behind one page's widgets, from the Photo frame's folder (Settings › General › Photo frame).
-/// Only what the panel draws goes to the phone: whether it is on and how dark; the folder stays on this computer.
+/// A dimmed photo behind one page's widgets: the Photo frame's pictures (Settings › General › Photo frame), changing
+/// every minute, or one picture uploaded for this page only (<see cref="PagePictures"/>).
+/// Only what the panel draws goes to the phone: whether it is on, which source and how dark; the folder stays on this computer.
 /// </summary>
 public sealed class PhotoBgConfig
 {
+    public const string PhotosSource = "photos";
+    public const string ImageSource = "image";
+
     public bool Enabled { get; set; }
     /// <summary>How dark the photo is, 0–90 % (45 when unset), like the wallpaper's dim.</summary>
     public int Dim { get; set; } = 45;
+    /// <summary>How much the photo is blurred, 0–20 px (none when unset), like the wallpaper's blur.</summary>
+    public int Blur { get; set; }
+    /// <summary>"photos" (the Photo frame's pictures, the default) or "image" (this page's own uploaded picture).</summary>
+    public string Source { get; set; } = PhotosSource;
 }
 
 public sealed class WidgetConfig
@@ -753,7 +868,7 @@ public sealed class RuleConfig
     public bool Sound { get; set; }
 
     public static readonly string[] Triggers = ["session-waiting", "session-busy", "media-playing", "process-running", "app-in-front", "mic-in-use", "camera-in-use", "obs-live", "calendar-event", "calendar-soon",
-        "cpu-above", "cpu-temp-above", "phone-battery-temp-above", "idle", "time", "push", "quota-above", "review-requested", "ci-failed", "battery-low", "ping-high", "always"];
+        "cpu-above", "cpu-temp-above", "phone-battery-temp-above", "idle", "time", "push", "quota-above", "review-requested", "ci-failed", "battery-low", "ping-high", "website-down", "always"];
     public static readonly string[] Actions = ["goto", "notify", "push", "shortcut", "night"];
 }
 
@@ -860,6 +975,32 @@ public sealed class SlackConfig
     }
 }
 
+public sealed class OllamaConfig
+{
+    /// <summary>
+    /// An Ollama API key (ollama.com/settings/keys) for the Ollama quota card. Settings may write it but never read it.
+    /// Empty: the agent uses the OLLAMA_API_KEY environment variable instead.
+    /// </summary>
+    public string? ApiKey { get; set; }
+
+    /// <summary>The settings page's copy: "apiKeySet" instead of the key, as for the Slack token.</summary>
+    internal static void Redact(System.Text.Json.Nodes.JsonObject config)
+    {
+        if (config["ollama"] is not System.Text.Json.Nodes.JsonObject ollama) return;
+        var set = ollama["apiKey"] is System.Text.Json.Nodes.JsonValue v && v.TryGetValue<string>(out var k) && k.Length > 0;
+        ollama.Remove("apiKey");
+        ollama["apiKeySet"] = set;
+    }
+
+    /// <summary>A save without a key (the page never had it) keeps the stored one; "" clears it.</summary>
+    internal static bool KeepApiKey(AgentConfig? proposed, OllamaConfig stored)
+    {
+        if (proposed?.Ollama is not { ApiKey: null } ollama || stored.ApiKey is null) return false;
+        ollama.ApiKey = stored.ApiKey;
+        return true;
+    }
+}
+
 public sealed class HomeAssistantConfig
 {
     public string? Url { get; set; }
@@ -875,6 +1016,10 @@ public sealed class PhoneConfig
     public List<string>? Pages { get; set; }
     /// <summary>The page this device returns to (idle return, home button); null = the global home page.</summary>
     public string? HomePage { get; set; }
+    /// <summary>Per-device override for <see cref="DisplayConfig.IdleDimMin"/> (0–1440, 0 = never); null = follow the global setting.</summary>
+    public int? IdleDimMin { get; set; }
+    /// <summary>Per-device override for <see cref="DisplayConfig.PixelShift"/>; null = follow the global setting.</summary>
+    public bool? PixelShift { get; set; }
 }
 
 public sealed class FeedSource
@@ -967,15 +1112,17 @@ public sealed partial class ConfigStore(string path)
 
     /// <summary>
     /// Puts back each write-only secret the settings page leaves out of a save: the MQTT password, the Slack token, the
-    /// Klipper printers' API keys and the Bambu Lab printers' access codes. Every check runs on its own; true when any
+    /// Ollama API key, the Klipper and OctoPrint printers' API keys and the Bambu Lab printers' access codes. Every check runs on its own; true when any
     /// put one back, so the body is written again from <paramref name="proposed"/>.
     /// </summary>
     internal static bool KeepWriteOnly(AgentConfig? proposed, AgentConfig current)
     {
         var kept = MqttConfig.KeepPassword(proposed, current.Mqtt);
         kept |= SlackConfig.KeepToken(proposed, current.Slack);
+        kept |= OllamaConfig.KeepApiKey(proposed, current.Ollama);
         kept |= KlipperConfig.KeepApiKeys(proposed, current.Klipper);
         kept |= BambuConfig.KeepAccessCodes(proposed, current.Bambu);
+        kept |= OctoPrintConfig.KeepApiKeys(proposed, current.OctoPrint);
         return kept;
     }
 
@@ -1118,8 +1265,9 @@ public sealed partial class ConfigStore(string path)
         c.Weather.Unit = WeatherUnitJsonConverter.Normalize(c.Weather.Unit);
         c.Weather.Model = WeatherModelJsonConverter.Normalize(c.Weather.Model);
         c.CodexBar ??= new();
-        // The same ids as the checkboxes in settings.html (cb_claude, cb_codex, cb_antigravity, cb_grok).
-        c.CodexBar.Providers = (c.CodexBar.Providers ?? []).Where(p => p is "claude" or "codex" or "antigravity" or "grok").Distinct().ToArray();
+        // The same ids as the checkboxes in settings.html (cb_claude, cb_codex, cb_antigravity, cb_grok, cb_ollama,
+        // cb_opencode). OpenCode's quota comes from CodexBar (codexbar usage --provider opencode) (#1295).
+        c.CodexBar.Providers = (c.CodexBar.Providers ?? []).Where(p => p is "claude" or "codex" or "antigravity" or "grok" or "ollama" or "opencode").Distinct().ToArray();
         c.CodexBar.PageSize = Math.Clamp(c.CodexBar.PageSize, 0, 6);
         c.CodexBar.RotateInterval = Math.Clamp(c.CodexBar.RotateInterval, 2, 300);
         c.Night ??= new();
@@ -1145,11 +1293,13 @@ public sealed partial class ConfigStore(string path)
         c.WorkBuddy.TimeoutSec = Math.Clamp(c.WorkBuddy.TimeoutSec, 10, 3600);
         c.Display ??= new();
         c.Display.Appearance?.Normalize();
-        c.Display.Theme = c.Display.Theme is "amoled" or "midnight" or "warm" or "graphite" or "white" ? c.Display.Theme : "default";
+        c.Display.WidgetFill = Math.Clamp(c.Display.WidgetFill, 0, 100);
+        c.Display.Theme = c.Display.Theme is "amoled" or "midnight" or "warm" or "graphite" or "white" or "instrument" or "terminal" ? c.Display.Theme : "default";
         c.Display.Hour12 = Hour12JsonConverter.Normalize(c.Display.Hour12);
         c.Display.WeekStart = c.Display.WeekStart is "auto" or "sunday" ? c.Display.WeekStart : "monday";
         c.Display.PageBar = c.Display.PageBar is "dots" or "auto" or "bar" or "hidden" ? c.Display.PageBar : "dots";
         c.Display.PageBarSide = c.Display.PageBarSide is "bottom" or "left" or "right" ? c.Display.PageBarSide : "bottom";
+        c.Display.ControlsSide = c.Display.ControlsSide is "left" or "right" ? c.Display.ControlsSide : "none";
         c.Display.IdleReturnSec = Math.Clamp(c.Display.IdleReturnSec, 0, 3600);
         c.Display.IdleDimMin = Math.Clamp(c.Display.IdleDimMin, 0, 1440);
         c.Display.Wallpaper ??= new();
@@ -1165,7 +1315,11 @@ public sealed partial class ConfigStore(string path)
         c.Display.MinDwellSec = Math.Clamp(c.Display.MinDwellSec, 0, 600);
         c.Display.HoldMaxMin = Math.Clamp(c.Display.HoldMaxMin, 0, 1440);
         c.Display.RotationSec = Math.Clamp(c.Display.RotationSec, 5, 3600);
+        c.Display.FinishToastSec = FinishToastSecJsonConverter.Snap(c.Display.FinishToastSec);
         c.Display.FinishSoundVolume = Math.Clamp(c.Display.FinishSoundVolume, 10, 100);
+        c.Display.FinishTone = SoundTone.Snap(c.Display.FinishTone, SoundTone.Rising);
+        c.Display.ApprovalTone = SoundTone.Snap(c.Display.ApprovalTone, SoundTone.Beeps);
+        c.Display.NotifyTone = SoundTone.Snap(c.Display.NotifyTone, SoundTone.Beeps);
         c.Display.Standby = c.Display.Standby?.Trim().ToLowerInvariant() switch { "power" => "power", "data" => "data", _ => "off" };
         c.Display.StandbyGraceSec = Math.Clamp(c.Display.StandbyGraceSec, 3, 600);
         c.Lan ??= new();
@@ -1188,13 +1342,16 @@ public sealed partial class ConfigStore(string path)
         c.Pi ??= new();
         c.GentleShell ??= new();
         c.Antigravity ??= new();
+        c.Vibe ??= new(); // a hand-edited "vibe": null must not break the Vibe monitors
         c.OpenCode ??= new();
         c.Bridge ??= new(); // a hand-edited "bridge": null must not break /api/config or the clipboard poll
         c.LlamaSwap ??= new();
         c.LlamaSwap.Url = NormalizeLlamaSwapUrl(c.LlamaSwap.Url);
         c.LlamaSwap.RefreshSeconds = Math.Clamp(c.LlamaSwap.RefreshSeconds, 10, 3600);
         c.OpenCode.TimeoutSec = Math.Clamp(c.OpenCode.TimeoutSec, 10, 3600);
+        c.Vibe.TimeoutSec = Math.Clamp(c.Vibe.TimeoutSec, 10, 3600);
         c.OpenCode.AlwaysCountdownSec = Math.Clamp(c.OpenCode.AlwaysCountdownSec, 0, 60);
+        c.WorkBuddy.AlwaysCountdownSec = Math.Clamp(c.WorkBuddy.AlwaysCountdownSec, 0, 60);
         if (string.IsNullOrWhiteSpace(c.Updates.Repo)) c.Updates.Repo = "ersinkoc/phonebox";
         c.Lan.Port = Math.Clamp(c.Lan.Port, 1024, 65535);
         if (string.IsNullOrWhiteSpace(c.Lan.Token)) c.Lan.Token = NewToken();
@@ -1286,6 +1443,7 @@ public sealed partial class ConfigStore(string path)
             ph.Pages = ph.Pages?.Where(id => !string.IsNullOrWhiteSpace(id)).Select(PageId).Distinct().ToList();
             if (ph.Pages is { Count: 0 }) ph.Pages = null;
             ph.HomePage = string.IsNullOrWhiteSpace(ph.HomePage) ? null : PageId(ph.HomePage).Trim();
+            if (ph.IdleDimMin is { } dim) ph.IdleDimMin = Math.Clamp(dim, 0, 1440);
         }
         c.Ping ??= new();
         c.Ping.Adapters = (c.Ping.Adapters ?? []).Where(a => !string.IsNullOrWhiteSpace(a)).Select(a => a.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Take(16).ToList();
@@ -1293,6 +1451,8 @@ public sealed partial class ConfigStore(string path)
         c.Mqtt = MqttConfig.Normalized(c.Mqtt);
         c.Klipper = KlipperConfig.Normalized(c.Klipper);
         c.Bambu = BambuConfig.Normalized(c.Bambu);
+        c.OctoPrint = OctoPrintConfig.Normalized(c.OctoPrint);
+        c.Websites = WebsiteConfig.Normalized(c.Websites);
         c.PhoneMic ??= new();
         var mic = c.PhoneMic;
         if (!ScrcpyAudio.MicSources.Contains(mic.Source)) mic.Source = "mic-camcorder";
@@ -1309,6 +1469,8 @@ public sealed partial class ConfigStore(string path)
         c.Steam.ApiKey = string.IsNullOrWhiteSpace(c.Steam.ApiKey) ? null : c.Steam.ApiKey.Trim();
         c.Slack ??= new();
         c.Slack.Token = string.IsNullOrWhiteSpace(c.Slack.Token) ? null : c.Slack.Token.Trim();
+        c.Ollama ??= new();
+        c.Ollama.ApiKey = string.IsNullOrWhiteSpace(c.Ollama.ApiKey) ? null : c.Ollama.ApiKey.Trim();
         if (string.IsNullOrWhiteSpace(c.Obs.Url)) c.Obs.Url = ObsConfig.DefaultUrl;
         c.HomeAssistant ??= new();
         c.HomeAssistant.Url = string.IsNullOrWhiteSpace(c.HomeAssistant.Url) ? null : c.HomeAssistant.Url.Trim().TrimEnd('/');
@@ -1428,8 +1590,16 @@ public sealed partial class ConfigStore(string path)
             p.Icon = IconText.Repair(p.Icon);
             p.Title = p.Title.Trim();
             if (p.IdleSec is { } idleSec) p.IdleSec = Math.Clamp(idleSec, 0, 86400);
-            // a photo background is off unless enabled; its dim is a percentage like the wallpaper's
-            if (p.PhotoBg is { } photoBg) { photoBg.Dim = Math.Clamp(photoBg.Dim, 0, 90); if (!photoBg.Enabled) p.PhotoBg = null; }
+            // a photo background is off unless enabled; its dim and blur are bounded like the wallpaper's, and an unknown
+            // source reads as the Photo frame's pictures
+            if (p.PhotoBg is { } photoBg)
+            {
+                photoBg.Dim = Math.Clamp(photoBg.Dim, 0, 90);
+                photoBg.Blur = Math.Clamp(photoBg.Blur, 0, 20);
+                photoBg.Source = photoBg.Source == PhotoBgConfig.ImageSource ? PhotoBgConfig.ImageSource : PhotoBgConfig.PhotosSource;
+                // turned off, a page's own picture keeps its choice (its picture stays on disk), so turning it on brings it back
+                if (!photoBg.Enabled && photoBg.Source != PhotoBgConfig.ImageSource) p.PhotoBg = null;
+            }
             var originalId = p.Id;
             p.Id = reservedPages.TryGetValue(p, out var reservedPage)
                 ? reservedPage : UniqueLayoutId(LayoutId(tpl?.Id ?? p.Title, "page"), pageIds);
@@ -1495,6 +1665,10 @@ public sealed partial class ConfigStore(string path)
     }
 
     private static string LayoutId(string text, string fallback) => Slug(text) is { Length: > 0 } id ? id : fallback;
+
+    /// <summary>The id a page sent with an explicit id is saved under (before a "-2" for a duplicate), or "" when it
+    /// has none of its own.</summary>
+    internal static string ExplicitPageId(string? id) => string.IsNullOrWhiteSpace(id) ? "" : Slug(id);
 
     private static string UniqueLayoutId(string id, HashSet<string> used)
     {
@@ -1628,6 +1802,45 @@ public sealed partial class ConfigStore(string path)
 }
 
 /// <summary>
+/// How long the finished-session message stays (#1164). A hand-edited value that is not a number (null, a string)
+/// must not make the whole settings file unreadable, so it reads as the default; a number is snapped up to the next
+/// choice Settings offers, so the select never shows blank.
+/// </summary>
+internal sealed class FinishToastSecJsonConverter : JsonConverter<int>
+{
+    internal const int Default = 3;
+    internal static readonly int[] Choices = [3, 5, 10, 20, 30];
+
+    public override bool HandleNull => true;
+
+    /// <summary>0 stays 0 (until tapped); anything else becomes the smallest choice at or above it, at most 30.</summary>
+    internal static int Snap(double value) => value == 0 ? 0 : Choices.FirstOrDefault(c => c >= value, Choices[^1]);
+
+    public override int Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.Number && reader.TryGetDouble(out var d) && double.IsFinite(d))
+            return Snap(d);
+        reader.Skip();
+        return Default;
+    }
+
+    public override void Write(Utf8JsonWriter writer, int value, JsonSerializerOptions options) => writer.WriteNumberValue(value);
+}
+
+/// <summary>
+/// The tones a sound can play (#1210); the panel makes them (tones.js), the agent only keeps the name. A hand-edited
+/// name the panel doesn't know becomes that sound's default, so the select in Settings never shows blank.
+/// </summary>
+internal static class SoundTone
+{
+    internal const string Beeps = "beeps", Rising = "rising";
+    internal static readonly string[] Names = [Beeps, Rising, "falling", "dingdong", "bell"];
+
+    internal static string Snap(string? value, string fallback) =>
+        Names.FirstOrDefault(n => n.Equals(value?.Trim(), StringComparison.OrdinalIgnoreCase)) ?? fallback;
+}
+
+/// <summary>
 /// The llama-swap server (the local LLM router): where it listens and how often it is polled. Nothing runs and
 /// nothing is polled while the address is empty.
 /// </summary>
@@ -1743,8 +1956,26 @@ internal sealed class TorchMinJsonConverter : JsonConverter<int>
     public override void Write(Utf8JsonWriter writer, int value, JsonSerializerOptions options) => writer.WriteNumberValue(value);
 }
 
+/// <summary>WorkBuddy's Always allow countdown: a hand-edited null, string or object reads as the default 10, so the rest
+/// of the file (phone approvals turned off, say) still loads; Normalize clamps the number to 0–60.</summary>
+internal sealed class AlwaysCountdownSecJsonConverter : JsonConverter<int>
+{
+    public override bool HandleNull => true;
+
+    public override int Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.Number && reader.TryGetDouble(out var d) && double.IsFinite(d))
+            return (int)Math.Clamp(Math.Round(d), 0, 60);
+        reader.Skip();
+        return 10;
+    }
+
+    public override void Write(Utf8JsonWriter writer, int value, JsonSerializerOptions options) => writer.WriteNumberValue(value);
+}
+
 public sealed class CodexBarConfig
 {
+    // Ollama is left out: it needs an API key and asks an online service, so it is ticked by hand.
     public string[] Providers { get; set; } = ["claude", "codex", "antigravity", "grok"];
     public bool Rotate { get; set; } = true;
     public int PageSize { get; set; } = 2;
@@ -1834,6 +2065,23 @@ internal sealed class OptInBoolJsonConverter : JsonConverter<bool>
 
     public override void Write(Utf8JsonWriter writer, bool value, JsonSerializerOptions options) =>
         writer.WriteBooleanValue(value);
+}
+
+/// <summary>Vibe's prompt timeout: a hand-edited null, string or object reads as the default 90, so the rest
+/// of the file (phone approvals turned off, say) still loads; Normalize clamps the number to 10–3600.</summary>
+internal sealed class VibeTimeoutSecJsonConverter : JsonConverter<int>
+{
+    public override bool HandleNull => true;
+
+    public override int Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.Number && reader.TryGetDouble(out var d) && double.IsFinite(d))
+            return (int)Math.Clamp(Math.Round(d), 0, 3600);
+        reader.Skip();
+        return 90;
+    }
+
+    public override void Write(Utf8JsonWriter writer, int value, JsonSerializerOptions options) => writer.WriteNumberValue(value);
 }
 
 /// <summary>Reads an enum from a string ("compact") or a number, and falls back to the default

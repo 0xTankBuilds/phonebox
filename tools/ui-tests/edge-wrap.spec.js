@@ -122,3 +122,35 @@ test('with reduced motion the wrap is a plain jump', async ({ page }) => {
   await expect.poll(() => active(page)).toBe(0);
   expect(await page.evaluate(() => window.__slides)).toBe(0);
 });
+
+// #1151: an older WebView (Chrome before 84, Android 10 on MIUI 12) has Element.animate but no Animation.finished;
+// reading .then of it threw half way through the wrap, and the panel stayed blank
+test('a wrap still turns the page, and the next one too, where animations have no finished promise', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(Animation.prototype, 'finished', { get: () => undefined, configurable: true });
+    // count the onfinish handlers that have run, so the test waits for the wrap's own handler, not for a delay
+    const own = Object.getOwnPropertyDescriptor(Animation.prototype, 'onfinish');
+    Object.defineProperty(Animation.prototype, 'onfinish', {
+      configurable: true,
+      get() { return own.get.call(this); },
+      set(fn) {
+        own.set.call(this, typeof fn !== 'function' ? fn : function (...args) {
+          try { return fn.apply(this, args); } finally { window.__finishedHandlers = (window.__finishedHandlers || 0) + 1; }
+        });
+      },
+    });
+  });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const key = await open(page);
+  await swipeLeft(key);
+  await expect.poll(() => active(page)).toBe(0);
+  await expect(page.locator('[data-id="home"] .note-t')).toHaveText('Home');
+  // the dot moves when the page does, before the incoming slide ends: wait until both slides' onfinish have run
+  await expect.poll(() => page.evaluate(() => window.__finishedHandlers || 0)).toBeGreaterThanOrEqual(2);
+  await page.evaluate(() => window.onAndroidKey('prev'));
+  await expect.poll(() => active(page)).toBe(2);
+  await swipeLeft(key);
+  await expect.poll(() => active(page)).toBe(0);
+  expect(errors).toEqual([]);
+});

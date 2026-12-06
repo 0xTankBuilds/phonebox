@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.webkit.WebSettings
 import androidx.webkit.WebViewCompat
 import org.json.JSONArray
 import org.json.JSONObject
@@ -323,6 +324,13 @@ class AgentLink(private val context: Context) {
             "${p.packageName}/${p.versionName ?: ""}".filter { it in ' '..'~' }.trim().take(80)
         } ?: ""
     }.getOrDefault("")
+    // The Chromium version the WebView really runs, from its user agent: a vendor WebView numbers its package its own
+    // way (com.huawei.webview 15.0.4.326 runs a modern Chromium), so the package version alone can't tell (#1255).
+    private val webViewEngine by lazy {
+        runCatching {
+            Regex("""Chrome/(\d{1,3}(?:\.\d{1,6}){0,3})""").find(WebSettings.getDefaultUserAgent(context))?.groupValues?.get(1) ?: ""
+        }.getOrDefault("")
+    }
     private val background = Executors.newSingleThreadExecutor()
     @Volatile private var lastPair = 0L
     @Volatile private var preferredHost = 0
@@ -611,6 +619,7 @@ class AgentLink(private val context: Context) {
         c.setRequestProperty("X-PhoneBox-Device", deviceId)
         c.setRequestProperty("X-PhoneBox-Model", deviceModel)
         if (webViewInfo.isNotEmpty()) c.setRequestProperty("X-PhoneBox-WebView", webViewInfo)
+        if (webViewEngine.isNotEmpty()) c.setRequestProperty("X-PhoneBox-WebView-Engine", webViewEngine)
         // A workflow or service restart can take longer than a state poll.
         c.readTimeout = if (controlPost) 30000 else readTimeout
         c.useCaches = false

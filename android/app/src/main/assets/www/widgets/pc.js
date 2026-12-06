@@ -370,7 +370,30 @@ const dcShareAct = async (action, pid) => {
   } catch (_) { toast(t('panel.pcNoAnswer'), 'err'); } finally { clearTimeout(timer); }
 };
 const dcLive = () => h('span', 'dcf-badge', t('w.discord.live'));
+// what the agent's soundboard codes mean (PlaySoundAsync); 'refused' shows Discord's own words instead
+const DC_SOUND_ERRORS = { off: 'w.discord.soundsControl', noCall: 'w.discord.soundsJoin', unknown: 'w.discord.failed', notConnected: 'panel.connecting' };
 const dcVisible = (box, page) => box.isConnected && !document.hidden && pages[curPage] === page && !box.closest('.stack-item:not(.active)');
+// Tells the agent which servers' voice channels a widget shows (ids it listed), so it reads who is in them too
+// (DiscordMonitor.Watch). Called only while the widget is on screen: sent on a change and renewed every 10 s, well
+// within the 30 s the agent keeps a server, so a closed one (or a widget off screen) stops being read soon after.
+// A failure costs only the counts on those channels.
+const dcWatcher = () => {
+  let last = '', at = 0;
+  return (gids) => {
+    // the agent keeps only ids it listed (a server without an id is grouped by name here and never asked for)
+    const key = [...new Set(gids.filter(Boolean))].sort().map(encodeURIComponent).join(',');
+    if (key === last && (!key || Date.now() - at < 10000)) return;
+    last = key; at = Date.now();
+    if (key) api('/discord/watch?guilds=' + key, 'POST', 5000).catch(() => {});
+  };
+};
+
+// How many are in a voice channel: the people of a favourite, or the number the agent sends for a channel of a server
+// that is only open here (DiscordFavorites.Shown). Null when nobody is in it or it was not read.
+const dcCount = (c) => {
+  const n = c.people?.length || c.count || 0;
+  return n ? labelled(h('small', 'dc-count', '👥 ' + n), t('w.discord.inVoice', { n })) : null;
+};
 
 // The Discord widget's "side by side" layout (layout: focus), sized for a tablet or a large widget: on the left the server switcher (with the
 // servers used lately), the channel you are in with who is there, and round call buttons (mic, sound, screen share,
@@ -383,6 +406,8 @@ const dcFocus = {
     let sel = null, picking = false, seenChannel = null, lastView = '';
     let tab = 'chan', share = null, shareBusy = null, shareWaiting = 0, shareNext = 0;
     let chat = null, chatPick = false, pickGuild = null, chatAsked = 0, chatWaiting = 0, chatNext = 0;
+    let sounds = null, soundBusy = null, soundsAsked = 0, soundsWaiting = 0, soundsNext = 0, soundsFor;
+    const watch = dcWatcher();
     const load = async () => { try { data = await api('/discord'); } catch (_) {} };
     const act = async (action, channel) => {
       if (busy) return; // one press at a time: a double tap must not toggle twice
@@ -416,10 +441,21 @@ const dcFocus = {
         if (n === chatAsked) chat = { ...c, forGuild };
       } catch (_) {} finally { chatWaiting--; }
     };
+    // The soundboard: only asked for while its tab is on screen (the agent reads Discord only while you are in a voice
+    // channel, and keeps the list a little while)
+    const loadSounds = async () => {
+      const n = ++soundsAsked;
+      soundsWaiting++;
+      try {
+        const r = await api('/discord/sounds', undefined, 8000);
+        if (n === soundsAsked && tab === 'sounds') sounds = r;
+      } catch (_) {} finally { soundsWaiting--; }
+    };
     const openTab = (to) => {
       // leaving the share view: the shared app's name and the window list are not kept around
       if (tab === 'share' && to !== 'share' && share) share = { ...share, name: null, apps: null };
       tab = to; picking = false; chatPick = false; pickGuild = null;
+      if (to === 'sounds') { sounds = null; soundsNext = Date.now() + 10000; soundsFor = data?.snapshot?.channelId || null; loadSounds().then(() => render(true)); }
       if (to === 'chat') { chat = null; loadChat().then(() => render(true)); }
       if (to === 'share') loadShare(true).then(() => render(true));
       render(true);
@@ -449,6 +485,24 @@ const dcFocus = {
       return d.toDateString() === now.toDateString() ? time : d.toLocaleDateString(LOCALE, { day: 'numeric', month: 'short' }) + ' ' + time;
     };
     const note = (text) => h('div', 'dcf-note', text);
+    // One sound at a time; Discord's own refusal (its cooldown, Nitro for another server's sound) is shown as it says it
+    const playSound = async (snd) => {
+      if (soundBusy) return;
+      haptic();
+      soundBusy = snd.id + ':' + (snd.guildId || ''); render(true);
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 8000);
+      try {
+        const r = await fetch(`${API}/discord/sound?id=${encodeURIComponent(snd.id)}` + (snd.guildId ? '&guild=' + encodeURIComponent(snd.guildId) : ''),
+          { method: 'POST', cache: 'no-store', headers: PANEL_HEADERS, signal: ctl.signal });
+        if (!r.ok) {
+          const { code, error } = await r.json().catch(() => ({}));
+          toast(code === 'refused' && error ? error : t(DC_SOUND_ERRORS[code] || 'w.discord.failed'), 'err');
+          if (code === 'unknown' || code === 'noCall') await loadSounds();
+        }
+      } catch (_) { toast(t('panel.pcNoAnswer'), 'err'); } finally { clearTimeout(timer); }
+      soundBusy = null; render(true);
+    };
     const visible = () => dcVisible(box, page);
     // Who is speaking changes several times a second: that only moves the ring on the chips already drawn.
     const rings = new Map();
@@ -537,6 +591,30 @@ const dcFocus = {
       return out;
     };
 
+    const soundsPanel = (servers, sname) => {
+      const c = sounds;
+      if (!c) return [note(t('w.loading'))];
+      if (!c.ready) return [note(c.code === 'noCall' ? t('w.discord.soundsJoin') : c.code === 'unavailable' ? t('w.discord.soundsUnavailable') + (c.error ? ': ' + c.error : '')
+        : c.code === 'off' ? t('w.discord.turnOn') : c.error || t('panel.connecting'))];
+      if (!c.sounds?.length) return [note(t('w.discord.soundsNone'))];
+      // Discord's own sounds first, then each server's, the server you are in before the others
+      const here = data.snapshot?.channelId ? data.snapshot.channels.find((x) => x.id === data.snapshot.channelId)?.guildId : null;
+      const groups = new Map();
+      for (const snd of c.sounds) { const g = snd.guildId || ''; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(snd); }
+      const order = [...groups.keys()].sort((a, b) => (a !== '') - (b !== '') || (b === here) - (a === here));
+      const out = c.control ? [] : [note(t('w.discord.soundsControl'))];
+      for (const g of order) {
+        out.push(h('div', 'dcf-cap', g ? (servers.has(g) ? sname(g) : t('w.discord.otherServer')) : 'Discord'));
+        out.push(h('div', 'dcf-grid dcf-sounds', ...groups.get(g).map((snd) => {
+          const key = snd.id + ':' + (snd.guildId || '');
+          const b = h('button', 'dcf-snd' + (soundBusy === key ? ' busy' : ''), h('span', 'dcf-sndi', snd.emoji ? emo(snd.emoji) : icon('volume-2')), h('span', null, snd.name));
+          if (c.control && !soundBusy) b.addEventListener('click', () => playSound(snd)); else b.disabled = true;
+          return b;
+        })));
+      }
+      return out;
+    };
+
     const renderFocus = (s, ctl) => {
       const joinControl = data.joinControl ?? ctl;
       // screen share switched off (or the Discord widget's Control): nothing of it is kept, the shared app's name included
@@ -615,7 +693,10 @@ const dcFocus = {
       if (!showChannels) picking = false;
       const left = h('div', 'dcf-left', showChannels ? h('div', 'dcf-top', switcher, ...recents) : null, mid,
         h('div', 'dcf-calls' + (calls.length > 3 ? ' many' : ''), ...calls));
-      const tabs = hasShare || hasChat ? h('div', 'dcf-tabs', ...[['chan', 'w.discord.channelsTab'], hasChat && ['chat', 'w.discord.chat'], hasShare && ['share', 'w.discord.share']]
+      // the soundboard plays in the voice channel you are in: its tab shows while you are in one
+      const hasSounds = !!s.channelId;
+      if (tab === 'sounds' && !hasSounds) tab = 'chan';
+      const tabs = hasShare || hasChat || hasSounds ? h('div', 'dcf-tabs', ...[['chan', 'w.discord.channelsTab'], hasSounds && ['sounds', 'w.discord.soundsTab'], hasChat && ['chat', 'w.discord.chat'], hasShare && ['share', 'w.discord.share']]
         .filter(Boolean).map(([k, key]) => {
           const b = h('button', 'dcf-tab' + (tab === k ? ' on' : ''), t(key),
             (k === 'chat' && data.chatUnread && tab !== 'chat') || (k === 'share' && live) ? h('span', 'dcf-dot') : null);
@@ -625,6 +706,7 @@ const dcFocus = {
       let right;
       if (tab === 'chat') right = h('div', 'dcf-right chat', tabs, ...chatPanel());
       else if (tab === 'share') right = h('div', 'dcf-right', tabs, ...sharePanel());
+      else if (tab === 'sounds') right = h('div', 'dcf-right', tabs, ...soundsPanel(servers, sname));
       else if (picking) {
         right = h('div', 'dcf-right', tabs, h('div', 'dcf-cap', t('w.discord.servers')), h('div', 'dcf-grid', ...[...servers.keys()].map((g) => {
           const b = h('button', 'dcf-srv' + (g === sel ? ' cur' : ''), gico(g), h('span', null, sname(g)));
@@ -636,7 +718,9 @@ const dcFocus = {
         const chans = showChannels ? [...(servers.get(sel) || [])].sort((a, b) => (b.id === s.channelId) - (a.id === s.channelId)) : [];
         right = h('div', 'dcf-right', tabs, showChannels ? h('div', 'dcf-cap', t('w.discord.channelsOf', { name: sel ? sname(sel) : '' })) : null,
           showChannels ? h('div', 'dcf-grid', ...chans.map((c) => {
-            const b = h('button', 'dcf-chan' + (c.id === s.channelId ? ' cur' : '') + (busy === 'join' + c.id ? ' busy' : ''), icon('volume-2'), h('span', null, c.name));
+            // how many are in it, when the agent read it (this server while it shows here, and the favourites)
+            const b = h('button', 'dcf-chan' + (c.id === s.channelId ? ' cur' : '') + (busy === 'join' + c.id ? ' busy' : ''), icon('volume-2'), h('span', null, c.name),
+              dcCount(c));
             if (joinControl && !busy && c.id !== s.channelId) b.addEventListener('click', () => act('join', c.id));
             return b;
           })) : null);
@@ -663,7 +747,7 @@ const dcFocus = {
     const render = (force = false) => {
       const s0 = data?.snapshot;
       const quiet = s0?.members ? { ...data, snapshot: { ...s0, members: s0.members.map(({ speaking, ...m }) => m) } } : data;
-      const key = JSON.stringify([quiet, busy, box.clientHeight, box.clientWidth, sel, picking, tab, share, shareBusy, tab === 'chat' ? chat : null, chatPick, pickGuild]);
+      const key = JSON.stringify([quiet, busy, box.clientHeight, box.clientWidth, sel, picking, tab, share, shareBusy, tab === 'chat' ? chat : null, chatPick, pickGuild, tab === 'sounds' ? sounds : null, soundBusy]);
       if (!force && key === lastKey) { ring(); return; }
       lastKey = key;
       rings.clear();
@@ -697,11 +781,23 @@ const dcFocus = {
       chatNext = Date.now() + 2000;
       loadChat().then(() => render());
     };
+    // the sounds every 10 s while their tab is on screen (the agent keeps Discord's list for 30 s), and at once when the
+    // channel you are in changes; off the tab nothing is asked and the list is dropped
+    const pollSounds = () => {
+      if (tab !== 'sounds') { sounds = null; return; }
+      if (soundsWaiting || soundBusy || !visible()) return;
+      const channel = data?.snapshot?.channelId || null;
+      if (channel === soundsFor && Date.now() < soundsNext) return;
+      soundsFor = channel; soundsNext = Date.now() + 10000;
+      loadSounds().then(() => render());
+    };
     // 'fast' (every 250 ms) drives the asking; 'tick' (every second) also redraws when the widget's size changes
     return { update: (kind) => {
-      poll(); pollShare(); pollChat();
+      poll(); pollShare(); pollChat(); pollSounds();
       if (kind !== 'fast') render();
       if (!data?.snapshot?.connected) return;
+      // the chosen server's voice channels are on screen: the agent reads who is in them too
+      if (visible()) watch(tab === 'chan' && !picking && sel && o.channels !== false ? [sel] : []);
       // the request is for a Discord widget on the page itself, not a Smart Stack card (as in the list layout)
       const to = box.closest('.stack-item') ? null : dcTake(page, visible());
       if ((to === 'share' && data.share) || (to === 'chat' && data.chat)) openTab(to);
@@ -1208,6 +1304,8 @@ W.discord = {
     const { o, page, w } = ctx;
     let data = null, lastKey = '', busy = null;
     const open = new Set(); // servers whose channels are unfolded
+    const watch = dcWatcher();
+    let watching = []; // the servers unfolded in the last drawing: the agent reads who is in their channels
     // Favourite servers and voice channels, picked on the phone (★): saved in this widget's options on the computer.
     // A widget inside a Smart Stack or a preview has no saved place of its own to write to.
     let editing = false;
@@ -1412,6 +1510,7 @@ W.discord = {
       if (!force && key === lastKey) { ring(); return; }
       lastKey = key;
       rings.clear();
+      watching = [];
       // keep the chat's place: follow new messages only when it was showing the newest ones
       const oldList = box.querySelector('.dc-msgs');
       const stick = !oldList || oldList.scrollHeight - oldList.scrollTop - oldList.clientHeight < 40;
@@ -1519,10 +1618,11 @@ W.discord = {
         kids.push(h('div', 'dc-servers', ...visibleServers.map(([gid, chans]) => {
           const here = chans.some((c) => c.id === s.channelId);
           const isOpen = open.has(gid) || (here && !open.has('!' + gid));
+          if (isOpen) watching.push(gid);
           const g = chans[0];
           const name = g.guild || t('w.discord.otherServer');
           // everyone the agent reported for this server, whichever of its channels this widget shows
-          const inVoice = servers.get(gid).reduce((n, c) => n + (c.people?.length || 0), 0);
+          const inVoice = servers.get(gid).reduce((n, c) => n + (c.people?.length || c.count || 0), 0);
           const head = h('button', 'dc-server' + (isOpen ? ' open' : '') + (here ? ' here' : ''), ico(g.guildIcon && g.guildId && img('guild', g.guildId, g.guildIcon), name),
             h('span', 'dc-stext', h('b', null, name), h('small', null, t(chans.length === 1 ? 'w.discord.channel' : 'w.discord.channels', { n: chans.length }),
               inVoice ? h('span', 'dc-invoice', ' · 🔊 ' + inVoice) : null)));
@@ -1536,10 +1636,12 @@ W.discord = {
             editing && g.guildId ? h('div', 'dc-headrow', head, star('guild', g.guildId, favG.includes(g.guildId))) : head);
           if (isOpen) {
             block.append(h('div', 'dc-chans', ...chans.map((c) => {
-              const b = h('button', 'dc-chan' + (c.id === s.channelId ? ' cur' : '') + (busy === 'join' + c.id ? ' busy' : ''), rich('🔊 ' + c.name));
+              // a channel of a server only open here shows how many are in it; a favourite shows who, below
+              const b = h('button', 'dc-chan' + (c.id === s.channelId ? ' cur' : '') + (busy === 'join' + c.id ? ' busy' : ''), rich('🔊 ' + c.name),
+                c.people?.length ? null : dcCount(c));
               if (!editing && (data.joinControl ?? ctl) && !busy && c.id !== s.channelId) b.addEventListener('click', () => act('join', c.id));
               else if (editing) b.disabled = true;
-              // who is in the channel (the agent reads it for favourites only)
+              // who is in the channel (the agent sends it for favourites only)
               const people = c.people?.length ? h('div', 'dc-people', ...c.people.map((m) =>
                 h('span', 'dc-person' + (m.deafened ? ' deaf' : m.muted ? ' muted' : ''), ico(m.avatar && img('user', m.id, m.avatar), m.name),
                   rich((m.deafened ? '🔕 ' : m.muted ? '🔇 ' : '') + m.name)))) : null;
@@ -1591,7 +1693,7 @@ W.discord = {
       if (to === 'share' && data.share) { shareOpen = true; chatOpen = false; picking = false; pickGuild = null; share = null; loadShare().then(() => render(true)); render(true); }
       if (to === 'chat' && data.chat) { chatOpen = true; shareOpen = false; picking = false; pickGuild = null; chat = null; loadChat().then(() => render(true)); render(true); }
     };
-    return { update: (kind) => { poll(); pollShare(); pollChat(); wanted(); if (kind !== 'fast') render(); } };
+    return { update: (kind) => { poll(); pollShare(); pollChat(); wanted(); if (kind !== 'fast') render(); if (visible()) watch(watching); } };
   },
 };
 

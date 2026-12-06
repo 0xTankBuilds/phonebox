@@ -42,6 +42,21 @@ public sealed class ShortcutIconUploadsTests : IDisposable
     }
 
     [Fact]
+    public void AWindowsFileLockReportsFailedRemovalAndAllowsRetry()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        Assert.Null(_uploads.Save("terminal", "image/png", Png));
+        using (File.OpenRead(Path.Combine(_dir, "terminal.png")))
+        {
+            Assert.False(_uploads.Remove("terminal"));
+            Assert.True(_uploads.Exists("terminal"));
+        }
+        Assert.True(_uploads.Remove("terminal"));
+        Assert.Null(_uploads.Revision("terminal"));
+        Assert.True(_uploads.Remove("terminal"));
+    }
+
+    [Fact]
     public void AnUploadOnlyRequestNeverFallsBackToTheProgramIcon()
     {
         // a real file as the command, so the program's own icon exists wherever the platform can read one

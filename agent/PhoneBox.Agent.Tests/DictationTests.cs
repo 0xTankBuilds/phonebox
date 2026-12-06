@@ -115,6 +115,89 @@ public sealed class DictationTests : IDisposable
     }
 
     [Fact]
+    public async Task TheKeyRowPressesItsKeysWithTheHeldModifiers()
+    {
+        var d = Make();
+        Assert.Equal((200, (string?)null), await d.PressAsync(null, "p/d", "backspace", null, default));
+        Assert.Equal(200, (await d.PressAsync(null, "p/d", "left", "ctrl,shift", default)).Status);
+        Assert.Equal(200, (await d.PressAsync(null, "p/d", "tab", "alt", default)).Status);
+        Assert.Equal(["backspace", "ctrl+shift+left", "alt+tab"], _keys);
+        Assert.Empty(_typed);
+    }
+
+    [Theory]
+    [InlineData("f4", "alt")]        // closes the app in front
+    [InlineData("delete", "ctrl,alt")]
+    [InlineData("d", "win")]
+    [InlineData("left", "win")]      // Win / Cmd open the computer's own menus
+    [InlineData("left", "ctrl,ctrl")]
+    [InlineData("Enter", null)]      // only the names the phone sends, no aliases
+    [InlineData("return", null)]
+    [InlineData("enter+a", null)]
+    [InlineData("", null)]
+    public async Task KeysOutsideTheRowAreRefused(string key, string? mods)
+    {
+        Assert.Equal(400, (await Make().PressAsync(null, "p/d", key, mods, default)).Status);
+        Assert.Empty(_keys);
+    }
+
+    [Fact]
+    public async Task KeysNeedTheSameSwitchAndAreRefusedForElevatedApps()
+    {
+        Assert.Equal(403, (await Make(control: false).PressAsync(null, "p/d", "enter", null, default)).Status);
+        var d = Make();
+        Assert.Equal(403, (await d.PressAsync(null, "p/off", "enter", null, default)).Status);
+        _focused = new("regedit", true);
+        Assert.Equal(409, (await d.PressAsync(null, "p/d", "enter", null, default)).Status);
+        Assert.Empty(_keys);
+    }
+
+    [Fact]
+    public async Task AKeyWaitsForTheTextBeforeIt()
+    {
+        var d = Make();
+        var first = new TaskCompletionSource();
+        var release = new TaskCompletionSource();
+        d.TypeText = (text, _) => { _typed.Add(text); first.TrySetResult(); release.Task.Wait(); _keys.Add("typed"); return true; };
+        var typing = Task.Run(() => d.TypeAsync(null, "p/d", "one", default));
+        await first.Task;
+        var pressing = d.PressAsync(null, "p/d", "backspace", null, default);
+        Assert.False(pressing.IsCompleted);
+        release.SetResult();
+        await typing;
+        Assert.Equal(200, (await pressing).Status);
+        Assert.Equal(["typed", "backspace"], _keys); // the Backspace came after the text, not inside it
+    }
+
+    [Fact]
+    public async Task AnElevatedAppThatCameToTheFrontDuringTheWaitIsRefused()
+    {
+        var d = Make();
+        var first = new TaskCompletionSource();
+        var release = new TaskCompletionSource();
+        d.TypeText = (text, _) => { _typed.Add(text); first.TrySetResult(); release.Task.Wait(); return true; };
+        var typing = Task.Run(() => d.TypeAsync(null, "p/d", "one", default));
+        await first.Task;
+        var pressing = d.PressAsync(null, "p/d", "enter", null, default);
+        var waiting = d.TypeAsync(null, "p/d", "two", default);
+        _focused = new("regedit", true); // came to the front while both waited for the first text
+        release.SetResult();
+        await typing;
+        Assert.Equal(409, (await pressing).Status);
+        Assert.Equal(409, (await waiting).Status);
+        Assert.Equal(["one "], _typed);
+        Assert.Empty(_keys);
+    }
+
+    [Fact]
+    public async Task ARefusedKeyIsReported()
+    {
+        var d = Make();
+        d.SendCombo = _ => false;
+        Assert.Equal(500, (await d.PressAsync(null, "p/d", "enter", null, default)).Status);
+    }
+
+    [Fact]
     public async Task ARefusedTypingIsReported()
     {
         var d = Make();

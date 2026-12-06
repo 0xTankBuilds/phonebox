@@ -7,6 +7,7 @@ struct PairConfirmationView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     let link: PairLink
     let busy: Bool
+    let errorMessage: String?
     var onCancel: () -> Void
     var onConfirm: () -> Void
 
@@ -19,6 +20,13 @@ struct PairConfirmationView: View {
                         .font(.largeTitle.bold())
                     Text(link.computerName)
                         .font(.title2.weight(.semibold))
+
+                    if let errorMessage {
+                        Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
+                            .font(.footnote)
+                            .foregroundStyle(Color(red: 1.0, green: 0.74, blue: 0.36))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
 
                     Group {
                         InfoRow("Addresses", value: link.hosts.joined(separator: ", "))

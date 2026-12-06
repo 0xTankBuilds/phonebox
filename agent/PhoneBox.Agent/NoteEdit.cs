@@ -4,7 +4,8 @@ using System.Text.Json;
 namespace PhoneBox.Agent;
 
 /// <summary>
-/// The phone's only write into the saved settings: the text of one Note widget.
+/// One of the phone's few, narrow writes into the saved settings: the text of one Note widget (the others are
+/// <see cref="DiscordFavorites"/> and <see cref="ChecklistEdit"/>).
 /// Kept separate from the HTTP endpoint so the rules can be tested directly.
 /// </summary>
 public static class NoteEdit

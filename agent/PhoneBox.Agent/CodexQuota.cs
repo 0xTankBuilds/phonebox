@@ -129,7 +129,14 @@ internal static class CodexQuota
             {
                 excludeResetCreditDetails = true, supportsLunaReserve = false
             } });
-            return Parse(await Response(2), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+            var result = await Response(2, allowInvalidParams: true);
+            if (result.ValueKind == JsonValueKind.Undefined)
+            {
+                // Some CLI versions declare this method without parameters.
+                await Send(new { id = 3, method = "account/rateLimits/read" });
+                result = await Response(3);
+            }
+            return Parse(result, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
@@ -155,7 +162,7 @@ internal static class CodexQuota
             await process.StandardInput.FlushAsync(deadline.Token);
         }
 
-        async Task<JsonElement> Response(int id)
+        async Task<JsonElement> Response(int id, bool allowInvalidParams = false)
         {
             while (await process.StandardOutput.ReadLineAsync(deadline.Token) is { } line)
             {
@@ -165,16 +172,23 @@ internal static class CodexQuota
                 using (doc)
                 {
                     var root = doc.RootElement;
-                    // Ignore server-initiated requests/notifications even if they reuse id 1 or 2.
+                    // Ignore server-initiated requests/notifications even if they reuse a request ID.
                     if (Prop(root, "method").ValueKind != JsonValueKind.Undefined) continue;
                     var responseId = Prop(root, "id");
                     if (responseId.ValueKind != JsonValueKind.Number || !responseId.TryGetInt32(out var number) || number != id) continue;
-                    var hasError = Prop(root, "error").ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Null);
+                    var rpcError = Prop(root, "error");
+                    var hasError = rpcError.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Null);
                     JsonElement result = default;
                     var hasResult = root.ValueKind == JsonValueKind.Object && root.TryGetProperty("result", out result);
                     if (!hasError && !hasResult) continue;
                     if (hasError)
+                    {
+                        var code = Prop(rpcError, "code");
+                        if (allowInvalidParams && code.ValueKind == JsonValueKind.Number
+                            && code.TryGetInt32(out var errorCode) && errorCode is -32600 or -32602)
+                            return default;
                         throw new IOException("Codex app-server rejected " + (id == 1 ? "initialize" : "account/rateLimits/read"));
+                    }
                     if (result.ValueKind != JsonValueKind.Object) throw new IOException("Codex app-server returned an invalid result");
                     return result.Clone();
                 }

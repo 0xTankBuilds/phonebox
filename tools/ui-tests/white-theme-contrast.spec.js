@@ -87,6 +87,20 @@ for (const tpl of templates) {
   });
 }
 
+// The template runs above use today's date, so today falls on a weekend only two days a week: pin a Saturday.
+test('today on a weekend stays readable in the white theme calendar', async ({ page }) => {
+  await page.clock.install({ time: new Date(2026, 11, 5, 12, 0) }); // a Saturday
+  await page.setViewportSize({ width: 780, height: 360 });
+  await page.goto('/panel/style.css');
+  await page.evaluate(() => localStorage.setItem('pb-demo-config', JSON.stringify({
+    night: { enabled: false }, shortcuts: [], display: { theme: 'white' },
+    pages: [{ id: 'p', title: 'P', widgets: [{ id: 'c', type: 'calendar', x: 0, y: 0, w: 6, h: 6 }] }],
+  })));
+  await page.goto('/panel/');
+  await expect(page.locator('.cal-d.today.we')).toHaveCount(1);
+  expect(await lowContrast(page)).toEqual([]);
+});
+
 test('a pushed value in a Smart Stack keeps its level colour on the white theme', async ({ page }) => {
   await page.goto('/panel/style.css');
   await page.evaluate(() => localStorage.setItem('pb-demo-config', JSON.stringify({

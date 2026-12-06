@@ -208,8 +208,8 @@ public sealed class SpectrumAnalyzer(ConfigStore config, ILogger<SpectrumAnalyze
     private WasapiRecorder? _rec;
     private int _recPid;
     private bool _playerMode;          // under _gate: the mode this run was started in
-    private bool _processLoopbackFailed; // per-app capture is not available here: the whole output, gated on the player
-    private volatile bool _playerPlaying;
+    private bool _processLoopbackFailed; // per-app capture is not available here: the Now playing source stays silent
+    private bool _shutdown;              // under _gate: Dispose ran; a late build failure must not start capture again
 
     private bool Running { get { lock (_gate) return _timer is not null; } }
 
@@ -230,14 +230,17 @@ public sealed class SpectrumAnalyzer(ConfigStore config, ILogger<SpectrumAnalyze
     {
         lock (_gate)
         {
-            if (_timer is not null) return;
+            if (_shutdown || _timer is not null) return;
             _playerMode = PlayerMode();
-            if (_playerMode && !_processLoopbackFailed)
+            if (_playerMode)
             {
-                // the first tick attaches a capture to the shown player, and silence shows until one plays
+                // the first tick attaches a capture to the shown player, and silence shows until one plays; when per-app
+                // capture is unavailable here the source stays silent instead of falling back to the whole output
                 _recPid = -1;
                 _timer = new System.Threading.Timer(_ => Tick(), null, 0, 1000 / Fps);
-                log.LogInformation("spectrum: following the Now Playing app");
+                log.LogInformation(_processLoopbackFailed
+                    ? "spectrum: per-app capture unavailable: the Now playing source stays silent"
+                    : "spectrum: following the Now Playing app");
                 return;
             }
             MMDevice? device = null;
@@ -372,12 +375,6 @@ public sealed class SpectrumAnalyzer(ConfigStore config, ILogger<SpectrumAnalyze
                 // loopback stays on the device it was opened on: follow the user to a new default output (speakers to
                 // headphones), or the bars would sit flat while the new device plays
                 if (everySecond && DefaultOutputId() is { } id && id != _deviceId) { Stop("default output changed"); Start(); return; }
-                // no per-app capture on this Windows: the whole output, but only while the shown player plays
-                if (playerMode)
-                {
-                    if (retarget) _playerPlaying = (PlayerPids?.Invoke().Count ?? 0) > 0;
-                    if (!_playerPlaying) { _frame = new int[Bands]; return; }
-                }
             }
             // WASAPI loopback delivers nothing while the computer is silent: show silence instead of the last sound
             if (Now - Interlocked.Read(ref _lastAudio) > 250) { _frame = new int[Bands]; return; }
@@ -398,15 +395,17 @@ public sealed class SpectrumAnalyzer(ConfigStore config, ILogger<SpectrumAnalyze
     /// </summary>
     private bool FollowPlayer()
     {
+        lock (_gate) if (_processLoopbackFailed) return true; // no per-app capture here: stay silent
         var pids = PlayerPids?.Invoke() ?? [];
         var pid = pids.Count > 0 ? pids[0] : 0;
         lock (_gate) if (pid == _recPid) return true;
         StopRecorder();
         lock (_gate) _recPid = pid;
         if (pid == 0) return true;
+        WasapiRecorder? rec = null;
         try
         {
-            var rec = new WasapiRecorderBuilder().WithProcessLoopback((uint)pid, ProcessLoopbackMode.IncludeTargetProcessTree)
+            rec = new WasapiRecorderBuilder().WithProcessLoopback((uint)pid, ProcessLoopbackMode.IncludeTargetProcessTree)
                 .BuildAsync().GetAwaiter().GetResult();
             var fmt = rec.WaveFormat;
             _sampleRate = fmt.SampleRate;
@@ -422,7 +421,10 @@ public sealed class SpectrumAnalyzer(ConfigStore config, ILogger<SpectrumAnalyze
         }
         catch (Exception ex)
         {
-            log.LogInformation("spectrum: per-app capture unavailable ({Msg}): the whole output while the player plays", ex.Message);
+            // StartRecording threw before _rec took it: the client is still ours to release (and Dispose() stops a
+            // recorder that was already published, so only an unpublished one is disposed here)
+            if (rec is not null) { lock (_gate) { if (!ReferenceEquals(_rec, rec)) try { rec.Dispose(); } catch { } } }
+            log.LogInformation("spectrum: per-app capture unavailable ({Msg}): the Now playing source stays silent", ex.Message);
             lock (_gate) _processLoopbackFailed = true;
             Stop("per-app capture unavailable");
             Start();
@@ -439,7 +441,11 @@ public sealed class SpectrumAnalyzer(ConfigStore config, ILogger<SpectrumAnalyze
         try { rec.Dispose(); } catch { }
     }
 
-    public void Dispose() => Stop();
+    public void Dispose()
+    {
+        lock (_gate) _shutdown = true;
+        Stop();
+    }
 #else
     // Linux: the default output's monitor through parec, with "Show sound levels on Linux" on and on PipeWire only, under
     // the same rules as the level meters (#792): the monitor is the source listed as "Monitor of Sink" of the default

@@ -345,7 +345,8 @@ test('multi option preserves saved unlisted quota provider IDs when toggling cho
   await layout(page, [widget('quotas', { providers: ['claude', 'alibaba'] })]);
   await page.goto('/settings/');
   await page.locator('#canvas [title="AI quotas"]').click();
-  const codexCheckbox = page.locator('#inspector label.check', { hasText: 'Codex' }).locator('input[type="checkbox"]');
+  // the provider choice itself, not "Show Codex's latest local session" (#1247)
+  const codexCheckbox = page.locator('#inspector label.check', { hasText: /^\s*Codex\s*$/ }).locator('input[type="checkbox"]');
   await expect(codexCheckbox).toBeVisible();
   await codexCheckbox.check();
   await page.locator('#save').click();

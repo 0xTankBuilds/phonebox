@@ -75,4 +75,18 @@ class FdCensusTest {
         // the defaults keep a fixed 2 s for the other streams
         assertEquals(2000L, AgentStream.retryWait(false, null, 6, 2000, 2000, 2000))
     }
+
+    @Test
+    fun beforeAndroid10TheWatchLogsEarlierAndCloser() {
+        // #1291: Android 8 and 9 stop near 1024 descriptors, so the climb shows from 400 in steps of 100
+        val old = FdCensus.Watch.forSdk(26)
+        assertNull(old.check(mapOf("socket" to 399)))
+        assertEquals("400 (socket 400)", old.check(mapOf("socket" to 400)))
+        assertNull(old.check(mapOf("socket" to 499)))
+        assertEquals("500 (socket 500)", old.check(mapOf("socket" to 500)))
+        // Android 10 and later keep the old marks
+        val new = FdCensus.Watch.forSdk(29)
+        assertNull(new.check(mapOf("socket" to 999)))
+        assertEquals("1000 (socket 1000)", new.check(mapOf("socket" to 1000)))
+    }
 }

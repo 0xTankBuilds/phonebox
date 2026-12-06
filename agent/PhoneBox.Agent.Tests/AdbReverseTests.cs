@@ -152,6 +152,43 @@ public sealed class AdbReverseTests : IDisposable
         Assert.DoesNotContain(Calls(), call => call.StartsWith("-s READER ", StringComparison.Ordinal));
     }
 
+    /// <summary>
+    /// Devices adb reaches over the network (Wi-Fi ADB, #1213: an address and port, or a paired phone adb reconnected by
+    /// itself through mDNS) are never set up with "Phone to use" empty; a USB phone next to them still is. Named exactly
+    /// in "Phone to use", the network device is the one set up.
+    /// </summary>
+    [Theory]
+    [InlineData("192.168.1.20:41000")]
+    [InlineData("adb-R58M12345-AbCdEf._adb-tls-connect._tcp")]
+    public async Task ANetworkDeviceIsSetUpOnlyWhenPhoneToUseNamesIt(string network)
+    {
+        var fake = FakeAdb(["PANEL", network], "", null, sdk: 30);
+        var path = Path.Combine(_dir, "config.json");
+        var store = new ConfigStore(path);
+        string Settings(string? serial) => JsonSerializer.Serialize(new
+        {
+            adbPath = fake, deviceSerial = serial, display = new { homeScreen = false, keepAwake = false, openOnConnect = false },
+        });
+        Assert.Null(store.Save(Settings(null)));
+        using var adb = new AdbReverse(store, NullLogger<AdbReverse>.Instance);
+        await Pass(adb);
+        Assert.Equal(["PANEL", network], adb.AllDevices);
+        Assert.Equal("PANEL", adb.Devices);
+        Assert.Contains("-s PANEL reverse tcp:8765 tcp:8765", Calls());
+        Assert.DoesNotContain(Calls(), call => call.StartsWith("-s " + network + " ", StringComparison.Ordinal));
+
+        // a different serial for the same address, as after Wireless debugging is turned on again, is not a pick either
+        Assert.Null(store.Save(Settings(network.Contains(':') ? "192.168.1.20:45555" : "adb-R58M12345-ZzZzZz._adb-tls-connect._tcp")));
+        await Pass(adb);
+        Assert.Equal("", adb.Devices);
+        Assert.DoesNotContain(Calls(), call => call.StartsWith("-s " + network + " ", StringComparison.Ordinal));
+
+        Assert.Null(store.Save(Settings(network)));
+        await Pass(adb);
+        Assert.Equal(network, adb.Devices);
+        Assert.Contains("-s " + network + " reverse tcp:8765 tcp:8765", Calls());
+    }
+
     [Fact]
     public async Task IgnoringAnAttachedDeviceRemovesOnlyThisAgentsReverseRule()
     {

@@ -69,6 +69,12 @@ test('Remove sends an empty password and hides itself', async ({ page }) => {
   expect(await page.evaluate(() => cfg.mqtt.password)).toBe('');
   await expect(page.locator('#mqttPasswordRemove')).toBeHidden();
   await expect(page.locator('#mqttPassword')).toHaveAttribute('placeholder', '');
+  // typing a replacement password (even across a redraw) then clearing the field keeps it removed
+  await page.locator('#mqttPassword').fill('other');
+  await page.evaluate(() => renderMqtt());
+  await page.locator('#mqttPassword').fill('');
+  expect(await page.evaluate(() => cfg.mqtt.password)).toBe('');
+  expect(await page.evaluate(() => JSON.stringify(cfg.mqtt))).not.toContain('removing');
 });
 
 test('without a password saved there is nothing to remove', async ({ page }) => {

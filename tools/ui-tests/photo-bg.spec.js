@@ -53,5 +53,5 @@ test('settings: the photo background switch and dim are saved with the page', as
   await page.locator('#save').click();
   await expect(page.locator('#save')).toBeDisabled();
   const saved = await page.evaluate(async () => (await (await fetch('/api/settings')).json()).pages[0].photoBg);
-  expect(saved).toEqual({ enabled: true, dim: 75 });
+  expect(saved).toEqual({ enabled: true, dim: 75, blur: 0, source: 'photos' });
 });

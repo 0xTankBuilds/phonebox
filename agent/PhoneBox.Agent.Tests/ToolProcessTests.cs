@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text;
 using PhoneBox.Agent;
 using Xunit;
 
@@ -60,6 +61,20 @@ public sealed class ToolProcessTests
         }
         finally { File.Delete(marker); }
     }
+
+    [Fact]
+    public async Task GitHubCliOutputIsReadAsUtf8()
+    {
+        // "relatório ✓" as UTF-8 bytes, written raw so the child's own console encoding plays no part (#1203)
+        var start = Shell(
+            "$b = [byte[]](114,101,108,97,116,195,179,114,105,111,32,226,156,147); $o = [Console]::OpenStandardOutput(); $o.Write($b, 0, $b.Length); $o.Flush()",
+            @"printf 'relat\303\263rio \342\234\223'");
+        Assert.Equal("relatório ✓", await GitHubMonitor.RunGh(start, default));
+        // the default differs per machine (code page, console or not), so check the choice itself as well
+        Assert.Equal(Encoding.UTF8.WebName, start.StandardOutputEncoding?.WebName);
+        Assert.Empty(start.StandardOutputEncoding!.GetPreamble());
+    }
+
     [Fact]
     public async Task CancellingGitHubRefreshReapsTheCli()
     {

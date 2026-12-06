@@ -66,7 +66,7 @@ test('Settings › Phones: a device home page lists its own pages, and empty fol
   await page.goto('/settings/#general');
   const card = page.locator('#phoneList .phone-row').first();
   await expect(card).toBeVisible();
-  const select = card.locator('select');
+  const select = card.locator('select[data-field="homePage"]');
   // empty is not "the first page": it is whatever Page switching sets for every device
   await expect(select.locator('option').first()).toHaveText('Same as all devices');
   await expect(select).toHaveValue('');
@@ -84,4 +84,32 @@ test('Settings › Phones: a device home page lists its own pages, and empty fol
   expect((await select.locator('option').allTextContents()).map((s) => s.trim())).not.toContain(title);
   await select.selectOption({ index: 1 });
   await expect(page.locator('#save')).toBeEnabled();
+});
+
+test('Settings › Phones: each device can override idle dim and pixel shift', async ({ page }) => {
+  await page.goto('/settings/#general');
+  const card = page.locator('#phoneList .phone-row').first();
+  await expect(card).toBeVisible();
+  // Controls are properly associated with their labels for assistive technologies
+  const dim = card.getByLabel('Dim when idle (minutes)');
+  const shift = card.getByLabel('Pixel shift');
+  await expect(dim).toHaveValue('');
+  await expect(dim).toHaveAttribute('placeholder', 'Same as all devices');
+  await expect(shift).toHaveValue('');
+  await expect(shift.locator('option').first()).toHaveText('Same as all devices');
+
+  // Exponent notation parses as the full number (1e2 -> 100) before clamping
+  await dim.fill('1e2');
+  await shift.selectOption('true');
+  await expect(page.locator('#save')).toBeEnabled();
+  await page.locator('#save').click();
+  await expect(page.locator('#save')).toBeDisabled();
+  const savedAfterExponent = await page.evaluate(async () => (await (await fetch('/api/settings')).json()).phones);
+  expect(savedAfterExponent[0].idleDimMin).toBe(100);
+  expect(savedAfterExponent[0].pixelShift).toBe(true);
+
+  await dim.fill('0');
+  await shift.selectOption('false');
+  await expect(dim).toHaveValue('0');
+  await expect(shift).toHaveValue('false');
 });
