@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **WebView recovery (#1335)**: the panel no longer dies with its WebView renderer. When Android loses that process
+  (a crash, or the low-memory killer), the app replaces the view and loads the panel again instead of being killed with
+  it; the page restores its own night screen, and immersive mode and the standby screen hold are re-applied.
+
+- **GitHub Copilot CLI Remote Approval**: with Copilot CLI's `permissionRequest` hook running
+  `copilot-cli-bridge.py approve`, a permission request shows on the phone as the usual Allow / Deny card, and the
+  answer goes back to Copilot CLI. A decline, a timeout (120 seconds by default), an unreachable agent or an answer the
+  script cannot read all deny; arguments are redacted before they leave the script. The script reaches the agent over
+  the loopback or, from WSL2 with NAT, over the Wi-Fi port with the webhook key, which can register and read a request
+  but never decide it. See [docs/COPILOT-CLI.md](docs/COPILOT-CLI.md).
 - **WorkBuddy sessions**: a chat is found even when WorkBuddy writes no status file for it. WorkBuddy 5.12 runs its
   daemon inside the desktop app instead of starting the CLI that maintains `~/.workbuddy/sessions`, so that folder can
   be days old while chats are being answered, and the phone showed no WorkBuddy row at all — with the task progress
@@ -32,6 +42,12 @@
 - Power controls widget: choose which of the sleep, restart and shutdown buttons it shows (part of #1308, request by
   [muditdua](https://github.com/muditdua)).
 - Mistral Vibe approvals on the phone: the agent polls Vibe's local app server and shows open approval callbacks on the phone through the existing approvals card, answered via the same local API (approach B, off by default) (#1314, by [seguinGregory]).
+- Discord: a **Soundboard** tab in the Discord widget's Side by side layout. While you are in a voice channel it lists
+  the sounds Discord lets you play there (Discord's own first, then each server's) as keys with their emoji, and a tap
+  plays one in the call. It needs no new approval in Discord (it uses the voice permission PhoneBox already has), the
+  list is read only while the tab is on screen, and playing needs the widget's Control like mute and deafen; only a
+  sound from the list the agent read plays. Discord's cooldown and Nitro limits stay, with Discord's own message
+  (#922).
 
 ## 0.10.13 — 2026-12-05
 

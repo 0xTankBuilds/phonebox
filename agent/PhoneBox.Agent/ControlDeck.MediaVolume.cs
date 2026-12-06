@@ -62,6 +62,27 @@ public sealed partial class ControlDeck
         return p == word || word.Length >= 4 && p.Length >= 4 && (word.Contains(p) || p.Contains(word));
     }
 
+    /// <summary>
+    /// The processes whose sound the Spectrum bars follow in "Now playing" mode: the shown player's mixer sessions,
+    /// loudest first. Empty while nothing plays (paused, no player, or a player without a session of its own).
+    /// </summary>
+    internal static IReadOnlyList<int> PlayerPids(MediaSnapshot? media, IEnumerable<DeckSession> sessions) =>
+        media is not { Playing: true, SourceId: not null } ? []
+            : MediaSessions(media.SourceId, media.App, sessions).OrderByDescending(s => s.Peak).Select(s => s.Pid).Distinct().ToList();
+
+    /// <summary><see cref="PlayerPids"/> for the player Now Playing shows.</summary>
+    public IReadOnlyList<int> ShownPlayerPids(MediaSnapshot? systemMedia)
+    {
+        try
+        {
+            var media = EffectiveMedia(systemMedia);
+            if (media is not { Playing: true }) return [];
+            var audio = Audio();
+            return audio.Available ? PlayerPids(media, audio.Sessions) : [];
+        }
+        catch { return []; }
+    }
+
     /// <summary>The playing app's own volume, or null when it has no session in the mixer.</summary>
     public AudioSnapshot? MediaAppAudio(MediaSnapshot? media)
     {
