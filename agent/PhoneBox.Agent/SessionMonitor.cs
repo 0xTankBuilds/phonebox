@@ -12,13 +12,15 @@ namespace PhoneBox.Agent;
 /// tools that report no heartbeat, so a stale badge keyed on this never fires for them.</param>
 /// <param name="Recent">Whether the tool's own feed (WorkBuddy's heartbeat) is fresh, judged on this
 /// computer's clock — not the phone's. Null for tools that report no feed freshness.</param>
+/// <param name="CodexCompletedAt">When Codex last completed a turn successfully, even if another turn
+/// is already running. Zero before the first completion and null for other tools.</param>
 public sealed record AgentSession(string Id, string Tool, string Name, string Project, string Status,
     string? WaitingFor, long Since, long StartedAt, int? Pid = null,
     string? Model = null, string? Effort = null, long? TotalTokens = null, long? InputTokens = null,
     long? OutputTokens = null, long? CachedInputTokens = null, long? ReasoningTokens = null,
     long? LastInputTokens = null, long? ContextWindow = null, long? TurnStartedAt = null,
     string? Outcome = null, string? LastTool = null, string? Title = null,
-    long? Heartbeat = null, bool? Recent = null);
+    long? Heartbeat = null, bool? Recent = null, long? CodexCompletedAt = null);
 
 /// <summary>
 /// Watches running AI coding sessions (local and read-only):
@@ -841,8 +843,8 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
                     CachedInputTokens: details.CachedInputTokens, ReasoningTokens: details.ReasoningTokens,
                     LastInputTokens: details.LastInputTokens, ContextWindow: details.ContextWindow,
                     TurnStartedAt: details.TurnStartedAt, Outcome: details.Lifecycle switch
-                    { "task_complete" => "completed", "turn_aborted" => "aborted", _ => null },
-                    LastTool: details.LastTool);
+                    { "task_complete" => "completed", "task_failed" => "failed", "turn_aborted" => "aborted", _ => null },
+                    LastTool: details.LastTool, CodexCompletedAt: details.CompletedAt);
             }
             catch { }
             if (s is not null) yield return s;
@@ -890,7 +892,10 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
 
     private sealed record CodexDetails(string? Model, string? Effort, long? TotalTokens, long? InputTokens,
         long? OutputTokens, long? CachedInputTokens, long? ReasoningTokens, long? LastInputTokens,
-        long? ContextWindow, long? LastActivityAt, long? TurnStartedAt, string? Lifecycle, string? LastTool, long ReadOffset);
+        long? ContextWindow, long? LastActivityAt, long? TurnStartedAt, string? Lifecycle, string? LastTool,
+        string? ActiveTurn, long CompletedAt, IReadOnlyList<string>? CompletedTurns, long ReadOffset);
+
+    private const int MaxRecentCodexCompletions = 16;
 
     /// <summary>
     /// A line longer than this is skipped unread when following a rollout. The lines read (token counts, turn context,
@@ -921,6 +926,9 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
         var reasoningTokens = previous?.ReasoningTokens;
         var lastInputTokens = previous?.LastInputTokens;
         var contextWindow = previous?.ContextWindow;
+        var activeTurn = previous?.ActiveTurn;
+        var completedAt = previous?.CompletedAt ?? 0;
+        List<string>? completedTurns = null;
         var complete = ForEachLine(fs, MaxCodexLineBytes, line =>
         {
             var span = line.Span;
@@ -953,8 +961,34 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
                     }
                     if (eventType is "task_started" or "task_complete" or "turn_aborted")
                     {
-                        lifecycle = eventType;
-                        if (eventType == "task_started") turnStartedAt = ts;
+                        var turn = Str(payload, "turn_id");
+                        if (eventType == "task_started")
+                        {
+                            lifecycle = eventType;
+                            activeTurn = turn;
+                            turnStartedAt = ts;
+                            return;
+                        }
+                        var failed = eventType == "task_complete" && payload.TryGetProperty("error", out var error)
+                            && error.ValueKind != JsonValueKind.Null;
+                        // Stop hooks can complete an earlier turn after the next one has started.
+                        // Record its completion without changing which turn the session row describes.
+                        var currentTurn = turn is null || activeTurn is null || turn == activeTurn;
+                        if (eventType == "task_complete" && !failed && ts is long at && at > completedAt)
+                        {
+                            if (turn is null ? lifecycle != "task_complete"
+                                : (completedTurns ?? previous?.CompletedTurns)?.Contains(turn) != true)
+                            {
+                                completedAt = at;
+                                if (turn is not null)
+                                {
+                                    completedTurns ??= previous?.CompletedTurns?.ToList() ?? [];
+                                    if (completedTurns.Count == MaxRecentCodexCompletions) completedTurns.RemoveAt(0);
+                                    completedTurns.Add(turn);
+                                }
+                            }
+                        }
+                        if (currentTurn) lifecycle = failed ? "task_failed" : eventType;
                     }
                 }
                 else if (type == "turn_context")
@@ -968,7 +1002,8 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
             catch (JsonException) { }
         });
         return new CodexDetails(model, effort, totalTokens, inputTokens, outputTokens, cachedInputTokens,
-            reasoningTokens, lastInputTokens, contextWindow, lastActivityAt, turnStartedAt, lifecycle, lastTool, start + complete);
+            reasoningTokens, lastInputTokens, contextWindow, lastActivityAt, turnStartedAt, lifecycle, lastTool,
+            activeTurn, completedAt, completedTurns ?? previous?.CompletedTurns, start + complete);
     }
 
     /// <summary>
