@@ -749,7 +749,8 @@ public sealed class MediaMonitor : BackgroundService
     {
         var handler = new SocketsHttpHandler
         {
-            AllowAutoRedirect = false,
+            AllowAutoRedirect = true,
+            MaxAutomaticRedirections = 3,
             UseCookies = false,
             UseProxy = false,
             ConnectTimeout = TimeSpan.FromSeconds(4),
@@ -835,7 +836,15 @@ public sealed class MediaMonitor : BackgroundService
         return cache is null ? null : Path.Combine(cache, "audacious");
     }
 
-    private static readonly string[] ChromiumTempPrefixes = [".org.chromium.Chromium.", ".com.google.Chrome.", "..com.vivaldi.Vivaldi."];
+    private static readonly string[] ChromiumTempPrefixes =
+    [
+        ".org.chromium.Chromium.",
+        ".com.google.Chrome.",
+        "..com.vivaldi.Vivaldi.",
+        ".com.brave.Browser.",
+        ".com.microsoft.Edge.",
+        ".com.operasoftware.Opera.",
+    ];
 
     private static readonly System.Buffers.SearchValues<char> TempNameChars =
         System.Buffers.SearchValues.Create("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789");
@@ -898,6 +907,8 @@ public sealed class MediaMonitor : BackgroundService
                 var bytes = await File.ReadAllBytesAsync(path);
                 return bytes.Length <= MaxArtBytes && SniffImageMime(bytes) is { } mime ? new AlbumArt(bytes, mime) : null;
             }
+            if (url.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
+                return DecodeDataArt(url);
             if (url.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || url.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
             {
                 var bytes = await DownloadArt(Http, url, ArtDeadline);
@@ -906,6 +917,22 @@ public sealed class MediaMonitor : BackgroundService
         }
         catch (Exception ex) { log.LogDebug("cover art: {Msg}", ex.Message); }
         return null;
+    }
+
+    internal static AlbumArt? DecodeDataArt(string url)
+    {
+        if (!url.StartsWith("data:", StringComparison.OrdinalIgnoreCase)) return null;
+        var comma = url.IndexOf(',');
+        if (comma < 5) return null;
+        var header = url.AsSpan(5, comma - 5);
+        if (!header.EndsWith(";base64", StringComparison.OrdinalIgnoreCase)) return null;
+        var payload = url.AsSpan(comma + 1).Trim();
+        if (payload.IsEmpty || payload.Length > (MaxArtBytes / 3 + 2) * 4) return null;
+        var buf = new byte[(payload.Length * 3) / 4 + 4];
+        if (!Convert.TryFromBase64Chars(payload, buf, out var written) || written <= 0 || written > MaxArtBytes)
+            return null;
+        var slice = buf.AsSpan(0, written);
+        return SniffImageMime(slice) is { } mime ? new AlbumArt(slice.ToArray(), mime) : null;
     }
 
     /// <summary>Swiping between players is Windows only for now.</summary>

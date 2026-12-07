@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.10.19 — 2026-12-08
+
+- **Linux Now Playing cover art (#1414)**: decode `data:` base64 image URIs from `mpris:artUrl`, follow public HTTP redirects for album art URLs, and recognize Brave/Edge/Opera Chromium temp cover files.
+- **Codex completion chimes (#1410)**: fix false and missed completion chimes by tracking real turn boundaries and ignoring non-turn/stale state transitions.
+
 ## 0.10.18 — 2026-12-07
 
 - **Top memory processes (#1409)**: `/api/procs` now always includes the highest-RAM process groups alongside the highest-CPU ones (and the panel requests `top=200`), so idle high-memory processes are never dropped on busy systems.
