@@ -34,12 +34,14 @@ W.camera = {
     const wq = 'widget=' + encodeURIComponent(`${page.id}/${w.id}`);
     let alive = true, running = false, inflight = null, front = 0;
     const urls = [null, null]; // the picture in each layer
+    const screens = [false, false]; // whether that picture is the computer's screen
     // this widget's camera in the public config: how often to ask (its own rate) and whether it is the screen
     const source = () => (Array.isArray(cfg.cameras) ? cfg.cameras : []).find((c) => c.id === o.camera);
     const every = () => 1000 / Math.max(1, Math.min(10, +source()?.fps || DEFAULT_FPS));
-    // the screen's sign follows the picture: up while one is shown, gone with it
+    // the screen's sign follows the picture on show: up while a picture of the screen is, gone with it. Each picture
+    // carries what its source was when it was asked for, so a change of camera mid-download can't mislabel it
     const mark = () => {
-      const on = !!(source()?.screen && urls[front]);
+      const on = !!(screens[front] && urls[front]);
       live.hidden = !on;
       live.classList.toggle('on', on);
     };
@@ -53,6 +55,7 @@ W.camera = {
         layers[i].classList.remove('on');
         layers[i].removeAttribute('src');
         if (urls[i]) { URL.revokeObjectURL(urls[i]); urls[i] = null; }
+        screens[i] = false;
       }
       mark();
     };
@@ -70,6 +73,7 @@ W.camera = {
         // nothing on screen (just shown again, or the last download failed): ask for the latest picture even if this widget
         // was sent it before, instead of an "unchanged" 204
         const fresh = urls[front] ? '' : '&fresh=true';
+        const screen = !!source()?.screen;
         const r = await Promise.race([fetch(`${API}/camera?${wq}${fresh}`, { cache: 'no-store', headers: PANEL_HEADERS, signal: ctl.signal }), deadline]);
         if (r.status === 204) return every(); // the agent has nothing newer than what is shown
         if (r.ok) {
@@ -86,6 +90,7 @@ W.camera = {
           if (!visible()) { next.removeAttribute('src'); URL.revokeObjectURL(url); return 0; }
           if (urls[back]) URL.revokeObjectURL(urls[back]);
           urls[back] = url;
+          screens[back] = screen;
           next.classList.add('on');
           layers[front].classList.remove('on');
           front = back;

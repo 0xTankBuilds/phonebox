@@ -13,10 +13,10 @@ public sealed class DesktopCameraTests : IDisposable
 
     public void Dispose() { File.Delete(_path); File.Delete(_path + ".bak"); }
 
-    private ConfigStore Store(bool desktop, bool overWifi = false)
+    private ConfigStore Store(bool desktop, bool overWifi = false, string serial = "")
     {
         File.WriteAllText(_path, $$$"""
-            {"cameras":{"desktop":{{{(desktop ? "true" : "false")}}},"desktopOverWifi":{{{(overWifi ? "true" : "false")}}},
+            {"deviceSerial":"{{{serial}}}","cameras":{"desktop":{{{(desktop ? "true" : "false")}}},"desktopOverWifi":{{{(overWifi ? "true" : "false")}}},
               "sources":[{"id":"screen0001","kind":"desktop","name":""},{"id":"cam000001","name":"Door","url":"rtsp://10.0.0.3/a"}]},
              "pages":[{"id":"p","title":"P","widgets":[
                {"id":"s","type":"camera","x":0,"y":0,"w":4,"h":3,"options":{"camera":"screen0001"}},
@@ -84,23 +84,93 @@ public sealed class DesktopCameraTests : IDisposable
         var (feeds, runs) = Make(Store(desktop: true));
         using (feeds)
         {
-            var wifi = feeds.Frame("phone", "p/s", overWifi: true);
+            var wifi = feeds.Frame("phone", "p/s", route: CameraRoute.Wifi);
             Assert.Equal((403, "screen-wifi"), (wifi.Status, wifi.State));
             Assert.Empty(runs);
             Assert.Equal((503, "starting"), (feeds.Frame("phone", "p/s").Status, feeds.Frame("phone", "p/s").State));
             var (_, source) = Assert.Single(runs);
             Assert.Equal(CameraFeeds.DesktopKind, source.Kind);
             // a running capture still isn't handed to a Wi-Fi asker
-            Assert.Equal("screen-wifi", feeds.Frame("other", "p/s", overWifi: true).State);
+            Assert.Equal("screen-wifi", feeds.Frame("other", "p/s", route: CameraRoute.Wifi).State);
             // an RTSP camera goes over Wi-Fi as before
-            Assert.Equal("starting", feeds.Frame("phone", "p/c", overWifi: true).State);
+            Assert.Equal("starting", feeds.Frame("phone", "p/c", route: CameraRoute.Wifi).State);
         }
         var (allowed, allowedRuns) = Make(Store(desktop: true, overWifi: true));
         using (allowed)
         {
-            Assert.Equal("starting", allowed.Frame("phone", "p/s", overWifi: true).State);
+            Assert.Equal("starting", allowed.Frame("phone", "p/s", route: CameraRoute.Wifi).State);
             Assert.Single(allowedRuns);
         }
+    }
+
+    [Theory]
+    [InlineData("", false)]                    // every USB phone
+    [InlineData("R58M12345", false)]           // one phone on a cable
+    [InlineData("192.168.1.20:41000", true)]   // Wireless debugging: adb's tunnel then carries a phone on Wi-Fi
+    [InlineData("adb-R58M12345-AbCdEf._adb-tls-connect._tcp", true)]
+    public void TheAdbTunnelCountsAsWifiWhenItCarriesAPhoneOnWirelessDebugging(string serial, bool wifi)
+    {
+        var (feeds, runs) = Make(Store(desktop: true, serial: serial));
+        using (feeds)
+        {
+            Assert.Equal(wifi ? "screen-wifi" : "starting", feeds.Frame("phone", "p/s", route: CameraRoute.Tunnel).State);
+            Assert.Equal(wifi ? 0 : 1, runs.Count);
+            // this computer itself is never Wi-Fi
+            Assert.Equal("starting", feeds.Frame(null, "p/s", route: CameraRoute.Local).State);
+        }
+        var (allowed, _) = Make(Store(desktop: true, overWifi: true, serial: serial));
+        using (allowed) Assert.Equal("starting", allowed.Frame("phone", "p/s", route: CameraRoute.Tunnel).State);
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("1")]
+    [InlineData("\"true\"")]
+    [InlineData("{}")]
+    public void AMalformedSwitchReadsAsOff(string value)
+    {
+        var store = Store(desktop: true, overWifi: true);
+        Assert.True(store.Get().Cameras.Desktop);
+        // edited by hand: the file still loads, and anything but true turns the screen off rather than keeping it on
+        File.WriteAllText(_path, File.ReadAllText(_path).Replace("\"desktop\":true", $"\"desktop\":{value}")
+            .Replace("\"desktopOverWifi\":true", $"\"desktopOverWifi\":{value}"));
+        var cameras = new ConfigStore(_path).Get().Cameras;
+        Assert.False(cameras.Desktop);
+        Assert.False(cameras.DesktopOverWifi);
+        Assert.Equal(2, cameras.Sources.Count);
+    }
+
+    [Fact]
+    public void ARunningScreenIsNeverServedUnderAnotherSourcesRules()
+    {
+        var store = Store(desktop: true);
+        var (feeds, runs) = Make(store);
+        using var keep = feeds;
+        feeds.Frame("phone", "p/s");
+        var (screenRun, _) = Assert.Single(runs);
+        // the screen's id turned into an RTSP camera with no SettingsSaved (the file edited by hand): a Wi-Fi request
+        // must not renew the screen's capture under the RTSP camera's rules
+        Assert.Null(store.Save(File.ReadAllText(_path).Replace("\"kind\":\"desktop\",\"name\":\"\"", "\"name\":\"Now RTSP\",\"url\":\"rtsp://10.0.0.9/a\"")));
+        Assert.Equal(CameraFeeds.RtspKind, store.Get().Cameras.Sources.Single(s => s.Id == "screen0001").Kind);
+        Assert.Equal("starting", feeds.Frame("phone", "p/s", route: CameraRoute.Wifi).State);
+        Assert.True(screenRun.Disposed);
+        Assert.Equal(2, runs.Count);
+        Assert.Equal(CameraFeeds.RtspKind, runs[1].Source.Kind);
+    }
+
+    [Fact]
+    public void AScreenTurnedOffByHandStopsWithinASecond()
+    {
+        var store = Store(desktop: true);
+        var (feeds, runs) = Make(store);
+        using var keep = feeds;
+        feeds.Frame(null, "p/s");
+        feeds.Frame(null, "p/c");
+        // no SettingsSaved: the next tick stops the screen, and only the screen
+        Assert.Null(store.Save(File.ReadAllText(_path).Replace("\"desktop\":true", "\"desktop\":false")));
+        feeds.Tick();
+        Assert.True(runs.Single(r => r.Source.Kind == CameraFeeds.DesktopKind).Run.Disposed);
+        Assert.False(runs.Single(r => r.Source.Kind == CameraFeeds.RtspKind).Run.Disposed);
     }
 
     [Fact]

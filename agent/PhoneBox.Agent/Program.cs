@@ -787,11 +787,12 @@ app.MapGet("/api/photos/{id}/name", (string id, string? widget, HttpRequest req,
 // "fresh" is read as text, not bound as a bool: a value the bool binder can't parse ("1") would answer 400 instead
 app.MapGet("/api/camera", (string? widget, string? fresh, HttpRequest req, HttpResponse res, CameraFeeds cameras) =>
 {
-    // the screen goes over Wi-Fi only when allowed (#1131): USB and this computer itself are the other ports. An iPhone's
-    // USB link arrives on the Wi-Fi port (IosUsbBridge), so it counts as Wi-Fi here, the stricter side
+    // the screen goes over Wi-Fi only when allowed (#1131): the port says the route, and CameraFeeds counts the adb tunnel
+    // as Wi-Fi when it carries a phone on Wireless debugging. An iPhone's USB link arrives on the Wi-Fi port
+    // (IosUsbBridge), so it counts as Wi-Fi here, the stricter side
     var port = req.HttpContext.Connection.LocalPort;
-    var (status, jpeg, state) = cameras.Frame(req.Headers["X-PhoneBox-Device"].ToString(), widget, fresh is "true" or "1",
-        overWifi: port != usb.Port && port != Port);
+    var route = port == usb.Port ? CameraRoute.Tunnel : port == Port ? CameraRoute.Local : CameraRoute.Wifi;
+    var (status, jpeg, state) = cameras.Frame(req.Headers["X-PhoneBox-Device"].ToString(), widget, fresh is "true" or "1", route);
     res.Headers.CacheControl = "no-store";
     res.Headers["X-Content-Type-Options"] = "nosniff";
     if (status == 204) return Results.NoContent(); // no newer picture than the one this widget has

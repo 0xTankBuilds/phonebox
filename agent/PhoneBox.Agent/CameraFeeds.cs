@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
 namespace PhoneBox.Agent;
@@ -14,8 +15,10 @@ public sealed class CameraConfig
     /// This computer's screen may be shown as a camera (#1131, Windows). Off by default and apart from the cameras
     /// themselves: everything on the screen (messages, passwords, notifications) reaches the phone.
     /// </summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
     public bool Desktop { get; set; }
     /// <summary>The screen also goes to a phone on the paired Wi-Fi link; without it, only over USB.</summary>
+    [JsonConverter(typeof(OptInBoolJsonConverter))]
     public bool DesktopOverWifi { get; set; }
 }
 
@@ -40,6 +43,17 @@ public sealed class CameraSource
 /// a few seconds after the last request. ffmpeg's own messages can contain the address (and with it the password), so
 /// they never reach the phone: it gets one of a few fixed states, and the log gets a masked line.
 /// </summary>
+/// <summary>How a picture request reached the agent, for the screen's Wi-Fi switch (#1131).</summary>
+public enum CameraRoute
+{
+    /// <summary>From this computer itself (the settings page's preview, a browser here).</summary>
+    Local,
+    /// <summary>On the adb tunnel's port: a phone on a cable, or one reached by Wireless debugging (see <see cref="AgentConfig.IsNetworkSerial"/>).</summary>
+    Tunnel,
+    /// <summary>On the paired Wi-Fi link (an iPhone's cable link arrives here too).</summary>
+    Wifi,
+}
+
 public sealed partial class CameraFeeds : IDisposable
 {
     public const string WidgetType = "camera";
@@ -109,43 +123,63 @@ public sealed partial class CameraFeeds : IDisposable
     /// </summary>
     /// <param name="fresh">The widget shows no picture (it was hidden, or a download failed): send the latest one even if
     /// this widget was sent it before.</param>
-    /// <param name="overWifi">The request came over the paired Wi-Fi link, not USB or this computer itself.</param>
-    public (int Status, byte[]? Jpeg, string State) Frame(string? deviceId, string? widgetKey, bool fresh = false, bool overWifi = false)
+    /// <param name="route">How the request came. The adb tunnel counts as Wi-Fi when the phone it carries is one adb
+    /// reaches over the network (Wireless debugging): only "Phone to use" naming that phone's network serial puts one on
+    /// the tunnel (<see cref="AgentConfig.UsesUsbDevice"/>), and then it is the only phone there.</param>
+    public (int Status, byte[]? Jpeg, string State) Frame(string? deviceId, string? widgetKey, bool fresh = false, CameraRoute route = CameraRoute.Local)
     {
         var now = _now();
-        lock (_gate)
+        ICameraRun? stale = null;
+        try
         {
-            var cfg = _config.Get();
-            if (PanelWidgets.Find(cfg, deviceId, widgetKey, WidgetType) is not { } widget) return (404, null, "unknown");
-            var id = widget.Str("camera");
-            if (string.IsNullOrEmpty(id) || cfg.Cameras.Sources.FirstOrDefault(s => s.Id == id) is not { } source) return (404, null, "pick");
-            // checked on every picture, before a feed is touched: turning the switch off (or Wi-Fi off) stops the screen
-            // for this asker at once, and the feed itself a few seconds later at the latest
-            if (source.Kind == DesktopKind)
+            lock (_gate)
             {
-                if (!_desktopSupported || !cfg.Cameras.Desktop) return (403, null, "screen-off");
-                if (overWifi && !cfg.Cameras.DesktopOverWifi) return (403, null, "screen-wifi");
+                var cfg = _config.Get();
+                if (PanelWidgets.Find(cfg, deviceId, widgetKey, WidgetType) is not { } widget) return (404, null, "unknown");
+                var id = widget.Str("camera");
+                if (string.IsNullOrEmpty(id) || cfg.Cameras.Sources.FirstOrDefault(s => s.Id == id) is not { } source) return (404, null, "pick");
+                // checked on every picture, before a feed is touched: turning the switch off (or Wi-Fi off) stops the screen
+                // for this asker at once, and the feed itself a few seconds later at the latest
+                if (source.Kind == DesktopKind)
+                {
+                    if (!_desktopSupported || !cfg.Cameras.Desktop) return (403, null, "screen-off");
+                    var overWifi = route == CameraRoute.Wifi
+                        || route == CameraRoute.Tunnel && cfg.DeviceSerial is { Length: > 0 } serial && AgentConfig.IsNetworkSerial(serial);
+                    if (overWifi && !cfg.Cameras.DesktopOverWifi) return (403, null, "screen-wifi");
+                }
+                if (_disposed) return (503, null, "starting");
+                // a feed started for other capture settings (the config file edited by hand, before SettingsSaved ran) is
+                // never served under this source's rules: it starts over
+                if (_feeds.TryGetValue(id, out var old) && !SameCapture(old.Source, source))
+                {
+                    stale = old.Run;
+                    _feeds.Remove(id);
+                }
+                if (!_feeds.TryGetValue(id, out var feed))
+                {
+                    if (_feeds.Count >= MaxRunning) return (503, null, "busy");
+                    _feeds[id] = feed = new Feed(source);
+                }
+                feed.WantedUntil = now + KeepMs;
+                if (feed.Run is null && now >= feed.RetryAt) StartLocked(feed, now);
+                if (feed.Frame is { } jpeg && now - feed.FrameAt <= FreshMs)
+                {
+                    // this phone's widget already has this picture: 204, nothing to download or decode again
+                    var asker = (deviceId ?? "") + "\n" + widgetKey;
+                    if (!fresh && feed.Served.TryGetValue(asker, out var had) && had == feed.FrameSeq) return (204, null, "live");
+                    if (feed.Served.Count > 64) feed.Served.Clear(); // a few phones and widgets at most; never grows without bound
+                    feed.Served[asker] = feed.FrameSeq;
+                    return (200, jpeg, "live");
+                }
+                return (503, null, feed.State);
             }
-            if (_disposed) return (503, null, "starting");
-            if (!_feeds.TryGetValue(id, out var feed))
-            {
-                if (_feeds.Count >= MaxRunning) return (503, null, "busy");
-                _feeds[id] = feed = new Feed(source);
-            }
-            feed.WantedUntil = now + KeepMs;
-            if (feed.Run is null && now >= feed.RetryAt) StartLocked(feed, now);
-            if (feed.Frame is { } jpeg && now - feed.FrameAt <= FreshMs)
-            {
-                // this phone's widget already has this picture: 204, nothing to download or decode again
-                var asker = (deviceId ?? "") + "\n" + widgetKey;
-                if (!fresh && feed.Served.TryGetValue(asker, out var had) && had == feed.FrameSeq) return (204, null, "live");
-                if (feed.Served.Count > 64) feed.Served.Clear(); // a few phones and widgets at most; never grows without bound
-                feed.Served[asker] = feed.FrameSeq;
-                return (200, jpeg, "live");
-            }
-            return (503, null, feed.State);
         }
+        finally { stale?.Dispose(); }
     }
+
+    /// <summary>Whether a running feed still captures what this source asks for.</summary>
+    private static bool SameCapture(CameraSource a, CameraSource b) =>
+        a.Kind == b.Kind && a.Url == b.Url && a.Transport == b.Transport && a.Fps == b.Fps;
 
     /// <summary>
     /// The settings were saved: a camera whose address changed starts again, a removed one stops, and the screen stops at
@@ -160,8 +194,7 @@ public sealed partial class CameraFeeds : IDisposable
         {
             foreach (var (id, feed) in _feeds.ToList())
             {
-                if (sources.TryGetValue(id, out var now) && now.Kind == feed.Source.Kind && now.Url == feed.Source.Url && now.Transport == feed.Source.Transport
-                    && now.Fps == feed.Source.Fps) { feed.Source = now; continue; }
+                if (sources.TryGetValue(id, out var now) && SameCapture(now, feed.Source)) { feed.Source = now; continue; }
                 if (feed.Run is not null) stop.Add(feed.Run);
                 _feeds.Remove(id);
             }
@@ -169,15 +202,25 @@ public sealed partial class CameraFeeds : IDisposable
         foreach (var run in stop) run.Dispose();
     }
 
-    /// <summary>Once a second: stops cameras nobody asks for, restarts a stalled or ended ffmpeg (with a growing pause).</summary>
+    /// <summary>
+    /// Once a second: stops cameras nobody asks for, and the screen once its switch is off (the config file edited by
+    /// hand, which no save announces); restarts a stalled or ended ffmpeg (with a growing pause).
+    /// </summary>
     internal void Tick()
     {
         var now = _now();
+        var screenOff = !_desktopSupported || !_config.Get().Cameras.Desktop;
         List<ICameraRun> stop = [];
         lock (_gate)
         {
             foreach (var (id, feed) in _feeds.ToList())
             {
+                if (screenOff && feed.Source.Kind == DesktopKind)
+                {
+                    if (feed.Run is not null) { stop.Add(feed.Run); _log.LogInformation("camera {Name}: stopped (screen turned off)", feed.Source.Name); }
+                    _feeds.Remove(id);
+                    continue;
+                }
                 if (now >= feed.WantedUntil)
                 {
                     if (feed.Run is not null) { stop.Add(feed.Run); _log.LogInformation("camera {Name}: stopped (not on screen)", feed.Source.Name); }
