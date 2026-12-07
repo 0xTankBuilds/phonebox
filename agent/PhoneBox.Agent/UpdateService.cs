@@ -315,8 +315,13 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         var latest = _latest;
         if (appVersion is not { Length: > 0 and < 32 } || latest?.Apk is null || latest.Sums is null || !Newer(latest.Version, appVersion))
             return (PhoneApkState.None, null, null);
-        if (_phoneApk is { } ready && ready.Version == latest.Version && File.Exists(ready.Path) && HashMatches(ready.Path, ready.Sha256))
-            return (PhoneApkState.Ready, ready.Path, ready.Version);
+        if (_phoneApk is { } ready && ready.Version == latest.Version)
+        {
+            if (IsReadyPhoneApk(ready))
+                return (PhoneApkState.Ready, ready.Path, ready.Version);
+            // Clear the stale reference so concurrent callers don't keep probing a file that is being deleted/replaced.
+            Interlocked.CompareExchange(ref _phoneApk, null, ready);
+        }
         if (latest.Version == _phoneApkFailedVersion && DateTime.UtcNow < _phoneApkRetryAt)
             return (PhoneApkState.Failed, null, null);
         _ = Task.Run(() => PrefetchPhoneApkAsync(life.ApplicationStopping));
@@ -1164,6 +1169,13 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
             if (name == fileName) return hex.ToLowerInvariant();
         }
         return null;
+    }
+
+    /// <summary>True when the cached APK exists on disk and still matches its SHA-256; treats a transient sharing violation during replacement as not ready.</summary>
+    private static bool IsReadyPhoneApk(PhoneApk ready)
+    {
+        try { return File.Exists(ready.Path) && HashMatches(ready.Path, ready.Sha256); }
+        catch (IOException) { return false; }
     }
 
     /// <summary>True when the file's SHA-256 is the expected one (hex, any case).</summary>
