@@ -1565,7 +1565,11 @@ app.MapGet("/api/proxy", (string? url, CancellationToken ct) => WidgetFeedProxy.
 app.MapGet("/api/procs", (ProcessMonitor procs, int? top) =>
 {
     var all = procs.Snapshot();
-    return Results.Json(new { total = all.Sum(g => g.Count), groupCount = all.Count, groups = all.Take(Math.Clamp(top ?? 40, 1, 200)) });
+    var limit = Math.Clamp(top ?? 40, 1, 200);
+    var groups = all.Count <= limit
+        ? all
+        : all.Take(limit).Concat(all.OrderByDescending(g => g.MemMb).Take(Math.Min(limit, 50))).DistinctBy(g => g.Name).ToList();
+    return Results.Json(new { total = all.Sum(g => g.Count), groupCount = all.Count, groups });
 });
 
 app.MapGet("/api/procs/icon", (string name, ProcessMonitor procs) =>

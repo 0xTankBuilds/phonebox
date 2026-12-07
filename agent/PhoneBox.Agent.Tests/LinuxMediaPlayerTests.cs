@@ -188,5 +188,23 @@ public sealed class LinuxMediaPlayerTests
         Assert.Equal(["3"], ControlDeck.MediaSessions("spotify", "Spotify", mixer).Select(s => s.Id));
         Assert.Empty(ControlDeck.MediaSessions("vlc", "VLC", mixer));
     }
+
+    [Fact]
+    public void ReusedLocalArtFileChangesItsCacheKeyWhenOverwritten()
+    {
+        var dir = Directory.CreateTempSubdirectory("phonebox-art-key-").FullName;
+        try
+        {
+            var file = Path.Combine(dir, "1942_24.png");
+            File.WriteAllBytes(file, [1, 2, 3, 4]);
+            var url = new Uri(file).AbsoluteUri;
+            var first = MediaMonitor.ArtKey(url);
+            Assert.Equal(first, MediaMonitor.ArtKey(url));
+            File.WriteAllBytes(file, [1, 2, 3, 4, 5, 6]);
+            File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddSeconds(2));
+            Assert.NotEqual(first, MediaMonitor.ArtKey(url));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
 }
 

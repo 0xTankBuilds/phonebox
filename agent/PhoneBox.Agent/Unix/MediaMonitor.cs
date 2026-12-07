@@ -147,9 +147,10 @@ public sealed class MediaMonitor : BackgroundService
                 return;
             }
             if (_macArtKey.Length > 0) { _macArtKey = ""; _macArtEncoded = ""; _artUrl = "\0"; }
-            if (art != _artUrl)
+            var artKey = ArtKey(art);
+            if (artKey != _artUrl)
             {
-                _artUrl = art;
+                _artUrl = artKey;
                 var loaded = await LoadArt(art);
                 if (loaded is null) Art = null;
                 else if (Art is null || Art.Mime != loaded.Mime || !Art.Bytes.AsSpan().SequenceEqual(loaded.Bytes)) { Art = loaded; _artId++; }
@@ -861,16 +862,37 @@ public sealed class MediaMonitor : BackgroundService
         return ms.ToArray();
     }
 
+    /// <summary>
+    /// Cache key for <paramref name="url"/>: for local <c>file://</c> artwork (such as Firefox's reused
+    /// <c>firefox-mpris</c> file), includes last-write time and length so overwriting the same path reloads (#1407).
+    /// </summary>
+    internal static string ArtKey(string url)
+    {
+        if (ResolveArtFilePath(url) is not { } path) return url;
+        try
+        {
+            var info = new FileInfo(path);
+            return info.Exists ? $"{url}|{info.LastWriteTimeUtc.Ticks}|{info.Length}" : url;
+        }
+        catch { return url; }
+    }
+
+    private static string? ResolveArtFilePath(string url)
+    {
+        if (!url.StartsWith("file://", StringComparison.OrdinalIgnoreCase)) return null;
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.IsUnc) return null;
+        var path = Uri.UnescapeDataString(uri.AbsolutePath);
+        if (!File.Exists(path) && uri.IsFile) path = uri.LocalPath;
+        return HasAllowedArtExtension(path) && File.Exists(path) ? path : null;
+    }
+
     private async Task<AlbumArt?> LoadArt(string url)
     {
         try
         {
             if (url.StartsWith("file://", StringComparison.OrdinalIgnoreCase))
             {
-                if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.IsUnc) return null;
-                var path = Uri.UnescapeDataString(uri.AbsolutePath);
-                if (!File.Exists(path) && uri.IsFile) path = uri.LocalPath;
-                if (!HasAllowedArtExtension(path) || !File.Exists(path)) return null;
+                if (ResolveArtFilePath(url) is not { } path) return null;
                 var info = new FileInfo(path);
                 if (info.Length is <= 0 or > MaxArtBytes) return null;
                 var bytes = await File.ReadAllBytesAsync(path);

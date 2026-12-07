@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.10.18 — 2026-12-07
+
+- **Top memory processes (#1409)**: `/api/procs` now always includes the highest-RAM process groups alongside the highest-CPU ones (and the panel requests `top=200`), so idle high-memory processes are never dropped on busy systems.
+- **Linux Now Playing cover art (#1407)**: include the local file's modification time and size in the `file://` artwork cache key so players like Firefox that overwrite the same `mpris:artUrl` file reload the new cover.
+
 ## 0.10.17 — 2026-12-07
 
 - **Neumorphism theme (#1371)**: soft raised and inset surfaces lit from the top left, available in Display › Theme.
