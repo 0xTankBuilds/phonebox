@@ -836,6 +836,9 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
         return null;
     }
 
+    /// <summary>Swiping between players is Windows only for now.</summary>
+    public Task<bool> Select(int step) => Task.FromResult(false);
+
     public async Task<bool> Control(string action, long? ms)
     {
         await RefreshIfIdle(); // which player to ask comes from the last reading

@@ -303,6 +303,7 @@ public sealed partial class DiscordMonitor(ConfigStore config, ILogger<DiscordMo
             _granted = [];
             ClearShare();
             ClearChat(); // message text never outlives the connection
+            ClearSounds();
             stop.Cancel();
             try { await reader; } catch { }
             if (roomsTask is not null) try { await roomsTask; } catch { }
@@ -697,7 +698,12 @@ public sealed partial class DiscordMonitor(ConfigStore config, ILogger<DiscordMo
                 }
                 var id = JsonStr(obj["nonce"]);
                 if (id is null || !_pending.TryRemove(id, out var tcs)) continue;
-                if (evt == "ERROR") tcs.TrySetException(new Exception(JsonStr((obj["data"] as JsonObject)?["message"]) ?? "Discord refused the request"));
+                if (evt == "ERROR")
+                {
+                    var err = obj["data"] as JsonObject;
+                    var code = err?["code"] is JsonValue cv && cv.TryGetValue<int>(out var c) ? c : 0;
+                    tcs.TrySetException(new DiscordRpcException(code, JsonStr(err?["message"]) ?? "Discord refused the request"));
+                }
                 else tcs.TrySetResult(obj["data"]?.DeepClone());
             }
         }
@@ -706,6 +712,7 @@ public sealed partial class DiscordMonitor(ConfigStore config, ILogger<DiscordMo
             _notesWanted = false;
             ClearShare();
             ClearChat();
+            ClearSounds();
             lock (_lock)
             {
                 _closed = true; // a poll still finishing for this connection must not bring "connected" back
@@ -716,6 +723,12 @@ public sealed partial class DiscordMonitor(ConfigStore config, ILogger<DiscordMo
             // prompt ends now as "no answer" instead of timing out as a refusal two minutes later
             foreach (var p in _pending.Values) p.TrySetResult(null);
         }
+    }
+
+    /// <summary>Discord answered a request with ERROR: its <c>code</c> (4002 for a command it doesn't know) and its message.</summary>
+    internal sealed class DiscordRpcException(int code, string message) : Exception(message)
+    {
+        public int Code { get; } = code;
     }
 
     /// <summary>Thrown by <see cref="Request"/> when <c>stillValid</c> says no once the send lock is held: nothing was sent.</summary>

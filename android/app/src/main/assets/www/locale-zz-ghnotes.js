@@ -41,14 +41,14 @@ window.PhoneBoxLocaleData = Object.assign(pbGhNotesMerge(window.PhoneBoxLocaleDa
       "w.gh.reason.comment": "yorum",
       "w.gh.reason.ci": "CI",
       "w.gh.reason.invitation": "davet",
-      "w.gh.reason.manual": "abone",
-      "w.gh.reason.mention": "bahsedildi",
-      "w.gh.reason.teamMention": "ekipten bahsedildi",
+      "w.gh.reason.manual": "abonelik",
+      "w.gh.reason.mention": "bahsetme",
+      "w.gh.reason.teamMention": "ekip bahsetmesi",
       "w.gh.reason.review": "inceleme istendi",
       "w.gh.reason.approval": "onay istendi",
       "w.gh.reason.security": "güvenlik uyarısı",
-      "w.gh.reason.stateChange": "durum değişti",
-      "w.gh.reason.subscribed": "izleniyor"
+      "w.gh.reason.stateChange": "durum değişikliği",
+      "w.gh.reason.subscribed": "izleme"
     },
     "catalog": {
       "List the unread notifications (their titles, also from private repositories)": "Okunmamış bildirimleri listele (başlıkları, özel depolardan olanlar dahil)"

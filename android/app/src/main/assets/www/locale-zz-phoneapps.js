@@ -27,9 +27,9 @@ window.PhoneBoxLocaleData = Object.assign(pbPhoneAppsMerge(window.PhoneBoxLocale
     },
     "catalog": {
       "Apps (this device)": "Uygulamalar (bu cihaz)",
-      "Launchable apps on this device, with search; tap one to open it. The list and icons come from the device and stay on it.": "Bu cihazdaki başlatılabilir uygulamalar, aramayla; açmak için birine dokun. Liste ve simgeler cihazdan gelir ve cihazda kalır.",
+      "Launchable apps on this device, with search; tap one to open it. The list and icons come from the device and stay on it.": "Bu cihazdaki başlatılabilir uygulamalar, aramayla; açmak için birine dokunun. Liste ve simgeler cihazdan gelir ve cihazda kalır.",
       "Apps": "Uygulamalar",
-      "Launchable apps on this device, tap to open. A good first page when the panel is the home screen.": "Bu cihazdaki başlatılabilir uygulamalar, açmak için dokun. Panel ana ekran olduğunda iyi bir ilk sayfa."
+      "Launchable apps on this device, tap to open. A good first page when the panel is the home screen.": "Bu cihazdaki başlatılabilir uygulamalar; açmak için dokunun. Panel ana ekran olduğunda iyi bir ilk sayfa."
     }
   },
   "de": {

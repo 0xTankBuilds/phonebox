@@ -35,7 +35,7 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
     "panel": {
       "All clear": "Her şey yolunda",
       "Work in progress": "Çalışma sürüyor",
-      "Needs attention": "İlgi gerekiyor",
+      "Needs attention": "Dikkat gerektiriyor",
       "{done}/{total} steps": "{done}/{total} adım",
       "Steps": "Adımlar",
       "changed {n} files · +{add} −{del}": "{n} dosya değişti · +{add} −{del}",

@@ -23,9 +23,9 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "Asr": "İkindi",
       "Maghrib": "Akşam",
       "Isha": "Yatsı",
-      "Set a location in Weather or widget options": "Hava durumu veya araç ayarlarında bir konum belirleyin",
+      "Set a location in Weather or widget options": "Hava durumu veya widget seçeneklerinde bir konum belirleyin",
       "Estimated (polar day/night)": "Tahmini (kutup günü/gecesi)",
-      "Invalid coordinates in Weather or widget options": "Hava durumu veya araç ayarlarındaki koordinatlar geçersiz"
+      "Invalid coordinates in Weather or widget options": "Hava durumu veya widget seçeneklerindeki koordinatlar geçersiz"
     },
     "catalog": {
       "Prayer times": "Namaz vakitleri",
@@ -42,9 +42,9 @@ window.PhoneBoxLocaleData = Object.assign(pbPrayerMerge(window.PhoneBoxLocaleDat
       "High-latitude rule": "Yüksek enlem kuralı",
       "Angle-based": "Açı tabanlı",
       "Middle of the night": "Gecenin ortası",
-      "Show Sunrise": "Güneş vaktini göster",
-      "Latitude override (blank = Weather location)": "Enlem geçersiz kılma (boş = Hava durumu konumu)",
-      "Longitude override (blank = Weather location)": "Boylam geçersiz kılma (boş = Hava durumu konumu)",
+      "Show Sunrise": "Güneş doğuşunu göster",
+      "Latitude override (blank = Weather location)": "Enlem (boş = hava durumu konumu)",
+      "Longitude override (blank = Weather location)": "Boylam (boş = hava durumu konumu)",
       "Diyanet": "Diyanet"
     }
   },

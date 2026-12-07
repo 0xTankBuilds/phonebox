@@ -61,8 +61,8 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
   "tr": {
     "strings": {
       "s.bambu.title": "Bambu Lab yazıcıları",
-      "s.bambu.enable": "Bambu Lab yazıcılarına bağlan (Bambu Lab yazıcı bileşeni için)",
-      "s.bambu.hint": "Agent her yazıcının raporlarını yerel ağınız üzerinden okur. Hiçbir baskıyı başlatmaz, durdurmaz veya değiştirmez; Bambu bulutuna hiçbir şey gitmez. Yazıcının ekranındaki IP adresini, seri numarasını ve LAN erişim kodunu girin, ardından yazıcının sertifikasını sabitlemek için Test'e basın. Erişim kodu telefona asla gitmez. Bkz. docs/BAMBU.md.",
+      "s.bambu.enable": "Bambu Lab yazıcılarına bağlan (Bambu Lab yazıcı widget'ı için)",
+      "s.bambu.hint": "Ajan her yazıcının raporlarını yerel ağınız üzerinden okur. Hiçbir baskıyı başlatmaz, durdurmaz veya değiştirmez; Bambu bulutuna hiçbir şey gitmez. Yazıcının ekranındaki IP adresini, seri numarasını ve LAN erişim kodunu girin, ardından yazıcının sertifikasını sabitlemek için Test'e basın. Erişim kodu telefona asla gitmez. Bkz. docs/BAMBU.md.",
       "s.bambu.add": "＋ Yazıcı ekle",
       "s.bambu.name": "Ad",
       "s.bambu.host": "IP adresi",

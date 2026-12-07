@@ -26,25 +26,25 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "tr": {
     "strings": {
-      "s.conn.wifiAdb": "Wi-Fi üzerinden ADB",
-      "s.conn.wifiAdbHint": "Android 11 veya üstü, bu bilgisayarla aynı ağda: Geliştirici seçenekleri › Kablosuz hata ayıklama'yı açın ve “Eşleme kodu ile cihaz eşle” seçeneğine dokunun. Gösterilen IP adresini, bağlantı noktasını ve kodu girin, ardından Kablosuz hata ayıklama ekranının kendisindeki IP adresi ve bağlantı noktasıyla (başka bir bağlantı noktası) bağlanın. Bağlanan telefon, USB'deki gibi bir ADB cihazıdır: onu “Kullanılacak telefon” altında seçin; Güncellemeler uygulamayı Wi-Fi üzerinden yükler.",
-      "s.conn.wifiPairAddress": "Eşleme IP adresi ve bağlantı noktası",
+      "s.conn.wifiAdb": "Kablosuz ADB",
+      "s.conn.wifiAdbHint": "Android 11 veya üstü, bu bilgisayarla aynı ağda: Geliştirici seçenekleri › Kablosuz hata ayıklama'yı açın ve \"Eşleme kodu ile cihaz eşle\" seçeneğine dokunun. Gösterilen IP adresini, portu ve kodu girin, ardından Kablosuz hata ayıklama ekranının kendisindeki IP adresi ve portla (başka bir port) bağlanın. Bağlanan telefon, USB'deki gibi bir ADB cihazıdır: onu \"Kullanılacak telefon\" altında seçin; Güncellemeler uygulamayı Wi-Fi üzerinden yükler.",
+      "s.conn.wifiPairAddress": "Eşleme IP adresi ve portu",
       "s.conn.wifiPairCode": "Eşleme kodu",
       "s.conn.wifiPair": "Eşle",
-      "s.conn.wifiAddress": "Bağlantı IP adresi ve bağlantı noktası",
+      "s.conn.wifiAddress": "Bağlantı IP adresi ve portu",
       "s.conn.wifiConnect": "Bağlan",
       "s.conn.wifiWorking": "ADB bekleniyor…",
       "s.conn.wifiPaired": "Eşlendi. Telefon “Kullanılacak telefon” altında görünmezse Kablosuz hata ayıklama ana ekranındaki adresle bağlanın.",
       "s.conn.wifiConnected": "Bağlandı. Onu “Kullanılacak telefon” altında seçin: Wi-Fi üzerinden bağlı bir telefon yalnızca orada tam adıyla seçildiğinde kullanılır.",
-      "s.conn.wifiErr.address": "Telefonda gösterilen IP adresini ve bağlantı noktasını girin, örneğin 192.168.1.20:37000.",
+      "s.conn.wifiErr.address": "Telefonda gösterilen IP adresini ve portu girin, örneğin 192.168.1.20:37000.",
       "s.conn.wifiErr.code": "Telefonda gösterilen altı haneli eşleme kodunu girin.",
       "s.conn.wifiErr.adb": "ADB kullanılamıyor. Yukarıdaki adb yolunu kontrol edin.",
       "s.conn.wifiErr.busy": "Başka bir Wi-Fi ADB isteği hâlâ sürüyor.",
       "s.conn.wifiErr.wrongCode": "Kod yanlış ya da eşleme penceresi kapatıldı. Telefonda yeni bir kod açıp tekrar deneyin.",
-      "s.conn.wifiErr.unreachable": "Telefon bu adreste yanıt vermedi. IP adresini, bağlantı noktasını ve ağı kontrol edin.",
+      "s.conn.wifiErr.unreachable": "Telefon bu adreste yanıt vermedi. IP adresini, portu ve ağı kontrol edin.",
       "s.conn.wifiErr.notPaired": "Telefon bağlantıyı reddetti. Önce bu bilgisayarı eşleyin.",
-      "s.conn.wifiErr.pairFailed": "Eşleme başarısız oldu. Telefonda yeni bir eşleme kodu açın ve eşleme bağlantı noktasını kontrol edin.",
-      "s.conn.wifiErr.connectFailed": "Bağlantı başarısız oldu. Kablosuz hata ayıklama ana ekranındaki adresi ve bağlantı noktasını kontrol edin."
+      "s.conn.wifiErr.pairFailed": "Eşleme başarısız oldu. Telefonda yeni bir eşleme kodu açın ve eşleme portunu kontrol edin.",
+      "s.conn.wifiErr.connectFailed": "Bağlantı başarısız oldu. Kablosuz hata ayıklama ana ekranındaki adresi ve portu kontrol edin."
     }
   },
   "de": {

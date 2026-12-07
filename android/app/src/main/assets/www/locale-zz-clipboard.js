@@ -18,8 +18,8 @@ window.PhoneBoxLocaleData = Object.assign(pbClipboardMerge(window.PhoneBoxLocale
   "tr": {
     "catalog": {
       "Clipboard history": "Pano geçmişi",
-      "The last 10 texts copied on the computer (Windows), kept in memory only; copies Windows marks as private are skipped. Tap one to copy it again. Nothing is recorded until you switch it on.": "Bilgisayarda kopyalanan son 10 metin (Windows); yalnızca bellekte tutulur, Windows'un gizli olarak işaretlediği kopyalar atlanır. Yeniden kopyalamak için birine dokun. Sen açana kadar hiçbir şey kaydedilmez.",
-      "Remember what is copied on the computer and show it on the phone, including passwords from apps that don't mark them private (in memory only, until you turn this off)": "Bilgisayarda kopyalananları hatırla ve telefonda göster; bunu gizli olarak işaretlemeyen uygulamalardan kopyalanan parolalar da görünür (yalnızca bellekte, sen kapatana kadar)",
+      "The last 10 texts copied on the computer (Windows), kept in memory only; copies Windows marks as private are skipped. Tap one to copy it again. Nothing is recorded until you switch it on.": "Bilgisayarda kopyalanan son 10 metin (Windows); yalnızca bellekte tutulur, Windows'un gizli olarak işaretlediği kopyalar atlanır. Yeniden kopyalamak için birine dokunun. Siz açana kadar hiçbir şey kaydedilmez.",
+      "Remember what is copied on the computer and show it on the phone, including passwords from apps that don't mark them private (in memory only, until you turn this off)": "Bilgisayarda kopyalananları hatırla ve telefonda göster; gizli olarak işaretlemeyen uygulamalardan kopyalanan parolalar da görünür (yalnızca bellekte, siz kapatana kadar)",
       "Also paste it into the window in front after a tap": "Dokunduktan sonra öndeki pencereye de yapıştır"
     },
     "panel": {
@@ -28,8 +28,8 @@ window.PhoneBoxLocaleData = Object.assign(pbClipboardMerge(window.PhoneBoxLocale
       "The computer refused it": "Bilgisayar reddetti",
       "The computer did not answer": "Bilgisayar yanıt vermedi",
       "Clipboard history works on Windows": "Pano geçmişi Windows'ta çalışır",
-      "Turn on \"Remember what is copied\" in the widget's settings": "Bileşenin ayarlarında \"Kopyalananları hatırla\"yı aç",
-      "Copy some text on the computer": "Bilgisayarda biraz metin kopyala",
+      "Turn on \"Remember what is copied\" in the widget's settings": "Widget'ın ayarlarında \"Kopyalananları hatırla\"yı açın",
+      "Copy some text on the computer": "Bilgisayarda bir metin kopyalayın",
       "Pasted": "Yapıştırıldı",
       "Copied on the computer": "Bilgisayarda kopyalandı"
     }

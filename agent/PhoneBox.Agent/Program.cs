@@ -128,6 +128,7 @@ if (OperatingSystem.IsLinux()) builder.Services.AddHostedService<SessionEnvironm
 #endif
 builder.Services.AddSingleton<CommandRunner>();
 builder.Services.AddSingleton<ApprovalStore>();
+builder.Services.AddSingleton<CopilotApprovals>();
 builder.Services.AddSingleton<HomeAssistant>();
 builder.Services.AddSingleton<AppConsole>();
 builder.Services.AddSingleton<Dictation>();
@@ -179,6 +180,13 @@ builder.Services.AddSingleton(sp => new HostFailure(() => sp.GetServices<IHosted
 builder.Services.AddHostedService(sp => sp.GetRequiredService<HostFailure>());
 
 var app = builder.Build();
+
+// Spectrum bars in Now playing mode follow the shown player's own sound (ControlDeck maps it to its processes)
+{
+    var spectrumDeck = app.Services.GetRequiredService<ControlDeck>();
+    var spectrumMedia = app.Services.GetRequiredService<MediaMonitor>();
+    app.Services.GetRequiredService<SpectrumAnalyzer>().PlayerPids = () => spectrumDeck.ShownPlayerPids(spectrumMedia.Peek());
+}
 // #710: a local port another program holds, or one Windows reserves, stopped the agent as it started, silently, and the
 // background services' cancellations buried the reason in the log. Checked before anything starts, so the reason is the only line.
 var portProblem = Lan.PortProblem(Port, IPAddress.Loopback);
@@ -935,6 +943,11 @@ app.MapPost("/api/discord/chat/choose", (string? channel, DiscordMonitor dc) =>
     dc.ChatChoose(channel) is { } error ? Results.BadRequest(new { error }) : Results.Ok(new { ok = true }));
 app.MapPost("/api/discord/chat/open", async (DiscordMonitor dc) =>
     await dc.ChatOpenAsync() is { } error ? Results.BadRequest(new { error }) : Results.Ok(new { ok = true }));
+// Soundboard (the Side by side layout's tab): the sounds you can play, read only while you are in a voice channel; a
+// sound plays only from that list and with the same Control as mute and deafen. code: why not, for the panel's language.
+app.MapGet("/api/discord/sounds", async (DiscordMonitor dc, CancellationToken ct) => Results.Json(await dc.SoundsAsync(ct)));
+app.MapPost("/api/discord/sound", async (string? id, string? guild, DiscordMonitor dc) =>
+    await dc.PlaySoundAsync(id, guild) is { } e ? Results.BadRequest(new { error = e.Error, code = e.Code }) : Results.Ok(new { ok = true }));
 // Ids go in the query string: the Android app lets image requests through by exact path (READ_ONLY_IMAGES).
 app.MapGet("/api/discord/img", async (string kind, string id, string hash, DiscordMonitor dc, CancellationToken ct) =>
     await dc.ImageAsync(kind, id, hash, ct) is { } img
@@ -1312,6 +1325,19 @@ app.MapGet("/api/workbuddy/always", () => WorkBuddyAlways.ForSettings() is { } l
 app.MapDelete("/api/workbuddy/always", (string? key) => WorkBuddyAlways.ForgetFromSettings(key)
     ? Results.Ok() : Results.StatusCode(StatusCodes.Status500InternalServerError));
 
+// GitHub Copilot CLI remote approval: the bridge registers a permissionRequest, polls it and may cancel it. These are webhook
+// paths (the webhook key reaches them over the Wi-Fi port); the decision itself only comes from the phone, below.
+app.MapPost(CopilotApprovals.Endpoint, async (HttpRequest req, CopilotApprovals copilot) =>
+{
+    if (await CopilotApprovals.ReadBody(req) is not { } body) return Results.BadRequest(new { error = "the body must be JSON of at most 64 KB" });
+    var (status, result) = copilot.Create(body);
+    return Results.Json(result, statusCode: status);
+});
+app.MapGet(CopilotApprovals.Endpoint + "/history", (CopilotApprovals copilot) => Results.Json(new { items = copilot.History() }));
+app.MapGet(CopilotApprovals.Endpoint + "/{id}", (string id, string? session, CopilotApprovals copilot) =>
+    copilot.Get(id, session) is { } state ? Results.Json(state) : Results.NotFound());
+app.MapDelete(CopilotApprovals.Endpoint + "/{id}", (string id, string? session, CopilotApprovals copilot) =>
+    copilot.Cancel(id, session) ? Results.Ok() : Results.NotFound());
 // Pi and Gentle Shell approve through a Pi extension PhoneBox writes into the agent's extensions folder: a tool call
 // that changes something waits for the phone, and only a Deny blocks it (no phone, no answer or PhoneBox closed leaves
 // the call alone, so the extension can stop a tool but never run one).
@@ -1434,6 +1460,16 @@ app.MapPost("/api/media/{action}", async (string action, long? ms, MediaMonitor 
     }, ct);
     StateSignal.Poke();
     return outcome.Ok ? Results.Json(new { ok = true, media = outcome.Media }) : Results.BadRequest();
+});
+
+// Now Playing swipes between the players that have a media session (Windows)
+app.MapPost("/api/media/select", async (int? step, MediaMonitor media, ControlDeck deck, ConfigStore cfg) =>
+{
+    // the same opt-in as the volume row: only while an enabled Now Playing widget allows controlling the player
+    if (!ControlDeck.MediaVolumeAllowed(cfg.Get())) return Results.NotFound();
+    var ok = await media.Select(step ?? 1);
+    if (ok) StateSignal.Poke();
+    return ok ? Results.Json(new { ok = true, media = deck.EffectiveMedia(media.Snapshot()) }) : Results.BadRequest();
 });
 
 // Now Playing's volume row: the playing app's own volume in the mixer (Chrome for a YouTube video, Spotify for

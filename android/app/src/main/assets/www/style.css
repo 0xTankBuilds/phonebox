@@ -1471,6 +1471,15 @@ html.beat-4 .obs-pill.on .obs-led { box-shadow: 0 0 34px rgba(239, 68, 68, .9); 
 .dcf-app:disabled { opacity: .5; }
 .dcf-app.busy, .dcf-pickpc.busy, .dcf-stop.busy { opacity: .55; }
 .dcf-shint { padding: 2px 4px; font-size: 13px; color: var(--muted); }
+/* Soundboard tab: a key per sound, its emoji and name; Discord's own sounds first, then each server's */
+.dcf-sounds { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); margin-bottom: 6px; }
+.dcf-snd { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 58px; padding: 0 14px; border-radius: 14px; border: 1px solid rgba(255, 255, 255, .1); background: rgba(255, 255, 255, .05); color: var(--text); font: inherit; font-size: 16px; text-align: start; }
+.dcf-snd > span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dcf-sndi { flex: none; width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; font-size: 22px; }
+.dcf-sndi .ico { width: 20px; height: 20px; opacity: .8; }
+.dcf-snd:active { transform: scale(.97); background: #5865f2; }
+.dcf-snd:disabled { opacity: .5; }
+.dcf-snd.busy { opacity: 1; background: #5865f2; border-color: #5865f2; color: #fff; }
 .dcf-warn { display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: 100%; padding: 10px 14px; border-radius: 12px; background: rgba(240, 178, 50, .14); border: 1px solid rgba(240, 178, 50, .45); color: #f0b232; font-size: 14px; }
 .dcf-warnbtn { height: 40px; padding: 0 16px; border-radius: 10px; border: none; background: #f0b232; color: #1a1300; font: inherit; font-size: 14px; font-weight: 600; }
 .dcf-warnbtn.busy { opacity: .55; }
