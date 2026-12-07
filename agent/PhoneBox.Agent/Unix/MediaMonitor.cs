@@ -165,12 +165,43 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
         // kept whatever the exit code: playerctl prints the players it could read, then exits 1 when another one fails (a
         // player dropping off the bus, a hung tab); only complete lines count (PickPlayer)
         var lines = Sh.RunKeepingOutput("playerctl", "--all-players", "metadata", "--format",
-            "{{playerInstance}}\t{{status}}\t{{title}}\t{{artist}}\t{{album}}\t{{position}}\t{{mpris:length}}\t{{mpris:artUrl}}\t{{playerName}}");
+            "{{playerInstance}}\t{{status}}\t{{title}}\t{{artist}}\t{{album}}\t{{position}}\t{{mpris:length}}\t{{mpris:artUrl}}\t{{playerName}}\t{{kde:pid}}");
         if (PickPlayer(lines, _shown?.Player) is not { } f) { _readPlayer = null; return (null, ""); }
         _readPlayer = f[0];
         long Us(string s) => long.TryParse(s, out var v) ? v / 1000 : 0;
         var lengthMs = MprisLengthMs(f[6]);
-        return (new MediaSnapshot(PlayerApp(f[8]), f[2], f[3], f[4], f[1] == "Playing", Us(f[5]), lengthMs, 0, lengthMs > 0), f[7]);
+        return (new MediaSnapshot(PlayerApp(f[8]), f[2], f[3], f[4], f[1] == "Playing", Us(f[5]), lengthMs, 0, lengthMs > 0)
+        {
+            SourceId = LinuxSourceId(f, lines, ProcessComm),
+        }, f[7]);
+    }
+
+    // Browsers whose MPRIS player name is also the name their audio streams carry (application.name or the process)
+    private static readonly string[] Browsers = ["firefox", "chromium", "chrome", "brave", "vivaldi", "opera", "msedge"];
+
+    /// <summary>
+    /// The name Now Playing's volume row looks the player up by in the mixer (<see cref="ControlDeck.MediaSessions"/>):
+    /// the MPRIS player name ("firefox", "spotify", "vlc", "sidra"), which is what its PulseAudio / PipeWire streams are
+    /// called (application.name) or run as (application.process.binary). Without it the row could only change the
+    /// master volume, as on Linux before. KDE's browser integration speaks for a browser: its kde:pid is the browser's
+    /// process when the browser started it, else (started through the desktop portal, as a sandboxed or newer Firefox
+    /// does) the browser that also publishes its own player, when exactly one does. Null when neither tells.
+    /// </summary>
+    internal static string? LinuxSourceId(string[] shown, string? lines, Func<int, string?> comm)
+    {
+        var name = shown[8].Split('.')[0].ToLowerInvariant();
+        if (name != "plasma-browser-integration") return name.Length > 0 ? name : null;
+        if (shown.Length > 9 && int.TryParse(shown[9], NumberStyles.None, CultureInfo.InvariantCulture, out var pid) && pid > 0
+            && comm(pid) is { Length: > 0 } process && Browsers.Any(b => process.StartsWith(b, StringComparison.OrdinalIgnoreCase)))
+            return process;
+        var others = (lines ?? "").Split('\n').Select(l => l.TrimEnd('\r').Split('\t')).Where(f => f.Length >= 9)
+            .Select(f => f[8].Split('.')[0].ToLowerInvariant()).Where(n => Browsers.Contains(n)).Distinct().ToList();
+        return others.Count == 1 ? others[0] : null;
+    }
+
+    private static string? ProcessComm(int pid)
+    {
+        try { return File.ReadAllText($"/proc/{pid}/comm").Trim(); } catch { return null; }
     }
 
     /// <summary>The MPRIS player just read (playerctl's instance name, such as "firefox.instance_1_119290"), published in
