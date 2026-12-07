@@ -662,7 +662,7 @@ W.meters = {
     const up = h('span', 's-name');
     const gpuPicker = h('select', 'meters-gpu-picker');
     let gpuPickerOptionsKey = null;
-    gpuPicker.setAttribute('aria-label', 'GPU memory card');
+    gpuPicker.setAttribute('aria-label', tp('GPU memory card'));
     gpuPicker.addEventListener('click', (event) => event.stopPropagation());
     gpuPicker.addEventListener('change', (event) => {
       event.stopPropagation();

@@ -39,7 +39,7 @@ for (const side of ['left', 'right']) {
   for (const [width, height] of [[800, 400], [360, 640]]) {
     test(`${side}: Allow and Deny are stacked beside the request at ${width}x${height}`, async ({ page }) => {
       await show(page, { controlsSide: side }, { width, height });
-      await page.evaluate(() => window.PhoneBoxDemo.ask());
+      await page.evaluate(() => window.PhoneBoxDemo.ask({ tool: 'Run a command', detail: 'git status', description: '', project: 'demo' }));
       const prompt = page.locator('#approval');
       await expect(prompt).toBeVisible();
       const allow = await prompt.getByRole('button', { name: 'Allow' }).boundingBox();

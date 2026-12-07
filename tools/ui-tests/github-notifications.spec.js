@@ -37,7 +37,7 @@ test('with the option on the notifications are listed with a translated reason a
 
 test('the reason speaks the panel language', async ({ page }) => {
   await open(page, { notifications: true }, { language: 'tr' });
-  await expect(page.locator('.w-github .gh-pr', { hasText: 'cli#61' }).locator('.rv')).toHaveText('bahsedildi');
+  await expect(page.locator('.w-github .gh-pr', { hasText: 'cli#61' }).locator('.rv')).toHaveText('bahsetme');
   await expect(page.locator('.w-github .gh-sec').first()).toContainText(/Bildirimler/i);
 });
 
