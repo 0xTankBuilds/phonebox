@@ -21,10 +21,13 @@ public sealed record GpuInfo(string Name, double? Util, double? Temp, double? Po
 
 public sealed record DiskInfo(string Name, double UsedGb, double TotalGb);
 
+public sealed record CpuCoreReading(int Number, double? Temperature, double? ClockMhz, double? Load);
+
 public sealed record PcSnapshot(double? Cpu, double? CpuTemp, string CpuName, double RamUsedGb, double RamTotalGb,
     GpuInfo? Gpu, double NetDownBps, double NetUpBps, IReadOnlyList<DiskInfo> Disks, long UptimeSec,
     IReadOnlyList<GpuInfo>? Gpus = null, double? CpuPower = null, long Seq = 0, string? RunId = null,
-    double? SwapUsedGb = null, double? SwapTotalGb = null);
+    IReadOnlyList<CpuCoreReading>? CpuCores = null, double? CpuCoreMaxLoad = null,
+    double? CpuCoreVoltage = null, double? CpuCoresPower = null, double? SwapUsedGb = null, double? SwapTotalGb = null);
 
 /// <summary>Samples CPU, RAM, network, disk and GPU metrics once a second.</summary>
 public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStore? config = null) : BackgroundService
@@ -38,6 +41,10 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
     private volatile IReadOnlyList<GpuInfo>? _nvidia, _lhmGpus, _osGpus;
     private double? _cpuTemp;
     private double? _cpuPower; // package watts: LibreHardwareMonitor on Windows, RAPL on Linux; none on macOS
+    private IReadOnlyList<CpuCoreReading>? _cpuCores;
+    private double? _cpuCoreMaxLoad;
+    private double? _cpuCoreVoltage;
+    private double? _cpuCoresPower;
     private double? _appleGpuTemp = null; // macOS: the GPU's temperature from the SMC (stays null on Windows), added to the ioreg GPU
     private IReadOnlyList<DiskInfo> _disks = [];
     // counts samples, so the panel can tell a new one from the same one sent again (with a media or volume change)
@@ -97,6 +104,10 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
                 UptimeSec: Environment.TickCount64 / 1000,
                 Gpus: gpus,
                 CpuPower: _cpuPower,
+                CpuCores: _cpuCores,
+                CpuCoreMaxLoad: _cpuCoreMaxLoad,
+                CpuCoreVoltage: _cpuCoreVoltage,
+                CpuCoresPower: _cpuCoresPower,
                 SwapUsedGb: SwapGb(swapUsed, swapTotal).Used,
                 SwapTotalGb: SwapGb(swapUsed, swapTotal).Total));
         }
@@ -465,6 +476,11 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
                     throw new JsonException("LibreHardwareMonitor sensor tree is missing.");
                 _cpuTemp = FindCpuTemp(doc.RootElement);
                 _cpuPower = FindCpuPower(doc.RootElement);
+                var details = FindCpuDetails(doc.RootElement);
+                _cpuCores = details.Cores;
+                _cpuCoreMaxLoad = details.MaxLoad;
+                _cpuCoreVoltage = details.CoreVoltage;
+                _cpuCoresPower = details.CoresPower;
                 failures = 0;
                 _lhmStatus = "connected";
                 try { _lhmGpus = Gpus.ParseLhm(doc.RootElement); }
@@ -492,6 +508,10 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
     {
         _cpuTemp = null;
         _cpuPower = null;
+        _cpuCores = null;
+        _cpuCoreMaxLoad = null;
+        _cpuCoreVoltage = null;
+        _cpuCoresPower = null;
         _lhmGpus = null;
         _lhmStatus = status;
     }
@@ -552,6 +572,82 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
         }
         return Visit(root, false);
     }
+
+    /// <summary>Reads per-core temperature, clock and thread load plus CPU-only voltage, peak load and core power.</summary>
+    internal static (IReadOnlyList<CpuCoreReading> Cores, double? MaxLoad, double? CoreVoltage, double? CoresPower)
+        FindCpuDetails(JsonElement root)
+    {
+        var cores = new Dictionary<int, (double? Temp, double? Clock, double LoadTotal, int LoadCount)>();
+        double? maxLoad = null, coreVoltage = null, coresPower = null;
+
+        void Visit(JsonElement node, bool inCpu)
+        {
+            if (node.ValueKind != JsonValueKind.Object) return;
+            inCpu = inCpu || IsCpuNode(node);
+            var name = StrProp(node, "Text");
+            var value = StrProp(node, "Value");
+            var type = StrProp(node, "Type");
+            if (inCpu && name is not null && value is not null)
+            {
+                // LHM builds have exposed the peak thread load as both "CPU Core Max" and
+                // "Core Max". Require a Load sensor so the temperature sensor named Core Max
+                // cannot be mistaken for a load reading.
+                if (name is "CPU Core Max" or "Core Max" && ReadSensor(node, "load") is { } peak) maxLoad = peak;
+                else if (name == "CPU Core" && ReadVoltage(node) is { } volts) coreVoltage = volts;
+                else if (name == "CPU Cores" && ReadSensor(node, "power") is { } watts) coresPower = watts;
+
+                var match = CpuCoreReadingSensor().Match(name);
+                if (match.Success && int.TryParse(match.Groups["number"].Value, out var number))
+                {
+                    var current = cores.GetValueOrDefault(number);
+                    var temp = ReadCelsius(node) ?? current.Temp;
+                    var parsed = ReadSensor(node, type switch
+                    {
+                        "Clock" => "clock",
+                        "Load" => "load",
+                        _ => string.Empty,
+                    });
+                    var clock = parsed is { } c && type == "Clock" ? c : current.Clock;
+                    var loadTotal = current.LoadTotal;
+                    var loadCount = current.LoadCount;
+                    if (parsed is { } load && type == "Load") { loadTotal += load; loadCount++; }
+                    cores[number] = (temp, clock, loadTotal, loadCount);
+                }
+            }
+
+            if (node.TryGetProperty("Children", out var children) && children.ValueKind == JsonValueKind.Array)
+                foreach (var child in children.EnumerateArray()) Visit(child, inCpu);
+        }
+
+        Visit(root, false);
+        var readings = cores.OrderBy(pair => pair.Key).Select(pair => new CpuCoreReading(
+            pair.Key, pair.Value.Temp, pair.Value.Clock,
+            pair.Value.LoadCount > 0 ? pair.Value.LoadTotal / pair.Value.LoadCount : null)).ToArray();
+        return (readings, maxLoad, coreVoltage, coresPower);
+    }
+
+    private static double? ReadSensor(JsonElement node, string kind)
+    {
+        if (kind.Length == 0 || StrProp(node, "Value") is not { } value) return null;
+        var type = StrProp(node, "Type");
+        if (type is not null && (kind == "clock" && type != "Clock" || kind == "load" && type != "Load" || kind == "power" && type != "Power")) return null;
+        return Gpus.ParseLhmValue(value, type) is { } parsed && parsed.Kind == kind ? parsed.Value : null;
+    }
+
+    private static double? ReadVoltage(JsonElement node)
+    {
+        if (StrProp(node, "Type") is { } type && type != "Voltage") return null;
+        if (StrProp(node, "Value") is not { } value) return null;
+        var match = CpuVoltageValue().Match(value);
+        return match.Success && double.TryParse(match.Groups[1].Value.Replace(',', '.'), NumberStyles.Float,
+            CultureInfo.InvariantCulture, out var volts) ? volts : null;
+    }
+
+    [GeneratedRegex(@"^(?:CPU )?Core #(?<number>\d+)(?: Thread #\d+)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex CpuCoreReadingSensor();
+
+    [GeneratedRegex(@"^\s*(-?\d+(?:[.,]\d+)?)\s*V\s*$", RegexOptions.CultureInvariant)]
+    private static partial Regex CpuVoltageValue();
 
     /// <summary>A string property of an object node; null when it is missing or not a string.</summary>
     private static string? StrProp(JsonElement node, string name) =>

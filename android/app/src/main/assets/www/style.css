@@ -622,6 +622,9 @@ body.offline .w-media.phone-song .offline-msg { display: none; }
 .w-chart, .w-meters { padding: 9px 12px 0; display: flex; flex-direction: column; }
 .w-meters { padding-bottom: 10px; }
 .s-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.meters-gpu-picker { max-width: 42%; min-width: 74px; border: 1px solid var(--border); border-radius: 6px; padding: 2px 5px;
+  color: var(--muted); background: var(--card-bg, transparent); font: inherit; font-size: 10px; }
+.meters-gpu-picker[hidden] { display: none; }
 .s-label { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; font-weight: 700; color: var(--c); white-space: nowrap; }
 .s-name { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .s-main { display: flex; align-items: baseline; gap: 3px; margin-top: 1px; min-width: 0; }
@@ -767,6 +770,14 @@ html.beat-3 .sess.busy .st, html.beat-4 .sess.shell .st, html.beat-2 .sess.waiti
 .session-detail-row strong { font-weight: 600; text-align: right; overflow-wrap: anywhere; }
 .session-note { margin: 12px 0 0; color: var(--dim); font-size: 11px; }
 .session-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); overflow: hidden; border: 1px solid var(--line); border-radius: 10px; }
+.cpu-detail-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cpu-detail-grid .session-cell span { white-space: normal; }
+.cpu-cores-title { margin: 16px 0 6px; color: var(--muted); font-size: 12px; }
+.cpu-core-list { max-height: 42vh; overflow: auto; border: 1px solid var(--line); border-radius: 10px; }
+.cpu-core-row { display: grid; grid-template-columns: .6fr 1fr 1fr .7fr; gap: 6px; padding: 6px 8px; border-top: 1px solid var(--line); font-size: 11px; }
+.cpu-core-row:first-child { border-top: 0; }
+.cpu-core-row span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cpu-core-header { position: sticky; top: 0; background: #1b1f26; color: var(--muted); font-weight: 600; }
 .session-cell { min-width: 0; padding: 6px 9px; box-shadow: 0 0 0 .5px var(--line); }
 .session-cell span { display: block; color: var(--muted); font-size: 9px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .session-cell strong { display: block; margin-top: 1px; font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }

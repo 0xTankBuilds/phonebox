@@ -84,8 +84,12 @@ internal static partial class Gpus
         _ => null,
     };
 
-    public static string Key(string name) =>
-        NonAlnum().Replace(name.ToLowerInvariant().Replace("(tm)", "").Replace("(r)", ""), "");
+    public static string Key(string name)
+    {
+        var key = NonAlnum().Replace(name.ToLowerInvariant().Replace("(tm)", "").Replace("(r)", ""), "");
+        // nvidia-smi omits the vendor in some names while LibreHardwareMonitor includes it.
+        return key.StartsWith("nvidia", StringComparison.Ordinal) ? key["nvidia".Length..] : key;
+    }
 
     public static string? VendorOf(string name) =>
         name.Contains("nvidia", StringComparison.OrdinalIgnoreCase) || name.Contains("geforce", StringComparison.OrdinalIgnoreCase) ? "nvidia"

@@ -34,6 +34,20 @@ public sealed class GpuSourceTests
     }
 
     [Fact]
+    public void NvidiaVendorPrefixDoesNotCreateASecondCopyOfTheSameQuadro()
+    {
+        var smi = new GpuInfo("Quadro P2200", 3, 64, 23.5, 75, 1.9, 5, 62, 1025,
+            Vendor: "nvidia", Source: "nvidia-smi", Driver: "580.88");
+        var lhm = new GpuInfo("NVIDIA Quadro P2200", 1, 64, 23.5, null, 2.0, 5, 62, 1025,
+            Vendor: "nvidia", Source: "lhm");
+        var g = Assert.Single(Gpus.Compose([smi], [lhm]));
+        Assert.Equal("Quadro P2200", g.Name);
+        Assert.Equal("nvidia-smi+lhm", g.Source);
+        Assert.Equal(3, g.Util);
+        Assert.Equal("580.88", g.Driver);
+    }
+
+    [Fact]
     public void WithoutNvidiaSmiTheOsEntriesStay()
     {
         var list = Gpus.Compose(null, null, [G("AMD Radeon RX 7900 XTX", vram: 24)]);

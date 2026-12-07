@@ -96,6 +96,35 @@ public sealed class CpuTempTests
     }
 
     [Fact]
+    public void CpuDetailsReadLiveLibreHardwareMonitorSensorsAndSerializeForThePhone()
+    {
+        var json = Root(Hardware("Intel Core i9-10900K", "/intelcpu/0", "images_icon/cpu.png",
+            Group("Voltages", Sensor("CPU Core", "1,353 V", "Voltage")),
+            Group("Powers", Sensor("CPU Cores", "57,3 W", "Power")),
+            Group("Clocks", Sensor("CPU Core #1", "4894,7 MHz", "Clock")),
+            Group("Temperatures", Sensor("CPU Core #1", "49,0 °C")),
+            Group("Load", Sensor("Core Max", "36,9 %", "Load"),
+                Sensor("CPU Core #1 Thread #1", "18,8 %", "Load"), Sensor("CPU Core #1 Thread #2", "10,8 %", "Load"))));
+        using var doc = JsonDocument.Parse(json);
+
+        var details = SystemMonitor.FindCpuDetails(doc.RootElement);
+        var snapshot = new PcSnapshot(10, 58, "Intel Core i9-10900K", 25, 64, null, 0, 0, [], 100,
+            CpuCores: details.Cores, CpuCoreMaxLoad: details.MaxLoad, CpuCoreVoltage: details.CoreVoltage,
+            CpuCoresPower: details.CoresPower);
+        using var frame = JsonDocument.Parse(JsonSerializer.Serialize(snapshot, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+        var pc = frame.RootElement;
+
+        Assert.Equal(36.9, pc.GetProperty("cpuCoreMaxLoad").GetDouble());
+        Assert.Equal(1.353, pc.GetProperty("cpuCoreVoltage").GetDouble());
+        Assert.Equal(57.3, pc.GetProperty("cpuCoresPower").GetDouble());
+        Assert.Equal(1, pc.GetProperty("cpuCores").GetArrayLength());
+        var core = pc.GetProperty("cpuCores")[0];
+        Assert.Equal(49, core.GetProperty("temperature").GetDouble());
+        Assert.Equal(4894.7, core.GetProperty("clockMhz").GetDouble());
+        Assert.Equal(14.8, core.GetProperty("load").GetDouble(), 1);
+    }
+
+    [Fact]
     public void A_slow_read_now_and_then_keeps_the_temperature()
     {
         // #442: LibreHardwareMonitor answered half of the reads in 600-640 ms; each failure blanked the temperature for 30 s
