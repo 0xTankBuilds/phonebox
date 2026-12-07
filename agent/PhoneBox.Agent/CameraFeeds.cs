@@ -126,7 +126,11 @@ public sealed partial class CameraFeeds : IDisposable
     /// <param name="route">How the request came. The adb tunnel counts as Wi-Fi when the phone it carries is one adb
     /// reaches over the network (Wireless debugging): only "Phone to use" naming that phone's network serial puts one on
     /// the tunnel (<see cref="AgentConfig.UsesUsbDevice"/>), and then it is the only phone there.</param>
-    public (int Status, byte[]? Jpeg, string State) Frame(string? deviceId, string? widgetKey, bool fresh = false, CameraRoute route = CameraRoute.Local)
+    /// <param name="screenSign">The asker shows the "Screen" sign over this picture (the panel says so from its copy of the
+    /// settings). The screen goes only to one that does: a panel whose settings still call this camera an RTSP one gets
+    /// "screen-changed" and reads them again, and a panel without the sign never gets the screen.</param>
+    public (int Status, byte[]? Jpeg, string State) Frame(string? deviceId, string? widgetKey, bool fresh = false, CameraRoute route = CameraRoute.Local,
+        bool screenSign = true)
     {
         var now = _now();
         ICameraRun? stale = null;
@@ -146,6 +150,7 @@ public sealed partial class CameraFeeds : IDisposable
                     var overWifi = route == CameraRoute.Wifi
                         || route == CameraRoute.Tunnel && cfg.DeviceSerial is { Length: > 0 } serial && AgentConfig.IsNetworkSerial(serial);
                     if (overWifi && !cfg.Cameras.DesktopOverWifi) return (403, null, "screen-wifi");
+                    if (!screenSign) return (409, null, "screen-changed");
                 }
                 if (_disposed) return (503, null, "starting");
                 // a feed started for other capture settings (the config file edited by hand, before SettingsSaved ran) is

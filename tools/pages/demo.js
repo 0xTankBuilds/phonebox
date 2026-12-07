@@ -1309,6 +1309,8 @@
       // when window.__demoTransport says so)
       if (source.kind === 'desktop' && !c.cameras.desktop) return json({ state: 'screen-off' }, 403);
       if (source.kind === 'desktop' && window.__demoTransport === 'wifi' && !c.cameras.desktopOverWifi) return json({ state: 'screen-wifi' }, 403);
+      // the screen only to a widget that shows its sign (screen=1)
+      if (source.kind === 'desktop' && q.get('screen') !== '1') return json({ state: 'screen-changed' }, 409);
       const d = new Date(), x = (d.getTime() / 25) % 640;
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360"><rect width="640" height="360" fill="#1f2937"/><rect y="250" width="640" height="110" fill="#374151"/><rect x="${x.toFixed(0)}" y="0" width="6" height="360" fill="#22d3ee" opacity=".5"/><text x="16" y="34" fill="#fff" font-family="monospace" font-size="22">CAM 1  ${d.toTimeString().slice(0, 8)}</text></svg>`;
       return new Response(svg, { status: 200, headers: { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'no-store' } });

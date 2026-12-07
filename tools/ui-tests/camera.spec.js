@@ -194,6 +194,26 @@ test('an RTSP camera has no screen sign', async ({ page }) => {
   await expect(page.locator('.cam-live')).toBeHidden();
 });
 
+test('a camera that becomes the screen under the same id is never shown without its sign', async ({ page }) => {
+  const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
+  await show(page);
+  await expect(page.locator('.cam-img.on')).toHaveCount(1);
+  expect(await page.evaluate(() => window.__camUrls.some((u) => u.includes('screen=1')))).toBe(false);
+  // the agent's settings change behind the panel's back: the same id is now the screen
+  await page.evaluate(() => {
+    const c = JSON.parse(localStorage.getItem('pb-demo-config'));
+    c.cameras.desktop = true;
+    c.cameras.sources[0] = { ...c.cameras.sources[0], kind: 'desktop', url: '' };
+    localStorage.setItem('pb-demo-config', JSON.stringify(c));
+  });
+  // the panel that still calls it an RTSP camera is refused the screen, reads the settings again, and then shows the
+  // screen with its sign; no picture is ever up without it
+  await expect(page.locator('.cam-live')).toBeVisible({ timeout: 10000 });
+  await expect(page.locator('.cam-img.on')).toHaveCount(1);
+  expect(await page.evaluate(() => window.__camUrls.some((u) => u.includes('screen=1')))).toBe(true);
+  expect(errors).toEqual([]);
+});
+
 test('the screen is off by default, and over Wi-Fi only when allowed', async ({ page, context }) => {
   await showScreen(page, { desktop: false });
   await expect(page.locator('.cam-note')).toHaveText('Turn on “Show this computer’s screen” in Settings › General › Cameras');

@@ -103,6 +103,21 @@ public sealed class DesktopCameraTests : IDisposable
         }
     }
 
+    [Fact]
+    public void TheScreenGoesOnlyToAWidgetThatShowsItsSign()
+    {
+        var (feeds, runs) = Make(Store(desktop: true));
+        using (feeds)
+        {
+            // a panel whose settings still call this camera an RTSP one (or one without the sign) is refused, and nothing starts
+            Assert.Equal((409, "screen-changed"), (feeds.Frame("phone", "p/s", screenSign: false).Status, feeds.Frame("phone", "p/s", screenSign: false).State));
+            Assert.Empty(runs);
+            Assert.Equal("starting", feeds.Frame("phone", "p/s", screenSign: true).State);
+            // an RTSP camera doesn't care
+            Assert.Equal("starting", feeds.Frame("phone", "p/c", screenSign: false).State);
+        }
+    }
+
     [Theory]
     [InlineData("", false)]                    // every USB phone
     [InlineData("R58M12345", false)]           // one phone on a cable

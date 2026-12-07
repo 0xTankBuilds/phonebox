@@ -1,4 +1,4 @@
-import { API, PANEL_HEADERS, cfg, curPage, h, pages, t } from '../main.js';
+import { API, PANEL_HEADERS, cfg, curPage, h, loadConfig, pages, t } from '../main.js';
 import { W } from '../registry.js';
 
 // ---------------------------------------------------------------- camera
@@ -13,7 +13,7 @@ const DEFAULT_FPS = 5; // CameraFeeds.DefaultFps
 const STATES = {
   pick: 'w.camera.pick', starting: 'w.camera.starting', 'no-ffmpeg': 'w.camera.noFfmpeg', unreachable: 'w.camera.unreachable',
   login: 'w.camera.login', 'no-picture': 'w.camera.noPicture', busy: 'w.camera.busy', unknown: 'w.camera.save',
-  'screen-off': 'w.camera.screenOff', 'screen-wifi': 'w.camera.screenWifi',
+  'screen-off': 'w.camera.screenOff', 'screen-wifi': 'w.camera.screenWifi', 'screen-changed': 'w.camera.starting',
 };
 // states that only a change in the settings ends: asked again less often
 const SETTLED = ['pick', 'unknown', 'screen-off', 'screen-wifi'];
@@ -73,8 +73,9 @@ W.camera = {
         // nothing on screen (just shown again, or the last download failed): ask for the latest picture even if this widget
         // was sent it before, instead of an "unchanged" 204
         const fresh = urls[front] ? '' : '&fresh=true';
+        // the agent sends the screen only to a widget that marks it, so a picture and its sign always match
         const screen = !!source()?.screen;
-        const r = await Promise.race([fetch(`${API}/camera?${wq}${fresh}`, { cache: 'no-store', headers: PANEL_HEADERS, signal: ctl.signal }), deadline]);
+        const r = await Promise.race([fetch(`${API}/camera?${wq}${fresh}${screen ? '&screen=1' : ''}`, { cache: 'no-store', headers: PANEL_HEADERS, signal: ctl.signal }), deadline]);
         if (r.status === 204) return every(); // the agent has nothing newer than what is shown
         if (r.ok) {
           const url = URL.createObjectURL(await Promise.race([r.blob(), deadline]));
@@ -102,6 +103,8 @@ W.camera = {
         // no fresh picture: never leave an old one up as if it were live
         clear();
         say(t(STATES[body.state] || 'w.camera.noPicture'));
+        // this camera became the screen since the panel read the settings: read them again, then ask
+        if (body.state === 'screen-changed') { await loadConfig().catch(() => {}); return 1500; }
         return SETTLED.includes(body.state) ? 5000 : 1500;
       } catch (_) {
         clear();
