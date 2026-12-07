@@ -792,8 +792,8 @@ app.MapGet("/api/camera", (string? widget, string? fresh, string? screen, HttpRe
     // (IosUsbBridge), so it counts as Wi-Fi here, the stricter side
     var port = req.HttpContext.Connection.LocalPort;
     var route = CameraFeeds.RouteOf(port, usb.Port, Port, port == usb.Port ? usb.SerialsOf(req.Headers.Authorization) : []);
-    // "screen=1": the panel shows the Screen sign over this camera's pictures, so it may be sent the screen
-    var (status, jpeg, state) = cameras.Frame(req.Headers["X-PhoneBox-Device"].ToString(), widget, fresh is "true" or "1", route, screen is "1");
+    // "screen=1": the panel shows the Screen sign over this camera's pictures, so it may be sent the screen (and only then)
+    var (status, jpeg, state) = cameras.Frame(req.Headers["X-PhoneBox-Device"].ToString(), widget, fresh is "true" or "1", route, screenSign: screen is "1");
     res.Headers.CacheControl = "no-store";
     res.Headers["X-Content-Type-Options"] = "nosniff";
     if (status == 204) return Results.NoContent(); // no newer picture than the one this widget has

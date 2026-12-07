@@ -125,11 +125,13 @@ public sealed partial class CameraFeeds : IDisposable
     /// <param name="fresh">The widget shows no picture (it was hidden, or a download failed): send the latest one even if
     /// this widget was sent it before.</param>
     /// <param name="route">How the request came (<see cref="RouteOf"/>).</param>
-    /// <param name="screenSign">The asker shows the "Screen" sign over this picture (the panel says so from its copy of the
-    /// settings). The screen goes only to one that does: a panel whose settings still call this camera an RTSP one gets
-    /// "screen-changed" and reads them again, and a panel without the sign never gets the screen.</param>
+    /// <param name="screenSign">Whether the asker shows the "Screen" sign over this camera's pictures (the panel says so
+    /// from its copy of the settings; null for a caller that doesn't say). When it disagrees with what the camera is now,
+    /// in either direction, the answer is "screen-changed" and the panel reads the settings again: the screen never goes
+    /// to a widget that won't mark it, and a widget never marks a camera that isn't the screen. A panel without the sign
+    /// never gets the screen at all.</param>
     public (int Status, byte[]? Jpeg, string State) Frame(string? deviceId, string? widgetKey, bool fresh = false, CameraRoute route = CameraRoute.Local,
-        bool screenSign = true)
+        bool? screenSign = null)
     {
         var now = _now();
         ICameraRun? stale = null;
@@ -147,8 +149,8 @@ public sealed partial class CameraFeeds : IDisposable
                 {
                     if (!_desktopSupported || !cfg.Cameras.Desktop) return (403, null, "screen-off");
                     if (route == CameraRoute.Wifi && !cfg.Cameras.DesktopOverWifi) return (403, null, "screen-wifi");
-                    if (!screenSign) return (409, null, "screen-changed");
                 }
+                if (screenSign is { } sign && sign != (source.Kind == DesktopKind)) return (409, null, "screen-changed");
                 if (_disposed) return (503, null, "starting");
                 // a feed started for other capture settings (the config file edited by hand, before SettingsSaved ran) is
                 // never served under this source's rules: it starts over

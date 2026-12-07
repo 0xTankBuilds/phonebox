@@ -214,6 +214,21 @@ test('a camera that becomes the screen under the same id is never shown without 
   expect(errors).toEqual([]);
 });
 
+test('a screen that becomes an RTSP camera under the same id loses its sign', async ({ page }) => {
+  const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
+  await showScreen(page);
+  await expect(page.locator('.cam-live')).toBeVisible();
+  await page.evaluate(() => {
+    const c = JSON.parse(localStorage.getItem('pb-demo-config'));
+    c.cameras.sources[0] = { ...c.cameras.sources[0], kind: 'rtsp', url: 'rtsp://u:p@10.0.0.9/live' };
+    localStorage.setItem('pb-demo-config', JSON.stringify(c));
+  });
+  // the panel that still calls it the screen is refused, reads the settings again, and shows the camera without the sign
+  await expect(page.locator('.cam-live')).toBeHidden({ timeout: 10000 });
+  await expect(page.locator('.cam-img.on')).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
 test('the screen is off by default, and over Wi-Fi only when allowed', async ({ page, context }) => {
   await showScreen(page, { desktop: false });
   await expect(page.locator('.cam-note')).toHaveText('Turn on “Show this computer’s screen” in Settings › General › Cameras');

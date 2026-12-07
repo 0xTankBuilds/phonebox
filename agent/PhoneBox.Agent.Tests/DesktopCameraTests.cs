@@ -113,8 +113,9 @@ public sealed class DesktopCameraTests : IDisposable
             Assert.Equal((409, "screen-changed"), (feeds.Frame("phone", "p/s", screenSign: false).Status, feeds.Frame("phone", "p/s", screenSign: false).State));
             Assert.Empty(runs);
             Assert.Equal("starting", feeds.Frame("phone", "p/s", screenSign: true).State);
-            // an RTSP camera doesn't care
+            // and the other way round: a widget that would mark an RTSP camera as the screen is told to read the settings again
             Assert.Equal("starting", feeds.Frame("phone", "p/c", screenSign: false).State);
+            Assert.Equal((409, "screen-changed"), (feeds.Frame("phone", "p/c", screenSign: true).Status, feeds.Frame("phone", "p/c", screenSign: true).State));
         }
     }
 
