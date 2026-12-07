@@ -89,6 +89,20 @@ public sealed class WidgetFeedProxyTests
     }
 
     [Fact]
+    public async Task FetchAsyncSendsAUserAgent()
+    {
+        // CoinGecko refuses requests without a User-Agent (403)
+        string? userAgent = null;
+        using var invoker = new HttpClient(new StubHandler(req =>
+        {
+            userAgent = req.Headers.UserAgent.ToString();
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("[]") };
+        }));
+        await WidgetFeedProxy.FetchAsync("https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=bitcoin", default, invoker);
+        Assert.StartsWith("PhoneBox/", userAgent);
+    }
+
+    [Fact]
     public void ProxyEndpointStaysLocalAndOffLanAllowlist()
         => Assert.False(Lan.AllowedOverLan("/api/proxy"));
 }

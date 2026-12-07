@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Crypto widget on a phone without its own internet**: the agent's feed proxy now sends a User-Agent. CoinGecko refused requests without one (403), so a phone that reaches the internet only through the computer (USB) kept showing the prices it cached days ago.
+
 ## 0.10.15 — 2026-12-07
 
 - **Claude quota card (#1386)**: only show the **Monthly spend** ring when window limits are empty (Enterprise / spend-limit accounts), so Pro and Max accounts with extra usage turned on no longer show a third spend ring.

@@ -131,6 +131,8 @@ public static class WidgetFeedProxy
         try
         {
             using var req = new HttpRequestMessage(HttpMethod.Get, target);
+            // CoinGecko answers 403 to a request without one, so a phone with no internet of its own got no prices
+            req.Headers.UserAgent.ParseAdd($"PhoneBox/{AppPaths.Version} (+https://github.com/ersinkoc/phonebox)");
             using var res = await (client ?? SharedClient).SendAsync(req, HttpCompletionOption.ResponseHeadersRead, cts.Token);
             var code = (int)res.StatusCode;
             if (code is >= 300 and < 400)
