@@ -281,6 +281,32 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
         return CodexBar.Select(local, external, now);
     }
 
+    /// <summary>
+    /// Like <see cref="CodexBar.Select"/>, but keeps a healthy native Antigravity reading when CodexBar's fresh
+    /// Antigravity output omits Gemini limits (for example when CodexBar's OAuth probe only returns Claude/GPT windows),
+    /// while preserving richer plan or credit metadata from CodexBar when the native CLI lacks it.
+    /// </summary>
+    internal static QuotaProvider? AntigravitySelect(QuotaProvider? local, QuotaProvider? external, long now)
+    {
+        var freshExternal = external is { Error: null, Limits.Count: > 0, UpdatedAt: { } updated }
+            && now - updated <= CodexBar.FreshExternalMs;
+        if (freshExternal && local is { Error: null, Limits.Count: > 0 }
+            && HasGeminiLimit(local) && !HasGeminiLimit(external!))
+        {
+            var plan = IsGenericAntigravityPlan(local.Plan) && !IsGenericAntigravityPlan(external!.Plan)
+                ? external.Plan
+                : local.Plan;
+            return local with { Plan = plan, Extra = local.Extra ?? external!.Extra };
+        }
+        return CodexBar.Select(local, external, now);
+    }
+
+    private static bool HasGeminiLimit(QuotaProvider provider) =>
+        provider.Limits.Any(l => l.Label.Contains("gemini", StringComparison.OrdinalIgnoreCase));
+
+    private static bool IsGenericAntigravityPlan(string? plan) =>
+        string.IsNullOrWhiteSpace(plan) || string.Equals(plan.Trim(), "antigravity", StringComparison.OrdinalIgnoreCase);
+
     internal IReadOnlyList<QuotaProvider> Snapshot(long now)
     {
         var external = _external;
@@ -293,7 +319,8 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
                 // the same rule as Grok: a purchased-only reading (a balance, no limits) is a good reading
                 "ollama" => GrokSelect(_ollama, external.FirstOrDefault(p => p.Id == id), now),
                 "vibe" => GrokSelect(_vibe, external.FirstOrDefault(p => p.Id == id), now),
-                _ => CodexBar.Select(_antigravity, external.FirstOrDefault(p => p.Id == id), now),
+                "antigravity" => AntigravitySelect(_antigravity, external.FirstOrDefault(p => p.Id == id), now),
+                _ => CodexBar.Select(null, external.FirstOrDefault(p => p.Id == id), now),
             })
             .OfType<QuotaProvider>();
         var extra = external

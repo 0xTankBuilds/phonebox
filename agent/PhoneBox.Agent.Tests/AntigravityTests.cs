@@ -1124,4 +1124,139 @@ public sealed class AntigravityCliProcessTests
         Assert.Equal(0, run.Result!.ExitCode);
         Assert.Contains("\"SUCCESS\"", run.Result.Output);
     }
+
+    [Fact]
+    public void AntigravitySelect_KeepsNativeGeminiLimits_AndInheritsCodexBarPlanAndExtra_WhenCodexBarOmitsGemini()
+    {
+        var now = 1_700_000_000_000L;
+        var local = new QuotaProvider(
+            "antigravity",
+            "Antigravity",
+            "Antigravity",
+            [
+                new("5-hour (Gemini)", 12, now + 3_600_000, 18000, "normal"),
+                new("Weekly (Gemini)", 8, now + 86_400_000, 604800, "normal"),
+                new("5-hour (Claude/GPT)", 0, null, 18000, "normal"),
+                new("Weekly (Claude/GPT)", 0, null, 604800, "normal"),
+            ],
+            null,
+            now - 10_000,
+            null,
+            Source: "native");
+        var external = new QuotaProvider(
+            "antigravity",
+            "Antigravity",
+            "Google AI Ultra",
+            [
+                new("Claude and GPT", 0, null, 18000, "normal"),
+                new("Claude/GPT 5-hour", 0, null, 18000, "normal"),
+                new("Claude/GPT weekly", 0, null, 604800, "normal"),
+            ],
+            "Credits: 500",
+            now - 5_000,
+            null,
+            Source: "codexbar");
+
+        var selected = QuotaMonitor.AntigravitySelect(local, external, now);
+
+        Assert.NotNull(selected);
+        Assert.Equal("native", selected!.Source);
+        Assert.Equal(4, selected.Limits.Count);
+        Assert.Contains(selected.Limits, l => l.Label == "5-hour (Gemini)");
+        Assert.Equal("Google AI Ultra", selected.Plan);
+        Assert.Equal("Credits: 500", selected.Extra);
+    }
+
+    [Fact]
+    public void AntigravitySelect_KeepsNativePlan_WhenLocalPlanIsAlreadySpecific()
+    {
+        var now = 1_700_000_000_000L;
+        var local = new QuotaProvider(
+            "antigravity",
+            "Antigravity",
+            "Pro",
+            [new("5-hour (Gemini)", 15, now + 3_600_000, 18000, "normal")],
+            "Local extra",
+            now - 10_000,
+            null,
+            Source: "native");
+        var external = new QuotaProvider(
+            "antigravity",
+            "Antigravity",
+            "Google AI Ultra",
+            [new("Claude and GPT", 0, null, 18000, "normal")],
+            "Credits: 500",
+            now - 5_000,
+            null,
+            Source: "codexbar");
+
+        var selected = QuotaMonitor.AntigravitySelect(local, external, now);
+
+        Assert.NotNull(selected);
+        Assert.Equal("Pro", selected!.Plan);
+        Assert.Equal("Local extra", selected.Extra);
+    }
+
+    [Fact]
+    public void AntigravitySelect_PrefersFreshCodexBar_WhenCodexBarIncludesGeminiLimit()
+    {
+        var now = 1_700_000_000_000L;
+        var local = new QuotaProvider(
+            "antigravity",
+            "Antigravity",
+            "Antigravity",
+            [new("5-hour (Gemini)", 15, now + 3_600_000, 18000, "normal")],
+            null,
+            now - 10_000,
+            null,
+            Source: "native");
+        var external = new QuotaProvider(
+            "antigravity",
+            "Antigravity",
+            "Google AI Ultra",
+            [
+                new("5-hour (Gemini)", 20, now + 3_600_000, 18000, "normal"),
+                new("Claude/GPT 5-hour", 0, null, 18000, "normal"),
+            ],
+            null,
+            now - 5_000,
+            null,
+            Source: "codexbar");
+
+        var selected = QuotaMonitor.AntigravitySelect(local, external, now);
+
+        Assert.NotNull(selected);
+        Assert.Equal("codexbar", selected!.Source);
+        Assert.Equal(20, selected.Limits[0].Percent);
+    }
+
+    [Fact]
+    public void AntigravitySelect_FallsBackToFreshCodexBar_WhenNativeHasErrorOrNoLimits()
+    {
+        var now = 1_700_000_000_000L;
+        var localWithError = new QuotaProvider(
+            "antigravity",
+            "Antigravity",
+            "Antigravity",
+            [new("5-hour (Gemini)", 15, now + 3_600_000, 18000, "normal")],
+            null,
+            now - 10_000,
+            "Antigravity process not running",
+            Source: "native");
+        var external = new QuotaProvider(
+            "antigravity",
+            "Antigravity",
+            "Google AI Ultra",
+            [new("Claude and GPT", 0, null, 18000, "normal")],
+            null,
+            now - 5_000,
+            null,
+            Source: "codexbar");
+
+        var selectedFromError = QuotaMonitor.AntigravitySelect(localWithError, external, now);
+        var selectedFromEmpty = QuotaMonitor.AntigravitySelect(localWithError with { Error = null, Limits = [] }, external, now);
+
+        Assert.Equal("codexbar", selectedFromError!.Source);
+        Assert.Equal("codexbar", selectedFromEmpty!.Source);
+    }
 }
