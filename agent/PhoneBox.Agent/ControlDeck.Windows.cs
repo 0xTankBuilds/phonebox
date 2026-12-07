@@ -103,6 +103,17 @@ internal sealed partial class WindowsDeckNative
             case "power":
                 if (target is "restart" or "shutdown") return (await Run("shutdown.exe", [target == "restart" ? "/r" : "/s", "/t", "5"], ct)).ExitCode == 0;
                 if (target == "sleep") { _ = Task.Run(async () => { await Task.Delay(500); SetSuspendState(false, false, false); }); return true; }
+                if (target == "hibernate")
+                {
+                    if (!HibernateAllowed()) return false;
+                    _ = Task.Run(async () =>
+                    {
+                        await Task.Delay(500);
+                        try { if (!SetSuspendState(true, false, false)) await Run("shutdown.exe", ["/h"], ct); }
+                        catch { }
+                    });
+                    return true;
+                }
                 return false;
         }
         return false;
@@ -241,6 +252,12 @@ internal sealed partial class WindowsDeckNative
     [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
     [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool IsIconic(nint h);
     [DllImport("user32.dll")] private static extern bool SetWindowPos(nint h, nint after, int x, int y, int width, int height, uint flags);
+    private static bool HibernateAllowed()
+    {
+        try { return IsPwrHibernateAllowed(); }
+        catch { return false; }
+    }
     [DllImport("powrprof.dll", SetLastError = true)] private static extern bool SetSuspendState(bool hibernate, bool force, bool disableWake);
+    [DllImport("powrprof.dll")] [return: MarshalAs(UnmanagedType.U1)] private static extern bool IsPwrHibernateAllowed();
 }
 #endif

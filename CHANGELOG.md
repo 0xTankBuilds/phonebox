@@ -5,7 +5,7 @@
 - **WebView recovery (#1335)**: the panel no longer dies with its WebView renderer. When Android loses that process
   (a crash, or the low-memory killer), the app replaces the view and loads the panel again instead of being killed with
   it; the page restores its own night screen, and immersive mode and the standby screen hold are re-applied.
-
+- Power controls widget: optional **Hibernate** button (hidden by default; Windows only), completing #1308.
 - **GitHub Copilot CLI Remote Approval**: with Copilot CLI's `permissionRequest` hook running
   `copilot-cli-bridge.py approve`, a permission request shows on the phone as the usual Allow / Deny card, and the
   answer goes back to Copilot CLI. A decline, a timeout (120 seconds by default), an unreachable agent or an answer the

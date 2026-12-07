@@ -285,6 +285,15 @@ test('power controls show only the buttons left on', async ({ page }) => {
   await expect(page.getByRole('button', { name: /Hold:/ })).toHaveText(['Hold: sleep']);
 });
 
+test('power controls hide hibernate by default and show it when enabled', async ({ page }) => {
+  await show(page, 'power-controls');
+  await expect(page.getByRole('button', { name: /Hold:/ })).toHaveText(['Hold: sleep', 'Hold: restart', 'Hold: shutdown']);
+  await show(page, 'power-controls', { showHibernate: true });
+  await expect(page.getByRole('button', { name: /Hold:/ })).toHaveText(['Hold: sleep', 'Hold: restart', 'Hold: shutdown', 'Hold: hibernate']);
+  await show(page, 'power-controls', { showSleep: false, showRestart: false, showShutdown: false, showHibernate: true });
+  await expect(page.getByRole('button', { name: /Hold:/ })).toHaveText(['Hold: hibernate']);
+});
+
 test('unconfigured power and audio listening remain disabled', async ({ page }) => {
   await show(page, 'power-controls');
   await expect(page.getByRole('button', { name: /Hold:/ })).toHaveCount(3);
