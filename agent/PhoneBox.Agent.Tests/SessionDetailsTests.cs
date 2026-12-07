@@ -75,14 +75,18 @@ public sealed class SessionDetailsTests : IDisposable
         Assert.Equal("completed", Assert.Single(_monitor.ReadCodex(_root)).Outcome);
     }
 
-    [Fact]
-    public void ARewrittenReviewRolloutIsClassifiedAgain()
+    [Theory]
+    [InlineData(0)]
+    [InlineData(512)]
+    public void ARewrittenReviewRolloutIsClassifiedAgain(int reviewPadding)
     {
         var file = Rollout();
-        File.WriteAllText(file, Line("session_meta", new { thread_source = "guardian_review", instructions = new string('x', 512) }));
+        File.WriteAllText(file, Line("session_meta", new { thread_source = "guardian_review", instructions = new string('x', reviewPadding) }));
+        var reviewLength = new FileInfo(file).Length;
         Assert.Empty(_monitor.ReadCodex(_root));
         File.WriteAllText(file, Line("session_meta", new { cwd = "/work/project", source = "vscode" })
             + Line("event_msg", new { type = "task_started" }));
+        Assert.Equal(reviewPadding == 0, new FileInfo(file).Length > reviewLength);
         Assert.Equal("busy", Assert.Single(_monitor.ReadCodex(_root)).Status);
     }
 

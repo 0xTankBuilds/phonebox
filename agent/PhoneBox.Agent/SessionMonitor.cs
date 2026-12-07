@@ -812,8 +812,9 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
                 var unchanged = hasCached && cached.LastWrite == f.LastWriteTimeUtc && cached.Length == f.Length;
                 var appended = hasCached && f.Length > cached.Length;
                 var hasMetadata = _codexMetadata.TryGetValue(f.FullName, out var metadata);
-                if (!hasMetadata || (f.Length <= metadata.Length
-                    && (f.Length != metadata.Length || f.LastWriteTimeUtc != metadata.LastWrite)))
+                var metadataStampChanged = f.Length != metadata.Length || f.LastWriteTimeUtc != metadata.LastWrite;
+                // A replaced review can grow too. Recheck its first record before continuing to hide it.
+                if (!hasMetadata || (metadataStampChanged && (metadata.AutoReview || f.Length <= metadata.Length)))
                 {
                     var (cwd, autoReview) = ReadCodexMetadata(f.FullName);
                     metadata = (f.LastWriteTimeUtc, f.Length, cwd, autoReview);
