@@ -6,11 +6,13 @@ using System.Text.Json;
 namespace PhoneBox.Agent;
 
 /// <summary>
-/// Now playing on Linux (MPRIS through playerctl) and macOS (system media through nowplaying-cli, with
-/// Spotify and Music AppleScript fallback). Same API as the Windows MediaMonitor.
+/// Now playing on Linux (MPRIS through playerctl) and macOS (a persistent native reader, with the existing
+/// nowplaying-cli and AppleScript fallbacks). Same API as the Windows MediaMonitor.
 /// </summary>
-public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
+public sealed class MediaMonitor : BackgroundService
 {
+    private readonly ILogger<MediaMonitor> log;
+    private readonly MacMediaStream _macMedia;
     private const int MaxArtBytes = 5 * 1024 * 1024;
     private static readonly TimeSpan ArtDeadline = TimeSpan.FromSeconds(5);
     private static readonly HttpClient Http = CreatePublicHttpClient();
@@ -24,6 +26,7 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
     private int _artId;
     private bool _warned;
     private volatile bool _macSystemMedia;
+    private volatile bool _macStreamAvailable;
     private string? _macHelperForPath;
     private (string Script, string Dylib)? _macHelper;
     private string _macArtKey = "";
@@ -62,6 +65,15 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
     private long _lastReading = long.MinValue / 2;
     internal const long FreshForMs = 2_000;
     private readonly SemaphoreSlim _wake = new(0, 1);
+
+    public MediaMonitor(ILogger<MediaMonitor> log) : this(log, null) { }
+
+    internal MediaMonitor(ILogger<MediaMonitor> log, MacMediaStream? macMedia)
+    {
+        this.log = log;
+        _macMedia = macMedia ?? new MacMediaStream(log);
+        _macMedia.Updated += Wake;
+    }
 
     public AlbumArt? Art { get; private set; }
 
@@ -103,15 +115,16 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
     {
         while (!ct.IsCancellationRequested)
         {
-            try { await Poll(); }
+            try { await Poll(ct: ct); }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { break; }
             catch (Exception ex) { log.LogDebug("media: {Msg}", ex.Message); _shown = null; }
             await _wake.WaitAsync(Idle ? IdlePollInterval : ActivePollInterval, ct);
         }
     }
 
-    private async Task Poll(bool onlyIfStale = false)
+    private async Task Poll(bool onlyIfStale = false, CancellationToken ct = default)
     {
-        await _pollGate.WaitAsync();
+        await _pollGate.WaitAsync(ct);
         // a control that waited here for the loop's own reading uses that one instead of starting the tools again
         if (onlyIfStale && !IsStale(Interlocked.Read(ref _lastReading), Environment.TickCount64)) { _pollGate.Release(); return; }
         var before = _snap;
@@ -121,7 +134,7 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
         {
             var (snap, art) = ReadPlatform is not null
                 ? ReadPlatform()
-                : OperatingSystem.IsMacOS() ? ReadMac() : ReadLinux();
+                : OperatingSystem.IsMacOS() ? await ReadMac(ct) : ReadLinux();
             // when the position was computed: for the now-playing info that is inside ReadMacSystemMedia, before the artwork is
             // decoded (a TIFF is converted with sips, which can take seconds); otherwise it was read just now
             var sampledAt = OperatingSystem.IsMacOS() && _macSystemMedia && LastSampleTicks != 0 ? LastSampleTicks : System.Diagnostics.Stopwatch.GetTimestamp();
@@ -266,15 +279,21 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
     internal static string[] PlayerctlArgs(string? player, params string[] command) =>
         player is null ? command : ["--player", player, .. command];
 
-    // ---------------------------------------------------------------- macOS: system media, then AppleScript fallback
-    private (MediaSnapshot?, string) ReadMac()
+    // ---------------------------------------------------------------- macOS: persistent helper, then nowplaying-cli / AppleScript fallback
+    internal async Task<(MediaSnapshot?, string)> ReadMac(
+        CancellationToken ct,
+        Func<(MediaSnapshot?, string)>? legacySystem = null,
+        Func<string, bool>? isRunning = null,
+        Func<(MediaSnapshot?, string)>? appleScript = null)
     {
-        var system = ReadMacSystemMedia();
+        var streamed = await _macMedia.ReadAsync(ct);
+        _macStreamAvailable = streamed.Available;
+        var system = streamed.Available ? ReadMacSystemMedia(streamed.Json) : (legacySystem ?? (() => ReadMacSystemMedia()))();
         _macSystemMedia = system.Item1 is not null;
         if (_macSystemMedia) return system;
         // the fallback only answers while Spotify or Music runs; letting osascript find that out started a process on every
         // reading, and on macOS each start leaves a WindowServer Mach port behind until the user logs out (#695)
-        return FallbackAppRunning(IsRunning) ? ReadMacAppleScript() : (null, "");
+        return FallbackAppRunning(isRunning ?? IsRunning) ? (appleScript ?? ReadMacAppleScript)() : (null, "");
     }
 
     /// <summary>Whether an app the AppleScript fallback can read is running (checked in-process, no helper).</summary>
@@ -870,24 +889,30 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
     /// <summary>Swiping between players is Windows only for now.</summary>
     public Task<bool> Select(int step) => Task.FromResult(false);
 
+    internal async Task<bool> ControlMacSystemMedia(string action, long? ms, Func<string, string[], string?>? runTool = null)
+    {
+        var streamed = _macStreamAvailable ? await _macMedia.ControlAsync(action, ms) : default;
+        _macStreamAvailable = streamed.Available;
+        if (streamed.Available) return streamed.Ok;
+        string[]? args = action switch
+        {
+            "playpause" => ["togglePlayPause"],
+            "pause" => ["pause"],
+            "next" => ["next"],
+            "prev" => ["previous"],
+            "seek" when ms is { } m => ["seek", (m / 1000.0).ToString(CultureInfo.InvariantCulture)],
+            _ => null,
+        };
+        return args is not null && (runTool ?? Sh.Run)("nowplaying-cli", args) is not null;
+    }
+
     public async Task<bool> Control(string action, long? ms)
     {
         await RefreshIfIdle(); // which player to ask comes from the last reading
         bool ok;
         if (OperatingSystem.IsMacOS())
         {
-            if (_macSystemMedia)
-            {
-                string[]? args = action switch
-                {
-                    "playpause" => ["togglePlayPause"],
-                    "next" => ["next"],
-                    "prev" => ["previous"],
-                    "seek" when ms is { } m => ["seek", (m / 1000.0).ToString(CultureInfo.InvariantCulture)],
-                    _ => null,
-                };
-                ok = args is not null && Sh.Run("nowplaying-cli", args) is not null;
-            }
+            if (_macSystemMedia) ok = await ControlMacSystemMedia(action, ms);
             else
             {
                 var app = _snap?.App ?? "Spotify";
@@ -933,7 +958,7 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
         bool ok;
         if (OperatingSystem.IsMacOS())
         {
-            if (_macSystemMedia) ok = Sh.Run("nowplaying-cli", "pause") is not null;
+            if (_macSystemMedia) ok = await ControlMacSystemMedia("pause", null);
             else if (snap.App is "Spotify" or "Music")
                 ok = Sh.Run("osascript", "-e", $"tell application \"{snap.App}\" to pause") is not null;
             else return false;
@@ -941,5 +966,18 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
         else ok = Sh.Run("playerctl", PlayerctlArgs(shown.Player, "pause")) is not null;
         try { await Poll(); } catch { }
         return ok;
+    }
+
+    public override async Task StopAsync(CancellationToken ct)
+    {
+        try { await base.StopAsync(ct); }
+        finally { await _macMedia.DisposeAsync(); }
+    }
+
+    public override void Dispose()
+    {
+        _macMedia.Updated -= Wake;
+        _macMedia.Dispose();
+        base.Dispose();
     }
 }
