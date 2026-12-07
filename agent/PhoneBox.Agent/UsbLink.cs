@@ -46,6 +46,13 @@ public sealed partial class UsbLink(int port, string pin)
     public bool HasKey(string serial) => _keys.ContainsKey(serial);
     internal bool MatchesPhone(string? serial, string? authorization) =>
         serial is not null && _keys.TryGetValue(serial, out var key) && Lan.Matches(authorization, key);
+    /// <summary>
+    /// The adb serials whose key a tunnel request carries: which phone the request really came from, whatever "Phone to
+    /// use" says now (a rule set for the phone chosen before stays until adb's next round). Usually one; a phone reached
+    /// both on a cable and by Wireless debugging has one key under both serials.
+    /// </summary>
+    internal string[] SerialsOf(string? authorization) =>
+        _keys.Where(k => Lan.Matches(authorization, k.Value)).Select(k => k.Key).ToArray(); // every key compared, as in Authorize
     public void SetKey(string serial, string key) => _keys[serial] = key;
     public void Forget(string serial) => _keys.TryRemove(serial, out _);
 

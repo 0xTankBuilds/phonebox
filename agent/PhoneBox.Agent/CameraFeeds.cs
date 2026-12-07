@@ -48,9 +48,10 @@ public enum CameraRoute
 {
     /// <summary>From this computer itself (the settings page's preview, a browser here).</summary>
     Local,
-    /// <summary>On the adb tunnel's port: a phone on a cable, or one reached by Wireless debugging (see <see cref="AgentConfig.IsNetworkSerial"/>).</summary>
-    Tunnel,
-    /// <summary>On the paired Wi-Fi link (an iPhone's cable link arrives here too).</summary>
+    /// <summary>On the adb tunnel from a phone on a cable (see <see cref="CameraFeeds.RouteOf"/>).</summary>
+    Usb,
+    /// <summary>On the paired Wi-Fi link (an iPhone's cable link arrives here too), or on the adb tunnel from a phone
+    /// reached by Wireless debugging.</summary>
     Wifi,
 }
 
@@ -123,9 +124,7 @@ public sealed partial class CameraFeeds : IDisposable
     /// </summary>
     /// <param name="fresh">The widget shows no picture (it was hidden, or a download failed): send the latest one even if
     /// this widget was sent it before.</param>
-    /// <param name="route">How the request came. The adb tunnel counts as Wi-Fi when the phone it carries is one adb
-    /// reaches over the network (Wireless debugging): only "Phone to use" naming that phone's network serial puts one on
-    /// the tunnel (<see cref="AgentConfig.UsesUsbDevice"/>), and then it is the only phone there.</param>
+    /// <param name="route">How the request came (<see cref="RouteOf"/>).</param>
     /// <param name="screenSign">The asker shows the "Screen" sign over this picture (the panel says so from its copy of the
     /// settings). The screen goes only to one that does: a panel whose settings still call this camera an RTSP one gets
     /// "screen-changed" and reads them again, and a panel without the sign never gets the screen.</param>
@@ -147,9 +146,7 @@ public sealed partial class CameraFeeds : IDisposable
                 if (source.Kind == DesktopKind)
                 {
                     if (!_desktopSupported || !cfg.Cameras.Desktop) return (403, null, "screen-off");
-                    var overWifi = route == CameraRoute.Wifi
-                        || route == CameraRoute.Tunnel && cfg.DeviceSerial is { Length: > 0 } serial && AgentConfig.IsNetworkSerial(serial);
-                    if (overWifi && !cfg.Cameras.DesktopOverWifi) return (403, null, "screen-wifi");
+                    if (route == CameraRoute.Wifi && !cfg.Cameras.DesktopOverWifi) return (403, null, "screen-wifi");
                     if (!screenSign) return (409, null, "screen-changed");
                 }
                 if (_disposed) return (503, null, "starting");
@@ -181,6 +178,17 @@ public sealed partial class CameraFeeds : IDisposable
         }
         finally { stale?.Dispose(); }
     }
+
+    /// <summary>
+    /// The route of a picture request, from the port it reached and, on the adb tunnel, the serials whose key it carries
+    /// (<see cref="UsbLink.SerialsOf"/>). The tunnel is USB only when every such serial is a cable's: a phone on Wireless
+    /// debugging (<see cref="AgentConfig.IsNetworkSerial"/>), a key no phone has, or one phone under both kinds of serial
+    /// counts as Wi-Fi, the stricter side.
+    /// </summary>
+    internal static CameraRoute RouteOf(int port, int usbPort, int localPort, IReadOnlyCollection<string> tunnelSerials) =>
+        port == localPort ? CameraRoute.Local
+        : port == usbPort && tunnelSerials.Count > 0 && !tunnelSerials.Any(AgentConfig.IsNetworkSerial) ? CameraRoute.Usb
+        : CameraRoute.Wifi;
 
     /// <summary>Whether a running feed still captures what this source asks for.</summary>
     private static bool SameCapture(CameraSource a, CameraSource b) =>

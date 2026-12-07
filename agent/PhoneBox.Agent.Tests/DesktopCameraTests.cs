@@ -119,22 +119,44 @@ public sealed class DesktopCameraTests : IDisposable
     }
 
     [Theory]
-    [InlineData("", false)]                    // every USB phone
-    [InlineData("R58M12345", false)]           // one phone on a cable
-    [InlineData("192.168.1.20:41000", true)]   // Wireless debugging: adb's tunnel then carries a phone on Wi-Fi
+    [InlineData("R58M12345", false)]                                     // a phone on a cable
+    [InlineData("192.168.1.20:41000", true)]                             // Wireless debugging
     [InlineData("adb-R58M12345-AbCdEf._adb-tls-connect._tcp", true)]
-    public void TheAdbTunnelCountsAsWifiWhenItCarriesAPhoneOnWirelessDebugging(string serial, bool wifi)
+    public void TheAdbTunnelCountsAsWifiForAPhoneOnWirelessDebugging(string serial, bool wifi)
     {
-        var (feeds, runs) = Make(Store(desktop: true, serial: serial));
+        var usb = new UsbLink(9100, "pin");
+        usb.SetKey(serial, "key-of-this-phone");
+        var route = CameraFeeds.RouteOf(9100, 9100, 8765, usb.SerialsOf("Bearer key-of-this-phone"));
+        Assert.Equal(wifi ? CameraRoute.Wifi : CameraRoute.Usb, route);
+        var (feeds, runs) = Make(Store(desktop: true));
         using (feeds)
         {
-            Assert.Equal(wifi ? "screen-wifi" : "starting", feeds.Frame("phone", "p/s", route: CameraRoute.Tunnel).State);
+            Assert.Equal(wifi ? "screen-wifi" : "starting", feeds.Frame("phone", "p/s", route: route).State);
             Assert.Equal(wifi ? 0 : 1, runs.Count);
             // this computer itself is never Wi-Fi
             Assert.Equal("starting", feeds.Frame(null, "p/s", route: CameraRoute.Local).State);
         }
-        var (allowed, _) = Make(Store(desktop: true, overWifi: true, serial: serial));
-        using (allowed) Assert.Equal("starting", allowed.Frame("phone", "p/s", route: CameraRoute.Tunnel).State);
+        var (allowed, _) = Make(Store(desktop: true, overWifi: true));
+        using (allowed) Assert.Equal("starting", allowed.Frame("phone", "p/s", route: route).State);
+    }
+
+    [Fact]
+    public void TheTunnelFollowsThePhoneThatAskedNotTheCurrentChoice()
+    {
+        // "Phone to use" moved from a Wireless-debugging phone to a cable one, and adb's next round hasn't removed the
+        // old phone's rule and key yet: the old phone's request still counts as Wi-Fi, the cable phone's as USB
+        var usb = new UsbLink(9100, "pin");
+        usb.SetKey("192.168.1.20:41000", "wireless-key");
+        usb.SetKey("R58M12345", "cable-key");
+        Assert.Equal(CameraRoute.Wifi, CameraFeeds.RouteOf(9100, 9100, 8765, usb.SerialsOf("Bearer wireless-key")));
+        Assert.Equal(CameraRoute.Usb, CameraFeeds.RouteOf(9100, 9100, 8765, usb.SerialsOf("Bearer cable-key")));
+        // one phone on both a cable and Wireless debugging has one key under both serials: it can't be told apart
+        usb.SetKey("adb-R58M12345-AbCdEf._adb-tls-connect._tcp", "cable-key");
+        Assert.Equal(CameraRoute.Wifi, CameraFeeds.RouteOf(9100, 9100, 8765, usb.SerialsOf("Bearer cable-key")));
+        // a key no phone has, the Wi-Fi port, and this computer
+        Assert.Equal(CameraRoute.Wifi, CameraFeeds.RouteOf(9100, 9100, 8765, usb.SerialsOf("Bearer nobody")));
+        Assert.Equal(CameraRoute.Wifi, CameraFeeds.RouteOf(8766, 9100, 8765, []));
+        Assert.Equal(CameraRoute.Local, CameraFeeds.RouteOf(8765, 9100, 8765, []));
     }
 
     [Theory]
