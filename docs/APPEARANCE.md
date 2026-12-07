@@ -117,14 +117,20 @@ and choose its **Picture**:
 **Dim** (0–90 %, default 45) lays black over the picture and **Blur** (0–20 px, default 0) softens it, as for the
 wallpaper; both are saved with the other settings. On a page with its own picture, the picture covers the wallpaper.
 
+Click the thumbnail of a page's own picture to choose its **crop**: drag the picture (or use the arrow keys) to pick the
+part that fills the page, and zoom in up to 400 % with the slider or the mouse wheel. The frame has the shape of the
+screen being edited. The crop is saved with the other settings and the uploaded picture stays whole, so it can be changed
+at any time; choosing another picture starts again from the middle.
+
 Page pictures are kept next to the settings as `page-pictures/<page id>.<ext>`. The panel asks the agent for one with
 the page and its revision in the address (`/api/wallpaper?page=<id>&v=<revision>`), like the wallpaper: a browser
 keeps it until the picture changes, while the Android app loads it again each time the panel reloads. The panel asks
 for the pictures of all its pages that use one when it builds its pages, not only for the page on screen. Uploading
 and removing stay on this computer
 (`/api/settings/wallpaper?page=<id>`). In `config.json` the options are the page's `photoBg`:
-`{ "enabled": true, "dim": 45, "blur": 0, "source": "photos" }`, where `source` is `photos` or `image`; any other
-value reads as `photos`.
+`{ "enabled": true, "dim": 45, "blur": 0, "source": "photos", "cropX": 50, "cropY": 50, "cropZoom": 100 }`, where
+`source` is `photos` or `image`; any other value reads as `photos`. `cropX` and `cropY` (0–100, from the left and top
+edge to the right and bottom one) and `cropZoom` (100–400) are used by the page's own picture only.
 
 ## Configuration
 

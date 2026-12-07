@@ -32,6 +32,25 @@ public sealed class PagePictureTests : IDisposable
         """;
 
     [Fact]
+    public void TheCropStaysInsideThePictureAndReachesThePhone()
+    {
+        var cfg = Config("""
+            {"pages":[
+              {"id":"a","title":"A","widgets":[],"photoBg":{"enabled":true,"source":"image","cropX":-3,"cropY":250,"cropZoom":9000}},
+              {"id":"b","title":"B","widgets":[],"photoBg":{"enabled":true,"source":"image","cropX":12.5,"cropY":80,"cropZoom":20}},
+              {"id":"c","title":"C","widgets":[],"photoBg":{"enabled":true,"source":"image"}}
+            ]}
+            """).Get();
+        (double, double, double) Crop(string id) { var p = cfg.Pages.Single(p => p.Id == id).PhotoBg!; return (p.CropX, p.CropY, p.CropZoom); }
+        Assert.Equal((0, 100, 400), Crop("a"));
+        Assert.Equal((12.5, 80, 100), Crop("b"));
+        Assert.Equal((50, 50, 100), Crop("c")); // unset: the middle, as before this option
+        using var doc = JsonDocument.Parse(JsonSerializer.Serialize(cfg.ToPublic(pagePicture: _ => 1), ConfigStore.WriteOpts));
+        var bg = doc.RootElement.GetProperty("pages").EnumerateArray().Single(p => p.GetProperty("id").GetString() == "b").GetProperty("photoBg");
+        Assert.Equal(12.5, bg.GetProperty("cropX").GetDouble());
+    }
+
+    [Fact]
     public void ThePhotoBackgroundIsNormalized()
     {
         var cfg = Config("""

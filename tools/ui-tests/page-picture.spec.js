@@ -75,3 +75,62 @@ test('settings: the source and blur are saved with the page; a new page asks for
   await expect(page.locator('#peHead')).toContainText('Save the settings once before choosing a picture for a new page.');
   await expect(page.locator('#peHead button', { hasText: 'Choose a picture…' })).toHaveCount(0);
 });
+
+test('the crop places and zooms the page picture, and out-of-range values are clamped', async ({ page }) => {
+  await page.route('**/agent/api/wallpaper*', (route) => route.fulfill({ body: PNG, contentType: 'image/png' }));
+  await show(page, [PAGE({ enabled: true, source: 'image', blur: 6, cropX: 20, cropY: 500, cropZoom: 200 }, { pictureRev: '1' })]);
+  const img = page.locator('.page-bg-img.on');
+  await expect(img).toBeVisible();
+  const css = await img.evaluate((n) => { const s = getComputedStyle(n); return [s.objectPosition, s.transform, s.filter]; });
+  // the blur is divided by the zoom, which enlarges it again: 6 px on screen
+  expect(css).toEqual(['20% 100%', 'matrix(2, 0, 0, 2, 0, 0)', 'blur(3px)']);
+});
+
+test('settings: clicking the thumbnail opens the crop, which is kept only when applied and starts over with a new picture', async ({ page }) => {
+  // a picture three times as wide as it is high: wider than the panel, so at 100 % it moves sideways only
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="400"><rect width="1200" height="400" fill="teal"/></svg>';
+  await show(page, [PAGE({ enabled: true, dim: 45, blur: 0, source: 'image' })]);
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  await page.goto('/settings/#pages');
+  // the demo answers fetch inside the page and serves no picture: these two addresses are answered here
+  await page.evaluate((svg) => {
+    const demoFetch = window.fetch;
+    window.fetch = async (url, options) => String(url).startsWith('/api/wallpaper?page=') ? new Response(new Blob([svg], { type: 'image/svg+xml' }))
+      : String(url).startsWith('/api/settings/wallpaper?page=') ? Response.json({}) : demoFetch(url, options);
+    pagePics.clear(); renderPageEditor();
+  }, svg);
+  const crop = () => page.evaluate(() => { const { cropX, cropY, cropZoom } = cfg.pages[0].photoBg; return { cropX, cropY, cropZoom }; });
+  const frame = page.locator('#picCrop');
+  const drag = async (dx, dy) => {
+    const b = await frame.boundingBox();
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await page.mouse.down(); await page.mouse.move(b.x + b.width / 2 + dx, b.y + b.height / 2 + dy, { steps: 4 }); await page.mouse.up();
+  };
+  await page.locator('#pagePicCrop').click();
+  await drag(60, 40);
+  await page.locator('#modalClose').click(); // Cancel keeps the page as it was
+  expect((await crop()).cropX).toBeUndefined();
+  await expect(page.locator('#picCropApply')).toHaveCount(0);
+  await expect(page.locator('#save')).toBeDisabled();
+
+  await page.locator('#pagePicCrop').click();
+  await drag(60, 40);
+  await page.locator('#picCropApply').click();
+  const moved = await crop();
+  expect(moved.cropX).toBeLessThan(50); // dragged to the right: more of the left side
+  expect(moved.cropY).toBe(50); // nothing outside the frame above or below
+  expect(moved.cropZoom).toBe(100);
+
+  await page.locator('#pagePicCrop').click();
+  await page.locator('#modalBody input[type="range"]').fill('200');
+  await drag(0, 5000); // past the top edge
+  await page.locator('#picCropApply').click();
+  expect(await crop()).toMatchObject({ cropY: 0, cropZoom: 200 });
+  expect(await page.locator('#pagePicCrop img').evaluate((n) => n.style.transform)).toBe('scale(2)');
+  await page.locator('#save').click();
+  await expect(page.locator('#save')).toBeDisabled();
+  expect(await page.evaluate(async () => (await (await fetch('/api/settings')).json()).pages[0].photoBg.cropZoom)).toBe(200);
+
+  await page.locator('#pagePicRow input[type="file"]').setInputFiles({ name: 'new.png', mimeType: 'image/png', buffer: PNG });
+  await expect.poll(crop).toEqual({ cropX: 50, cropY: 50, cropZoom: 100 });
+});

@@ -146,6 +146,13 @@ input[type=search] { background: var(--panel-2); border: 1px solid var(--line); 
 textarea { width: 100%; resize: vertical; }
 [hidden] { display: none !important; }
 .modal { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; padding: 24px; }
+.pic-crop { position: relative; overflow: hidden; background: #000; }
+.pic-crop img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+button.pic-crop { padding: 0; height: 54px; border-radius: 6px; border: 1px solid var(--line); cursor: pointer; flex: none; }
+button.pic-crop:hover { border-color: var(--accent); }
+#picCrop { margin: 12px auto; border-radius: 10px; cursor: grab; touch-action: none; user-select: none; }
+#picCrop:active { cursor: grabbing; }
+#picCrop:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .pair-qrs { display: flex; flex-wrap: wrap; gap: 18px; margin: 12px 0; }
 .pair-qr { flex: 1 1 260px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
 .pair-qr img { width: min(260px, 100%); aspect-ratio: 1; background: #fff; border-radius: 12px; padding: 6px; }
@@ -2104,7 +2111,7 @@ function renderPageEditor() {
       h('div', { class: 'row', style: { gap: '10px', alignItems: 'center', marginTop: '10px' } },
         h('label', { class: 'check', title: t('s.js.photoBgHint') }, h('label', { class: 'switch' },
           h('input', { type: 'checkbox', checked: pbEnabled, 'aria-label': t('s.js.photoBg'), onchange: (e) => {
-            p.photoBg = { enabled: e.target.checked, dim: pb?.dim ?? 45, blur: pb?.blur ?? 0, source: pb?.source === 'image' ? 'image' : 'photos' };
+            p.photoBg = { ...pb, enabled: e.target.checked, dim: pb?.dim ?? 45, blur: pb?.blur ?? 0, source: pb?.source === 'image' ? 'image' : 'photos' };
             // the agent keeps a page picture's options while it is off, so they come back when it is turned on
             changed(); renderPageEditor();
           } }), h('span')), t('s.js.photoBg')),
@@ -6259,11 +6266,91 @@ function pagePictureRow(p) {
   } });
   return h('div', { id: 'pagePicRow' },
     h('div', { class: 'row', style: { gap: '10px', alignItems: 'center', marginTop: '10px' } },
-      entry?.url ? h('img', { src: entry.url, alt: '', style: { width: '96px', height: '54px', objectFit: 'cover', borderRadius: '6px', border: '1px solid var(--line)' } }) : null,
+      entry?.url ? cropThumb(p, entry.url) : null,
       file,
       h('button', { class: 'btn sm', type: 'button', onclick: () => file.click() }, t('s.display.wallpaperUpload')),
       entry?.url ? h('button', { class: 'btn sm', type: 'button', onclick: () => sendPagePicture(p.id, 'DELETE') }, t('s.k.remove')) : null),
     h('p', { class: 'hint', style: { margin: '6px 0 0' } }, t('s.js.photoBgImageHint')));
+}
+// The picture's crop: which part of it fills the page, and how far it is zoomed in. Only these numbers are saved (with
+// the page); the picture stays whole, so the crop can be changed at any time. Drawn like the panel's .page-bg-img.
+const CROP_DEFAULT = { cropX: 50, cropY: 50, cropZoom: 100 };
+const cropOf = (pb) => ({ cropX: pb?.cropX ?? 50, cropY: pb?.cropY ?? 50, cropZoom: pb?.cropZoom ?? 100 });
+function drawCrop(img, c) {
+  img.style.objectPosition = img.style.transformOrigin = `${c.cropX}% ${c.cropY}%`;
+  img.style.transform = `scale(${c.cropZoom / 100})`;
+}
+// the page is looked up by its id: saving or reverting meanwhile replaces the page objects
+function setCrop(id, crop) {
+  const pb = cfg.pages.find((x) => x.id === id)?.photoBg;
+  if (!pb || JSON.stringify(cropOf(pb)) === JSON.stringify(crop)) return;
+  Object.assign(pb, crop);
+  changed();
+  const row = $('pagePicRow');
+  if (row && curPage()?.id === id) row.replaceWith(pagePictureRow(curPage()));
+}
+function cropThumb(p, url) {
+  const { width, height } = previewViewport(editorScreen());
+  const img = h('img', { src: url, alt: '' });
+  drawCrop(img, cropOf(p.photoBg));
+  return h('button', { class: 'pic-crop', type: 'button', id: 'pagePicCrop', title: t('s.js.photoBgCrop'), 'aria-label': t('s.js.photoBgCrop'),
+    style: { aspectRatio: `${width} / ${height}` }, onclick: () => openCrop(p, url) }, img);
+}
+function openCrop(p, url) {
+  const id = p.id, c = cropOf(p.photoBg);
+  const { width, height } = previewViewport(editorScreen());
+  const img = h('img', { src: url, alt: '', draggable: 'false' });
+  const clamp = (v, min, max) => Math.round(Math.min(max, Math.max(min, v)) * 10) / 10;
+  // the picture's size in the frame at a zoom, and how much of it is outside the frame
+  const sizes = (zoom) => {
+    const W = frame.clientWidth, H = frame.clientHeight;
+    const k = Math.max(W / (img.naturalWidth || W), H / (img.naturalHeight || H)) * zoom / 100;
+    const w = (img.naturalWidth || W) * k, hh = (img.naturalHeight || H) * k;
+    return { W, H, w, h: hh, ox: w - W, oy: hh - H };
+  };
+  const draw = () => { drawCrop(img, c); zoom.value = c.cropZoom; out.textContent = Math.round(c.cropZoom) + '%'; };
+  // under a pixel outside the frame there is nothing to move along that side
+  const moveBy = (dx, dy, from = c) => {
+    const s = sizes(c.cropZoom);
+    if (s.ox > 1) c.cropX = clamp(from.cropX - dx / s.ox * 100, 0, 100);
+    if (s.oy > 1) c.cropY = clamp(from.cropY - dy / s.oy * 100, 0, 100);
+    draw();
+  };
+  // zooming keeps what is in the middle of the frame there
+  const zoomTo = (value) => {
+    const a = sizes(c.cropZoom);
+    c.cropZoom = clamp(value, 100, 400);
+    const b = sizes(c.cropZoom);
+    if (b.ox > 1) c.cropX = clamp(((a.ox * c.cropX / 100 + a.W / 2) / a.w * b.w - b.W / 2) / b.ox * 100, 0, 100);
+    if (b.oy > 1) c.cropY = clamp(((a.oy * c.cropY / 100 + a.H / 2) / a.h * b.h - b.H / 2) / b.oy * 100, 0, 100);
+    draw();
+  };
+  let drag = null;
+  const frame = h('div', { class: 'pic-crop', id: 'picCrop', tabindex: '0', role: 'group', 'aria-label': t('s.js.photoBgCropHint'),
+    style: { aspectRatio: `${width} / ${height}`, width: `min(100%, calc(60vh * ${width / height}))` },
+    onpointerdown: (e) => { if (e.button || drag) return; frame.setPointerCapture(e.pointerId); drag = { id: e.pointerId, x: e.clientX, y: e.clientY, from: { ...c } }; },
+    onpointermove: (e) => { if (drag?.id === e.pointerId) moveBy(e.clientX - drag.x, e.clientY - drag.y, drag.from); },
+    onpointerup: (e) => { if (drag?.id === e.pointerId) drag = null; },
+    onpointercancel: (e) => { if (drag?.id === e.pointerId) drag = null; },
+    onwheel: (e) => { e.preventDefault(); if (!drag && e.deltaY) zoomTo(c.cropZoom * (e.deltaY < 0 ? 1.08 : 1 / 1.08)); },
+    onkeydown: (e) => {
+      const step = { ArrowLeft: [10, 0], ArrowRight: [-10, 0], ArrowUp: [0, 10], ArrowDown: [0, -10] }[e.key];
+      if (step) { e.preventDefault(); moveBy(...step); }
+    } }, img);
+  const zoom = h('input', { type: 'range', min: 100, max: 400, step: 1, 'aria-label': t('s.js.photoBgCropZoom'), style: { flex: '1', minWidth: '120px' }, oninput: (e) => zoomTo(+e.target.value) });
+  const out = h('output', { style: { fontVariantNumeric: 'tabular-nums' } });
+  $('modalBody').replaceChildren(
+    h('h3', {}, t('s.js.photoBgCrop')),
+    h('p', { class: 'hint', style: { margin: 0 } }, t('s.js.photoBgCropHint')),
+    frame,
+    h('div', { class: 'row', style: { gap: '10px', alignItems: 'center' } }, h('label', {}, t('s.js.photoBgCropZoom')), zoom, out,
+      h('button', { class: 'btn sm', type: 'button', id: 'picCropReset', onclick: () => { Object.assign(c, CROP_DEFAULT); draw(); } }, t('s.js.photoBgCropReset'))));
+  const apply = h('button', { class: 'btn primary', type: 'button', id: 'picCropApply', onclick: () => { setCrop(id, c); closeModal(); } }, t('s.js.photoBgCropApply'));
+  $('modalClose').before(apply);
+  onModalClose = () => { apply.remove(); $('pagePicCrop')?.focus(); };
+  draw();
+  $('modal').hidden = false;
+  frame.focus({ preventScroll: true });
 }
 async function sendPagePicture(id, method, body, type) {
   const headers = {};
@@ -6284,6 +6371,7 @@ async function sendPagePicture(id, method, body, type) {
       if (row && curPage()?.id === id) row.replaceWith(pagePictureRow(curPage()));
       queuePreview();
     }
+    if (method === 'POST') setCrop(id, { ...CROP_DEFAULT }); // another picture: the old one's crop means nothing on it
     toast(t(method === 'DELETE' ? 's.js.photoBgImageRemoved' : 's.js.photoBgImageSaved'));
   } catch (err) { toast(err.message, true); }
   refreshPagePicture(id);
