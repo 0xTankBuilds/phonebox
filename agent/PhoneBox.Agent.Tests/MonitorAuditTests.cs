@@ -200,12 +200,12 @@ public sealed class MonitorAuditTests : IDisposable
     [Fact]
     public void CodexProjectComesFromALongOrBomPrefixedFirstRecordAndWaitsForAnIncompleteOne()
     {
-        var readCwd = typeof(SessionMonitor).GetMethod("ReadCodexCwd", BindingFlags.Static | BindingFlags.NonPublic)!;
+        var readCwd = typeof(SessionMonitor).GetMethod("ReadCodexMetadata", BindingFlags.Static | BindingFlags.NonPublic)!;
         string Cwd(byte[] content)
         {
             var file = Path.Combine(_dir, $"rollout-{Guid.NewGuid():N}.jsonl");
             File.WriteAllBytes(file, content);
-            return (string)readCwd.Invoke(null, [file])!;
+            return ((ValueTuple<string, bool>)readCwd.Invoke(null, [file])!).Item1;
         }
         static byte[] Utf8(string s) => Encoding.UTF8.GetBytes(s);
         const string Meta = """{"type":"session_meta","payload":{"cwd":"/work/demo","instructions":"__PAD__"}}""";
