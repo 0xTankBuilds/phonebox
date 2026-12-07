@@ -10,6 +10,13 @@ public sealed class CameraConfig
     /// <summary>Full path of ffmpeg; empty = look for it in PATH.</summary>
     public string Ffmpeg { get; set; } = "";
     public List<CameraSource> Sources { get; set; } = [];
+    /// <summary>
+    /// This computer's screen may be shown as a camera (#1131, Windows). Off by default and apart from the cameras
+    /// themselves: everything on the screen (messages, passwords, notifications) reaches the phone.
+    /// </summary>
+    public bool Desktop { get; set; }
+    /// <summary>The screen also goes to a phone on the paired Wi-Fi link; without it, only over USB.</summary>
+    public bool DesktopOverWifi { get; set; }
 }
 
 public sealed class CameraSource
@@ -17,7 +24,9 @@ public sealed class CameraSource
     /// <summary>Random, not derived from the name: widgets point at it, and a renamed camera must keep its widgets.</summary>
     public string Id { get; set; } = "";
     public string Name { get; set; } = "";
-    /// <summary>rtsp:// or rtsps:// only, usually with user:password@ in it.</summary>
+    /// <summary>"rtsp" (an IP camera at <see cref="Url"/>) or "desktop" (this computer's screen, no address; see <see cref="CameraConfig.Desktop"/>).</summary>
+    public string Kind { get; set; } = CameraFeeds.RtspKind;
+    /// <summary>rtsp:// or rtsps:// only, usually with user:password@ in it; empty for the screen.</summary>
     public string Url { get; set; } = "";
     /// <summary>"tcp" (default, works through most networks) or "udp" (for cameras that only stream over UDP).</summary>
     public string Transport { get; set; } = "tcp";
@@ -34,6 +43,7 @@ public sealed class CameraSource
 public sealed partial class CameraFeeds : IDisposable
 {
     public const string WidgetType = "camera";
+    public const string RtspKind = "rtsp", DesktopKind = "desktop";
     public const int MaxCameras = 8;
     /// <summary>At most this many cameras are pulled at the same time (each one is a decoder running on this computer).</summary>
     public const int MaxRunning = 4;
@@ -52,6 +62,7 @@ public sealed partial class CameraFeeds : IDisposable
     private readonly Launcher _launch;
     private readonly Func<long> _now;
     private readonly Func<string?> _findFfmpeg;
+    private readonly bool _desktopSupported;
     private readonly Lock _gate = new();
     private readonly Dictionary<string, Feed> _feeds = new(StringComparer.Ordinal);
     private readonly System.Threading.Timer _timer;
@@ -59,9 +70,12 @@ public sealed partial class CameraFeeds : IDisposable
 
     public CameraFeeds(ConfigStore config, ILogger<CameraFeeds> log) : this(config, log, null, null, null) { }
 
-    internal CameraFeeds(ConfigStore config, ILogger<CameraFeeds> log, Launcher? launch, Func<long>? now, Func<string?>? findFfmpeg, bool timer = true)
+    internal CameraFeeds(ConfigStore config, ILogger<CameraFeeds> log, Launcher? launch, Func<long>? now, Func<string?>? findFfmpeg, bool timer = true,
+        bool? desktopSupported = null)
     {
         _config = config;
+        // ffmpeg's gdigrab is Windows only; the tests pick either way
+        _desktopSupported = desktopSupported ?? OperatingSystem.IsWindows();
         _log = log;
         _launch = launch ?? ((ffmpeg, source, onFrame) => FfmpegRun.Start(ffmpeg, source, onFrame));
         _now = now ?? (() => Environment.TickCount64);
@@ -89,11 +103,14 @@ public sealed partial class CameraFeeds : IDisposable
     /// <summary>
     /// The latest picture for the Camera widget the phone names ("pageId/widgetId"). 200 with a JPEG, or a status with one
     /// of the states the panel shows: "unknown" (no such widget on an enabled page), "pick" (no camera chosen, or it was
-    /// removed), "starting", "no-ffmpeg", "unreachable", "login", "no-picture", "busy" (too many cameras at once).
+    /// removed), "starting", "no-ffmpeg", "unreachable", "login", "no-picture", "busy" (too many cameras at once), and for
+    /// this computer's screen "screen-off" (its switch is off, or this isn't Windows) and "screen-wifi" (asked over Wi-Fi
+    /// without that being allowed).
     /// </summary>
     /// <param name="fresh">The widget shows no picture (it was hidden, or a download failed): send the latest one even if
     /// this widget was sent it before.</param>
-    public (int Status, byte[]? Jpeg, string State) Frame(string? deviceId, string? widgetKey, bool fresh = false)
+    /// <param name="overWifi">The request came over the paired Wi-Fi link, not USB or this computer itself.</param>
+    public (int Status, byte[]? Jpeg, string State) Frame(string? deviceId, string? widgetKey, bool fresh = false, bool overWifi = false)
     {
         var now = _now();
         lock (_gate)
@@ -102,6 +119,13 @@ public sealed partial class CameraFeeds : IDisposable
             if (PanelWidgets.Find(cfg, deviceId, widgetKey, WidgetType) is not { } widget) return (404, null, "unknown");
             var id = widget.Str("camera");
             if (string.IsNullOrEmpty(id) || cfg.Cameras.Sources.FirstOrDefault(s => s.Id == id) is not { } source) return (404, null, "pick");
+            // checked on every picture, before a feed is touched: turning the switch off (or Wi-Fi off) stops the screen
+            // for this asker at once, and the feed itself a few seconds later at the latest
+            if (source.Kind == DesktopKind)
+            {
+                if (!_desktopSupported || !cfg.Cameras.Desktop) return (403, null, "screen-off");
+                if (overWifi && !cfg.Cameras.DesktopOverWifi) return (403, null, "screen-wifi");
+            }
             if (_disposed) return (503, null, "starting");
             if (!_feeds.TryGetValue(id, out var feed))
             {
@@ -123,16 +147,21 @@ public sealed partial class CameraFeeds : IDisposable
         }
     }
 
-    /// <summary>The settings were saved: a camera whose address changed starts again, a removed one stops.</summary>
+    /// <summary>
+    /// The settings were saved: a camera whose address changed starts again, a removed one stops, and the screen stops at
+    /// once when its switch goes off.
+    /// </summary>
     public void SettingsSaved()
     {
-        var sources = _config.Get().Cameras.Sources.ToDictionary(s => s.Id, StringComparer.Ordinal);
+        var cameras = _config.Get().Cameras;
+        var sources = cameras.Sources.Where(s => s.Kind != DesktopKind || cameras.Desktop).ToDictionary(s => s.Id, StringComparer.Ordinal);
         List<ICameraRun> stop = [];
         lock (_gate)
         {
             foreach (var (id, feed) in _feeds.ToList())
             {
-                if (sources.TryGetValue(id, out var now) && now.Url == feed.Source.Url && now.Transport == feed.Source.Transport && now.Fps == feed.Source.Fps) { feed.Source = now; continue; }
+                if (sources.TryGetValue(id, out var now) && now.Kind == feed.Source.Kind && now.Url == feed.Source.Url && now.Transport == feed.Source.Transport
+                    && now.Fps == feed.Source.Fps) { feed.Source = now; continue; }
                 if (feed.Run is not null) stop.Add(feed.Run);
                 _feeds.Remove(id);
             }
@@ -248,6 +277,23 @@ public sealed partial class CameraFeeds : IDisposable
         return ToolProcess.Find("ffmpeg");
     }
 
+    /// <summary>
+    /// What ffmpeg is told: one JPEG after another on its output, at the camera's pictures a second, at most 1280 wide.
+    /// The input is the camera's RTSP address, or for this computer's screen gdigrab's whole desktop: a fixed name, so
+    /// nothing from the settings reaches ffmpeg as an input there.
+    /// </summary>
+    internal static string[] Arguments(CameraSource source)
+    {
+        var fps = Math.Clamp(source.Fps, 1, MaxFps);
+        string[] input = source.Kind == DesktopKind
+            // gdigrab grabs at its own rate (30 by default): asking for the pictures the phone gets keeps it light
+            ? ["-f", "gdigrab", "-framerate", fps.ToString(System.Globalization.CultureInfo.InvariantCulture), "-i", "desktop"]
+            // rtsps is TLS, which needs TCP
+            : ["-rtsp_transport", source.Transport == "udp" && !source.Url.StartsWith("rtsps:", StringComparison.OrdinalIgnoreCase) ? "udp" : "tcp", "-i", source.Url];
+        return ["-hide_banner", "-nostdin", "-loglevel", "error", .. input, "-an", "-sn", "-dn",
+            "-vf", $"fps={fps},scale='min(1280,iw)':-2", "-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "6", "pipe:1"];
+    }
+
     /// <summary>Whether an address may be handed to ffmpeg: only RTSP, so a pasted file:, concat: or http: input is refused.</summary>
     internal static bool ValidUrl(string url) =>
         Uri.TryCreate(url, UriKind.Absolute, out var u) && (u.Scheme == "rtsp" || u.Scheme == "rtsps") && !string.IsNullOrEmpty(u.Host);
@@ -337,12 +383,7 @@ internal sealed class FfmpegRun : ICameraRun
             RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = false,
             UseShellExecute = false, CreateNoWindow = true,
         };
-        // rtsps is TLS, which needs TCP
-        var transport = source.Transport == "udp" && !source.Url.StartsWith("rtsps:", StringComparison.OrdinalIgnoreCase) ? "udp" : "tcp";
-        foreach (var a in new[] { "-hide_banner", "-nostdin", "-loglevel", "error", "-rtsp_transport", transport,
-                     "-i", source.Url, "-an", "-sn", "-dn", "-vf", $"fps={Math.Clamp(source.Fps, 1, CameraFeeds.MaxFps)},scale='min(1280,iw)':-2",
-                     "-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "6", "pipe:1" })
-            psi.ArgumentList.Add(a);
+        foreach (var a in CameraFeeds.Arguments(source)) psi.ArgumentList.Add(a);
         var p = Process.Start(psi) ?? throw new InvalidOperationException("ffmpeg did not start");
         if (OperatingSystem.IsWindows()) JobObject.Track(p); // ends with the agent, even if the agent is killed
         var run = new FfmpegRun(p);

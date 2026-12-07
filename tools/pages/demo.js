@@ -188,6 +188,8 @@
       // (see button-cover.spec.js); without one the key keeps its emoji.
       shortcuts: (c.shortcuts || []).map(({ id, label, icon, color, toggle, cmd, longPress, cycle, iconRev, iconUpload, iconSize }) => ({ id, label, icon, color, iconSize: typeof iconSize === 'string' && ['m', 'l', 'max'].includes(iconSize.trim().toLowerCase()) ? iconSize.trim().toLowerCase() : undefined, toggle: !!toggle || cmd === 'builtin:mute', cycle: cmd === 'builtin:cycle' && (cycle || []).length > 0, hold: !!longPress && longPress !== id && (c.shortcuts || []).some((x) => x.id === longPress), iconRev: iconRev ?? null, iconUpload: iconUpload === true })),
       rules: (c.rules || []).map(({ id, name, enabled, when }) => ({ id, name, enabled: enabled !== false, when })),
+      // like AgentConfig.ToPublic: each camera's rate, and whether it is this computer's screen; never its name or address
+      cameras: (c.cameras?.sources || []).map((s) => ({ id: s.id, fps: s.fps || 5, screen: s.kind === 'desktop' })),
       charge: { enabled: !!c.charge?.enabled, min: c.charge?.min ?? 50, max: c.charge?.max ?? 80,
         reminders: c.charge?.reminders === true, reminderAutoDismiss: c.charge?.reminderAutoDismiss === true },
       // like MqttActions.ForPhone: the actions an MQTT widget on an enabled page lists with its control option on, without
@@ -1301,7 +1303,12 @@
       const c = await config();
       const w = panelWidget(c, q.get('widget'), 'camera');
       if (!w) return json({ state: 'unknown' }, 404);
-      if (!w.options?.camera || !(c.cameras?.sources || []).some((s) => s.id === w.options.camera)) return json({ state: 'pick' }, 404);
+      const source = (c.cameras?.sources || []).find((s) => s.id === w.options?.camera);
+      if (!source) return json({ state: 'pick' }, 404);
+      // this computer's screen (#1131): its own switch, and over Wi-Fi only when allowed (the demo's phone is on Wi-Fi
+      // when window.__demoTransport says so)
+      if (source.kind === 'desktop' && !c.cameras.desktop) return json({ state: 'screen-off' }, 403);
+      if (source.kind === 'desktop' && window.__demoTransport === 'wifi' && !c.cameras.desktopOverWifi) return json({ state: 'screen-wifi' }, 403);
       const d = new Date(), x = (d.getTime() / 25) % 640;
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360"><rect width="640" height="360" fill="#1f2937"/><rect y="250" width="640" height="110" fill="#374151"/><rect x="${x.toFixed(0)}" y="0" width="6" height="360" fill="#22d3ee" opacity=".5"/><text x="16" y="34" fill="#fff" font-family="monospace" font-size="22">CAM 1  ${d.toTimeString().slice(0, 8)}</text></svg>`;
       return new Response(svg, { status: 200, headers: { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'no-store' } });

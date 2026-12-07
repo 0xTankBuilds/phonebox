@@ -119,7 +119,7 @@ public sealed class CameraFeedsTests : IDisposable
         Assert.DoesNotContain("s3cret", pub);
         Assert.DoesNotContain("192.168.1.20", pub);
         Assert.DoesNotContain("Door", pub); // only the id and the frame rate, for pacing the widget
-        Assert.Contains("\"cameras\":[{\"Id\":\"cam000001\",\"Fps\":5}]", pub);
+        Assert.Contains("\"cameras\":[{\"Id\":\"cam000001\",\"Fps\":5,\"screen\":false}]", pub);
     }
 
     [Theory]

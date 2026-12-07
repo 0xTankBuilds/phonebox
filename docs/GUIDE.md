@@ -125,6 +125,12 @@ PhoneBox afterwards so it finds ffmpeg in PATH, or enter ffmpeg's full path in t
 a Camera widget for it is on the phone's screen, at 5 frames a second by default; pick 1 to 10 next to the camera (smoother costs more CPU on the PC and more data to the phone), and expect a short delay. Choose
 **UDP** for a camera that doesn't stream over TCP. At most 4 cameras play at the same time.
 
+On Windows a Camera widget can also show **this computer's screen** (#1131): turn on **Show this computer’s screen in
+Camera widgets** in the same card, press **Add this computer’s screen**, and pick it in the widget. ffmpeg captures the
+whole desktop while the widget is on screen, at the rate set next to it, with a pulsing **Screen** sign on the panel:
+everything on the screen reaches the phone, so it is off by default. It goes over USB only unless **Also to a phone
+over Wi-Fi** is on. The sound keeps playing on the computer.
+
 **Discord** shows the voice channel you are in, who is there and its call buttons, through the Discord app on the
 computer; its **Side by side** layout adds tabs for the server's voice channels, the **Soundboard** (Discord's sounds
 and your servers' sounds, played in your call with a tap), the chat and screen share. Setting it up, and what each
