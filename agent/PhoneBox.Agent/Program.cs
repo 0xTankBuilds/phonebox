@@ -706,9 +706,16 @@ app.MapPost("/api/notify", async (HttpRequest req, PushStore push) =>
     return Results.Json(push.Emit("notify", payload));
 });
 
-// ?countdown=0 switches at once; otherwise the phone counts down like for a rule.
-app.MapPost("/api/goto/{page}", (string page, int? countdown, PushStore push) =>
-    Results.Json(push.Emit("goto", JsonSerializer.SerializeToElement(new { page, countdown = countdown is { } c ? Math.Clamp(c, 0, 30) : (int?)null }))));
+// ?countdown=0 switches at once; otherwise the phone counts down like for a rule. ?device=<id>, once per phone, switches
+// only those phones (Open on phone in the settings, #1320); without it every phone switches.
+app.MapPost("/api/goto/{page}", (string page, int? countdown, HttpRequest req, PushStore push) =>
+{
+    var count = countdown is { } c ? Math.Clamp(c, 0, 30) : (int?)null;
+    var devices = PanelEvent.DeviceIds(req.Query["device"]);
+    return Results.Json(push.Emit("goto", devices is null
+        ? JsonSerializer.SerializeToElement(new { page, countdown = count })
+        : JsonSerializer.SerializeToElement(new { page, countdown = count, devices })));
+});
 
 // "next" and "prev" are relative: only the phone knows which page it shows, and it clamps at the edges (#616).
 // The payload carries a "step" field, not a "page": a page id called "next" must keep meaning that page.
@@ -722,7 +729,7 @@ app.MapPost("/api/refresh", (bool? reload, PushStore push) =>
 });
 
 // ---------------------------------------------------------------- phone panel API
-object State(IServiceProvider sp, long? ev, bool includeAndroid = true)
+object State(IServiceProvider sp, long? ev, bool includeAndroid = true, string? device = null)
 {
     var upd = sp.GetRequiredService<UpdateService>();
     var push = sp.GetRequiredService<PushStore>();
@@ -735,7 +742,7 @@ object State(IServiceProvider sp, long? ev, bool includeAndroid = true)
         cfgVersion = sp.GetRequiredService<ConfigStore>().Version.ToString(),
         pushVersion = push.Version,
         evSeq = push.Seq,
-        events = ev is { } since ? push.Since(since) : [],
+        events = ev is { } since ? push.Since(since).Where(e => e.Reaches(device)).ToList() : [],
         pc = sp.GetRequiredService<SystemMonitor>().Snapshot(),
         // the last reading only: a widget that shows the media asks for fresh ones through GET /api/media (#523)
         media = sp.GetRequiredService<ControlDeck>().EffectiveMedia(sp.GetRequiredService<MediaMonitor>().Peek()),
@@ -1124,7 +1131,7 @@ app.MapPost("/api/rules/pause", (int? minutes, RuleEngine rules) =>
 });
 
 app.MapGet("/api/state", (long? ev, HttpContext ctx) =>
-    Results.Json(State(ctx.RequestServices, ev, !RequestGate.IsIosApp(ctx.Request.Headers))));
+    Results.Json(State(ctx.RequestServices, ev, !RequestGate.IsIosApp(ctx.Request.Headers), ctx.Request.Headers["X-PhoneBox-Device"].ToString())));
 
 // Live stream (server-sent events) for the phone: "state" every second, "event" as soon as one happens, "work" when it
 // changes. The Android shell keeps one connection open instead of polling; the panel falls back to polling without it.
@@ -1140,6 +1147,7 @@ app.MapGet("/api/stream", async (HttpContext ctx, PushStore push, SessionMonitor
     using var linked = CancellationTokenSource.CreateLinkedTokenSource(ctx.RequestAborted, life.ApplicationStopping);
     var ct = linked.Token;
     var isPhone = ctx.Request.Headers.ContainsKey("X-PhoneBox-App");
+    var device = ctx.Request.Headers["X-PhoneBox-Device"].ToString();
     var frames = RequestGate.IsIosApp(ctx.Request.Headers) ? iosStateFrames : stateFrames;
     var via = ctx.Connection.LocalPort == usb.Port ? "USB" : ctx.Connection.LocalPort == Port ? "local" : "Wi-Fi";
     log.LogInformation("live stream opened ({Who}, {Via})", isPhone ? "phone" : "other client", via);
@@ -1168,7 +1176,7 @@ app.MapGet("/api/stream", async (HttpContext ctx, PushStore push, SessionMonitor
         var tick = 0;
         while (!ct.IsCancellationRequested)
         {
-            foreach (var e in push.Since(seq)) { await Send("event", e); seq = e.Seq; }
+            foreach (var e in push.Since(seq)) { if (e.Reaches(device)) await Send("event", e); seq = e.Seq; }
             var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             var tickDue = now >= next;
             var pokeDue = Volatile.Read(ref poked) == 1 && now - lastState >= 100;

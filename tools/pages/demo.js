@@ -123,8 +123,10 @@
   // like AgentConfig's normalizer: dim 0-90 (45 when unset), blur 0-20 (0), an unknown source reads as "photos", and
   // off is dropped unless the source is the page's own picture (kept, so turning it on again brings it back)
   const clampInt = (v, def, max) => Number.isFinite(+v) && v !== null && v !== '' ? Math.min(max, Math.max(0, Math.trunc(+v))) : def;
+  const cropNum = (v, def, min, max) => Number.isFinite(+v) && v !== null && v !== '' ? Math.min(max, Math.max(min, +v)) : def;
   const photoBgFor = (pb) => pb && (pb.enabled || pb.source === 'image') ? { enabled: !!pb.enabled, dim: clampInt(pb.dim, 45, 90),
-    blur: clampInt(pb.blur, 0, 20), source: pb.source === 'image' ? 'image' : 'photos' } : null;
+    blur: clampInt(pb.blur, 0, 20), source: pb.source === 'image' ? 'image' : 'photos',
+    cropX: cropNum(pb.cropX, 50, 0, 100), cropY: cropNum(pb.cropY, 50, 0, 100), cropZoom: cropNum(pb.cropZoom, 100, 100, 400) } : null;
   // a saved config without a Discord section keeps the simulated connection; an explicit enabled: false turns it off
   const dcOn = (c) => c.discord?.enabled !== false;
   // like ControlDeck.EqualizerShown: an Equalizer widget on an enabled page with its control option ticked

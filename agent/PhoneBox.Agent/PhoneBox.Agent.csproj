@@ -79,8 +79,10 @@
 
   <PropertyGroup Condition="$([MSBuild]::IsOSPlatform('OSX'))">
     <MacPasteboardSource>$(MSBuildProjectDirectory)/Unix/MacPasteboard.m</MacPasteboardSource>
+    <MacMediaSource>$(MSBuildProjectDirectory)/Unix/MacMedia.m</MacMediaSource>
     <MacPasteboardArch Condition="'$(RuntimeIdentifier)' == 'osx-arm64'">-arch arm64</MacPasteboardArch>
     <MacPasteboardArch Condition="'$(RuntimeIdentifier)' == 'osx-x64'">-arch x86_64</MacPasteboardArch>
+    <MacMediaEnabled Condition="'$(RuntimeIdentifier)' == '' or $([System.String]::Copy('$(RuntimeIdentifier)').StartsWith('osx-'))">true</MacMediaEnabled>
     <IncludeNativeLibrariesForSelfExtract Condition="'$(PublishSingleFile)' == 'true'">true</IncludeNativeLibrariesForSelfExtract>
   </PropertyGroup>
 
@@ -88,6 +90,12 @@
           Condition="$([MSBuild]::IsOSPlatform('OSX'))">
     <MakeDir Directories="$(IntermediateOutputPath)" />
     <Exec Command="/usr/bin/clang -dynamiclib -O2 -fobjc-exceptions -framework Foundation $(MacPasteboardArch) -o &quot;$(IntermediateOutputPath)libPhoneBoxPasteboard.dylib&quot; &quot;$(MacPasteboardSource)&quot;" />
+  </Target>
+
+  <Target Name="BuildMacMedia" Inputs="$(MacMediaSource)" Outputs="$(IntermediateOutputPath)libPhoneBoxMedia.dylib"
+          Condition="'$(MacMediaEnabled)' == 'true'">
+    <MakeDir Directories="$(IntermediateOutputPath)" />
+    <Exec Command="/usr/bin/clang -dynamiclib -O2 -fobjc-arc -fobjc-exceptions -fblocks -framework Foundation $(MacPasteboardArch) -o &quot;$(IntermediateOutputPath)libPhoneBoxMedia.dylib&quot; &quot;$(MacMediaSource)&quot;" />
   </Target>
 
   <Target Name="IncludeMacPasteboard" BeforeTargets="AssignTargetPaths" DependsOnTargets="BuildMacPasteboard"
@@ -98,10 +106,26 @@
     </ItemGroup>
   </Target>
 
+  <Target Name="IncludeMacMedia" BeforeTargets="AssignTargetPaths" DependsOnTargets="BuildMacMedia"
+          Condition="'$(MacMediaEnabled)' == 'true'">
+    <ItemGroup>
+      <None Include="$(IntermediateOutputPath)libPhoneBoxMedia.dylib" Link="libPhoneBoxMedia.dylib"
+            CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+
   <Target Name="ClassifyMacPasteboardForBundle" BeforeTargets="_ComputeFilesToBundle"
           Condition="'$(PublishSingleFile)' == 'true' and $([MSBuild]::IsOSPlatform('OSX'))">
     <ItemGroup>
       <ResolvedFileToPublish Update="@(ResolvedFileToPublish->WithMetadataValue('RelativePath', 'libPhoneBoxPasteboard.dylib'))"
+                             AssetType="native" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="ClassifyMacMediaForBundle" BeforeTargets="_ComputeFilesToBundle"
+          Condition="'$(PublishSingleFile)' == 'true' and '$(MacMediaEnabled)' == 'true'">
+    <ItemGroup>
+      <ResolvedFileToPublish Update="@(ResolvedFileToPublish->WithMetadataValue('RelativePath', 'libPhoneBoxMedia.dylib'))"
                              AssetType="native" />
     </ItemGroup>
   </Target>
