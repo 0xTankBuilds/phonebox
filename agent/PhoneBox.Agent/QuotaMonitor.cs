@@ -1008,7 +1008,7 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
                 if (root.TryGetProperty(key, out var o) && o.ValueKind == JsonValueKind.Object)
                     list.Add(new QuotaLimit(label, Num(o, "utilization") ?? 0, Iso(Str(o, "resets_at")), window, "normal"));
         }
-        if (root.TryGetProperty("spend", out var spend) && spend.ValueKind == JsonValueKind.Object
+        if (list.Count == 0 && root.TryGetProperty("spend", out var spend) && spend.ValueKind == JsonValueKind.Object
             && (!spend.TryGetProperty("enabled", out var spendEn) || spendEn.ValueKind != JsonValueKind.False))
         {
             var used = MoneyValue(spend, "used");

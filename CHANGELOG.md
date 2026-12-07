@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.10.15 — 2026-12-07
+
+- **Claude quota card (#1386)**: only show the **Monthly spend** ring when window limits are empty (Enterprise / spend-limit accounts), so Pro and Max accounts with extra usage turned on no longer show a third spend ring.
+- **Agent update download stall timeout (#1389)**: abort release asset downloads if no bytes arrive for 60 seconds, delete the partial `.part` file on failure, and log download start and failure in `agent.log`.
+- **Antigravity quotas (#1387)**: keep native Antigravity Gemini limits when fresh CodexBar data omits them.
+- **Windows screen camera (#1385)**: opt-in option to show this computer's screen in a Camera widget on Windows.
+
 - Linux, Now Playing: the volume row now changes the playing app's own volume on Linux too, as it already did on Windows (#1178).
   Before, Linux always changed the whole computer's volume, so turning down a YouTube video also turned down Discord. The agent now matches the MPRIS player
   name (firefox, spotify, vlc) with the app's PulseAudio / PipeWire streams. For KDE's browser integration it uses

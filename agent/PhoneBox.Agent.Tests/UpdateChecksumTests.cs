@@ -647,4 +647,54 @@ b47da3d09583268d7bacef2d4375555313bf455af8a3ab16fd4d7ee95082826e  PhoneBoxAgent-
         public CancellationToken ApplicationStopped => CancellationToken.None;
         public void StopApplication() { }
     }
+
+    [Fact]
+    public async Task StalledDownloadTimesOutAndRemovesPartFile()
+    {
+        var dir = Directory.CreateTempSubdirectory("phonebox-upd-stall-").FullName;
+        try
+        {
+            var cfg = new ConfigStore(Path.Combine(dir, "cfg.json"));
+            var adb = new AdbReverse(cfg, NullLogger<AdbReverse>.Instance);
+            var svc = new UpdateService(cfg, adb, new NoopLifetime(), NullLogger<UpdateService>.Instance)
+            {
+                DownloadsDir = dir,
+                DownloadStallTimeout = TimeSpan.FromMilliseconds(50),
+            };
+            typeof(UpdateService).GetField("_http", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .SetValue(svc, new HttpClient(new StallingHandler()));
+            await Assert.ThrowsAsync<TaskCanceledException>(() =>
+                svc.DownloadAsync("https://example.com/PhoneBoxAgent-1.0.0.zip", "PhoneBoxAgent-1.0.0.zip", CancellationToken.None));
+            Assert.False(File.Exists(Path.Combine(dir, "PhoneBoxAgent-1.0.0.zip.part")));
+            Assert.False(File.Exists(Path.Combine(dir, "PhoneBoxAgent-1.0.0.zip")));
+        }
+        finally { try { Directory.Delete(dir, true); } catch { } }
+    }
+
+    private sealed class StallingHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new StallingStream()) });
+    }
+
+    private sealed class StallingStream : Stream
+    {
+        private bool _sentFirst;
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken ct = default)
+        {
+            if (!_sentFirst) { _sentFirst = true; "hello"u8.CopyTo(buffer.Span); return 5; }
+            await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+            return 0;
+        }
+    }
 }
