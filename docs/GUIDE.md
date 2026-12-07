@@ -254,6 +254,13 @@ page shows Grok quotas (a Quotas, CodexBar or Quota ring widget, or a Clock stat
 not refresh the token, start `grok`, or send the token to the phone. The bar is the weekly or monthly included credits. A prepaid
 balance is shown in dollars only when the reply includes one. The included credits stay a percentage.
 
+**Vibe quotas** use the Vibe CLI sign-in on this computer (`vibe --setup` or `MISTRAL_API_KEY`). PhoneBox reads that key from
+`MISTRAL_API_KEY` env, `$VIBE_HOME/.env` (`~/.vibe/.env` by default), or the OS keyring entry service `ai.mistral.vibe`
+account `MISTRAL_API_KEY`, and asks `api.mistral.ai` for the plan and monthly budget, only while an enabled page shows Vibe quotas
+(a Quotas, CodexBar or Quota ring widget, or a Clock status line, that includes Vibe). It does not refresh the key,
+start `vibe`, or send the key to the phone. The card shows the plan name, the monthly budget percentage used, the reset time
+and whether the plan is pay-as-you-go.
+
 **Ollama quotas** are off by default. Create an API key at [ollama.com/settings/keys](https://ollama.com/settings/keys),
 tick **Ollama** in **Settings › General › AI quotas & CodexBar** (or pick it in a widget) and paste the key in
 **Ollama API key** below it. The key is write-only: the page never shows it again, and **Remove the saved key** clears

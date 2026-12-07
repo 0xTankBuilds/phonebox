@@ -6,6 +6,7 @@
   (a crash, or the low-memory killer), the app replaces the view and loads the panel again instead of being killed with
   it; the page restores its own night screen, and immersive mode and the standby screen hold are re-applied.
 - Power controls widget: optional **Hibernate** button (hidden by default; Windows only), completing #1308.
+- Mistral Vibe quotas (#1354): add Vibe as a quota provider to the AI quotas, CodexBar, Quota ring and Clock status line widgets, shown with its monthly budget percentage, plan name, reset time and pay-as-you-go flag. PhoneBox reads the Vibe CLI sign-in key (from `MISTRAL_API_KEY` env, `$VIBE_HOME/.env` or the OS keyring entry `ai.mistral.vibe`/`MISTRAL_API_KEY`) and asks `api.mistral.ai` for the plan and budget, only while an enabled page shows Vibe quotas. The key is never refreshed, logged or sent to the phone.
 - **GitHub Copilot CLI Remote Approval**: with Copilot CLI's `permissionRequest` hook running
   `copilot-cli-bridge.py approve`, a permission request shows on the phone as the usual Allow / Deny card, and the
   answer goes back to Copilot CLI. A decline, a timeout (120 seconds by default), an unreachable agent or an answer the
