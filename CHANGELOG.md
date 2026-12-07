@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Crypto, exchange and air quality widgets**: a panel that starts before its network is up no longer keeps showing the prices, rates or air reading it cached last time for the whole refresh interval (5 minutes for crypto, an hour for exchange rates). The widget shows the old copy and tries again within a minute.
+
 ## 0.10.15 — 2026-12-07
 
 - **Claude quota card (#1386)**: only show the **Monthly spend** ring when window limits are empty (Enterprise / spend-limit accounts), so Pro and Max accounts with extra usage turned on no longer show a third spend ring.

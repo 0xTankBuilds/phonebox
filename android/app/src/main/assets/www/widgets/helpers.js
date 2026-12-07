@@ -2,7 +2,12 @@ import { $, LOCALE, cfg, h, ringSvg, safeFetch, sizeCanvas, store } from '../mai
 
 // ---------------------------------------------------------------- more widgets: helpers
 export const inflight = {};
-/** fetch() + JSON with a localStorage cache; returns stale data when offline. */
+// The old copies cached() handed back because the refresh failed. A widget that shows one returns fresh(d) from its
+// every() load, so a panel that started before its network was up retries within a minute instead of showing stale
+// prices or rates for the whole interval.
+const staleAnswers = new WeakSet();
+export const fresh = (data) => !staleAnswers.has(data);
+/** fetch() + JSON with a localStorage cache; returns stale data when offline (fresh() tells it apart). */
 export function cached(key, url, maxAgeMs) {
   const c = store.get('nc:' + key, null);
   if (c && Date.now() - c.at < maxAgeMs) return Promise.resolve(c.data);
@@ -16,7 +21,11 @@ export function cached(key, url, maxAgeMs) {
     .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
   inflight[key] = Promise.race([request, deadline])
     .then((data) => { store.set('nc:' + key, { at: Date.now(), data }); return data; })
-    .catch((e) => { if (c) return c.data; throw e; })
+    .catch((e) => {
+      if (!c) throw e;
+      if (c.data && typeof c.data === 'object') staleAnswers.add(c.data);
+      return c.data;
+    })
     .finally(() => { clearTimeout(timer); delete inflight[key]; });
   return inflight[key];
 }

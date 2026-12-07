@@ -1,6 +1,6 @@
 import { $, D, DEFAULT_CFG, LOCALE, cfg, fmtDur, fmtHM, h, en, t, tick, tp, tpv } from '../main.js';
 import { W } from '../registry.js';
-import { cached, every } from './helpers.js';
+import { cached, every, fresh } from './helpers.js';
 
 // ---------------------------------------------------------------- sky & air
 export function moonPhase(date) {
@@ -105,6 +105,7 @@ W.air = {
           } else clearIndex(t('w.unavailable'));
           chips.replaceChildren(...[['PM2.5', c.pm2_5], ['PM10', c.pm10], ['O₃', c.ozone], ['NO₂', c.nitrogen_dioxide]]
             .filter((x) => x[1] != null).map(([n, x]) => h('span', 'chip', `${n} ${Math.round(x)}`)));
+          return fresh(d);
         } catch (_) {
           if (coordinates === location) cat.textContent = t('w.unavailable');
           return false;
