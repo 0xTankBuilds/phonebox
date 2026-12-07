@@ -130,6 +130,7 @@ test('a timer in a stack rings when another page is active', async ({ page }) =>
   await expect(page.locator('#dots i')).toHaveCount(3);
   await page.locator('.w-stack .w-timer').getByRole('button', { name: '1m' }).click();
   await page.keyboard.press('ArrowRight');
+  await expect(page.locator('#dots i').nth(1)).toHaveClass('on');
   await page.keyboard.press('ArrowRight');
   await expect(page.locator('#dots i').nth(2)).toHaveClass('on');
   const later = await page.evaluate(() => Date.now() + 62_000);
