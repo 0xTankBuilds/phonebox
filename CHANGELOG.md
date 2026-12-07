@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.10.16 — 2026-12-07
+
+- **Android 5.0 x86 / WebView 86 crash (#1402)**: avoid in-place CSSOM edits on active `<link>` stylesheets in `cq-units.js` and `appearance.js` on older Android WebViews (replace with a `<style>` copy instead), preventing the renderer SIGSEGV a few seconds after launch.
+- **Open on phone device picker (#1320, #1395)**: choose which connected phones respond to *Open on phone* in Settings.
+- **macOS Now Playing helper (#695, #1391)**: read Now Playing from a persistent helper process (`MacMediaStream`) instead of spawning per-poll subprocesses.
+
 - **Crypto widget on a phone without its own internet**: the agent's feed proxy now sends a User-Agent. CoinGecko refused requests without one (403), so a phone that reaches the internet only through the computer (USB) kept showing the prices it cached days ago.
 - **Crypto, exchange and air quality widgets**: a panel that starts before its network is up no longer keeps showing the prices, rates or air reading it cached last time for the whole refresh interval (5 minutes for crypto, an hour for exchange rates). The widget shows the old copy and tries again within a minute.
 

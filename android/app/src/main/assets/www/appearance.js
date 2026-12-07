@@ -37,6 +37,9 @@
 
   function scalePanelSheets() {
     if (typeof document === 'undefined' || !document.styleSheets) return;
+    // Chromium 86 on x86 Android 5 crashes its renderer a few seconds after the rules of an active <link> sheet are
+    // edited. WebViews without container units (before Chromium 105) skip it: cq-units.js scales the sizes it rewrites.
+    if (/Android/.test(navigator.userAgent) && window.CSS && CSS.supports && !CSS.supports('width', '1cqw')) return;
     for (const sheet of document.styleSheets) {
       if (scaledSheets.has(sheet)) continue;
       const href = sheet.href || '';

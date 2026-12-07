@@ -127,6 +127,28 @@
     }
   }
 
+  // Old Android WebViews: change sheets by text, never through the CSSOM of a <link> sheet (see start)
+  const CHANGE_BY_TEXT = /Android/.test(navigator.userAgent) && /Chrome\/\d+/.test(navigator.userAgent);
+  const FALLBACK = /@supports\s+not\b[^{]*\dcq(w|h|i|b|min|max)\b/i;
+
+  /** `css` without its top-level `@supports not (… 1cqh)` blocks; urls keep resolving (same folder as the page). */
+  function withoutFallbacks(css) {
+    let out = '', pos = 0;
+    const re = /@supports\s+not\b[^{]*\{/gi;
+    let m;
+    while ((m = re.exec(css))) {
+      if (!HAS_UNIT.test(m[0])) continue;
+      out += css.slice(pos, m.index);
+      let depth = 1, i = re.lastIndex;
+      for (; depth && i < css.length; i++) {
+        if (css[i] === '{') depth++;
+        else if (css[i] === '}') depth--;
+      }
+      pos = re.lastIndex = i;
+    }
+    return out + css.slice(pos);
+  }
+
   function watchContainers(containers) {
     const selector = containers.map((c) => c.selector).join(',');
     const above = (el) => el.parentElement && el.parentElement.closest(selector);
@@ -200,6 +222,16 @@
       const style = document.createElement('style');
       style.setAttribute('data-cq-units', '');
       style.textContent = text;
+      if (CHANGE_BY_TEXT && FALLBACK.test(sheets[i])) {
+        // Chromium 86 on x86 Android 5 crashes its renderer a few seconds after a rule of an active <link> sheet is
+        // deleted, so the sheet is replaced by a copy without the fallbacks instead of being edited in place.
+        const copy = document.createElement('style');
+        copy.setAttribute('data-cq-copy', link.getAttribute('href') || '');
+        copy.textContent = withoutFallbacks(sheets[i]);
+        link.after(copy, style);
+        link.media = 'not all';
+        return;
+      }
       link.after(style);
       if (link.sheet) dropFallbacks(link.sheet);
     });
