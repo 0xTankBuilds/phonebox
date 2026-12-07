@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 0.10.14 — 2026-12-07
+
+- **Custom notification sounds (#1339, #1355)**: upload MP3, WAV or OGG files in Settings and pick them as notification or chime sounds on the phone panel.
+- **Claude Enterprise spend-limit quotas (#1368)**: show the monthly spend vs. limit and percentage on the Claude quota card when window limits are empty, and show a clear limit-reached state when `spend_limit_reached` is set.
+- **CPU hardware details and GPU memory selection (#1348)**: fix CPU hardware detail reporting and GPU memory selection when multiple GPUs are present.
+- **Android WebView directional focus (#1356)**: disable the system default focus highlight on the panel WebView so directional navigation does not wash out the UI.
+- **Turkish translations (#1362)**: refine Turkish UI and tray strings across the agent and panel.
+
 - **WebView recovery (#1335)**: the panel no longer dies with its WebView renderer. When Android loses that process
   (a crash, or the low-memory killer), the app replaces the view and loads the panel again instead of being killed with
   it; the page restores its own night screen, and immersive mode and the standby screen hold are re-applied.

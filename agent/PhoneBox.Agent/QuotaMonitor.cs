@@ -953,7 +953,7 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
         _claude is { Limits.Count: > 0 } prev ? prev with { Plan = plan, Error = error }
             : new QuotaProvider("claude", "Claude", plan, [], null, null, error);
 
-    private static List<QuotaLimit> ParseClaudeLimits(JsonElement root)
+    internal static List<QuotaLimit> ParseClaudeLimits(JsonElement root)
     {
         var list = new List<QuotaLimit>();
         if (root.TryGetProperty("limits", out var limits) && limits.ValueKind == JsonValueKind.Array)
@@ -981,14 +981,58 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
                 if (root.TryGetProperty(key, out var o) && o.ValueKind == JsonValueKind.Object)
                     list.Add(new QuotaLimit(label, Num(o, "utilization") ?? 0, Iso(Str(o, "resets_at")), window, "normal"));
         }
+        if (root.TryGetProperty("spend", out var spend) && spend.ValueKind == JsonValueKind.Object
+            && (!spend.TryGetProperty("enabled", out var spendEn) || spendEn.ValueKind != JsonValueKind.False))
+        {
+            var used = MoneyValue(spend, "used");
+            var limit = MoneyValue(spend, "limit");
+            var pct = Num(spend, "percent")
+                ?? (used is { Amount: var u } && limit is { Amount: var lim } && lim > 0 ? u / lim * 100 : (double?)null);
+            if (pct is { } p)
+            {
+                var clamped = Math.Clamp(p, 0, 100);
+                var sev = Str(spend, "severity") ?? (clamped >= 80 ? "warning" : "normal");
+                var desc = used is { } uv && limit is { } lv ? $"{FormatMoney(uv)} / {FormatMoney(lv)}" : null;
+                list.Add(new QuotaLimit("Monthly spend", clamped, null, null, sev, desc));
+            }
+        }
         return list;
     }
 
-    private static string? ClaudeExtra(JsonElement root)
+    private static (double Amount, string Currency)? MoneyValue(JsonElement parent, string key)
     {
-        if (root.TryGetProperty("extra_usage", out var x) && x.ValueKind == JsonValueKind.Object
-            && x.TryGetProperty("is_enabled", out var en) && en.ValueKind == JsonValueKind.True)
-            return $"Extra usage on · {Num(x, "utilization") ?? 0:0}%";
+        if (!parent.TryGetProperty(key, out var o) || o.ValueKind != JsonValueKind.Object) return null;
+        if (Long(o, "amount_minor") is not { } minor) return null;
+        var exp = (int)Math.Clamp(Long(o, "exponent") ?? 2, 0, 6);
+        var currency = Str(o, "currency") ?? "USD";
+        return (minor / Math.Pow(10, exp), currency);
+    }
+
+    private static string FormatMoney((double Amount, string Currency) money)
+    {
+        var sym = money.Currency.ToUpperInvariant() switch
+        {
+            "USD" => "$",
+            "EUR" => "€",
+            "GBP" => "£",
+            _ => money.Currency.ToUpperInvariant() + " ",
+        };
+        return string.Format(CultureInfo.InvariantCulture, "{0}{1:0.00}", sym, money.Amount);
+    }
+
+    internal static string? ClaudeExtra(JsonElement root)
+    {
+        if (root.TryGetProperty("extra_usage", out var x) && x.ValueKind == JsonValueKind.Object)
+        {
+            var reached = x.TryGetProperty("spend_limit_reached", out var r) && r.ValueKind == JsonValueKind.True;
+            var enabled = x.TryGetProperty("is_enabled", out var en) && en.ValueKind == JsonValueKind.True;
+            if (reached && enabled)
+                return $"Limit reached · Extra usage on · {Num(x, "utilization") ?? 0:0}%";
+            if (reached)
+                return "Limit reached";
+            if (enabled)
+                return $"Extra usage on · {Num(x, "utilization") ?? 0:0}%";
+        }
         return null;
     }
 

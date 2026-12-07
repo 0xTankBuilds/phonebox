@@ -63,4 +63,35 @@ public sealed class ClaudeQuotaCacheTests
         }
         finally { Directory.Delete(dir, true); }
     }
+
+    [Fact]
+    public void EnterpriseSpendLimitIsParsedWhenWindowsAreNull()
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse("""
+            {
+              "five_hour": null,
+              "seven_day": null,
+              "limits": [],
+              "spend": {
+                "used": { "amount_minor": 1234, "currency": "USD", "exponent": 2 },
+                "limit": { "amount_minor": 5000, "currency": "USD", "exponent": 2 },
+                "percent": 25,
+                "severity": "normal",
+                "enabled": true
+              },
+              "extra_usage": {
+                "is_enabled": true,
+                "utilization": 40,
+                "spend_limit_reached": true
+              }
+            }
+            """);
+        var limits = QuotaMonitor.ParseClaudeLimits(doc.RootElement);
+        var spend = Assert.Single(limits);
+        Assert.Equal("Monthly spend", spend.Label);
+        Assert.Equal(25, spend.Percent);
+        Assert.Equal("normal", spend.Severity);
+        Assert.Equal("$12.34 / $50.00", spend.ResetDescription);
+        Assert.Equal("Limit reached · Extra usage on · 40%", QuotaMonitor.ClaudeExtra(doc.RootElement));
+    }
 }
