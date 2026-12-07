@@ -1,0 +1,333 @@
+/* Neumorphism theme (Settings › Display › Theme): soft UI in dark graphite. Cards are the same colour as the page and
+   are told apart only by light: one light source at the top left gives every raised surface a highlight on its top
+   left and a shadow on its bottom right, and every recessed surface (bar tracks, wells, pressed keys) the same pair
+   inset. Nothing has a border and nothing glows.
+   The selectors sit on <html> because widgets read the metric colours with getComputedStyle(document.documentElement)
+   (see theme-instrument.css). This file targets Chromium 83 like the rest of the panel: no :is(), no color-mix() and
+   no container units without a fallback. */
+
+html[data-theme="neumorphism"] {
+  --bg: #2b2e33;
+  --card-rgb: 43, 46, 51;
+  --card-alpha: 1;
+  --card: #2b2e33;
+  --card-hi: #2f3238;
+  --line: rgba(255, 255, 255, 0.05);
+  --text: #e6e8eb;
+  --muted: #9ba1aa;
+  --dim: #686e77;
+  /* the two lights of the theme: solid colours, not translucent black and white, so a shadow on a shadow does not
+     turn muddy */
+  --neu-dark: #1d1f23;
+  --neu-light: #393d44;
+  --neu-raised: 7px 7px 14px var(--neu-dark), -7px -7px 14px var(--neu-light);
+  --neu-raised-sm: 4px 4px 8px var(--neu-dark), -4px -4px 8px var(--neu-light);
+  --neu-raised-xs: 2px 2px 4px var(--neu-dark), -2px -2px 4px var(--neu-light);
+  --neu-inset: inset 4px 4px 8px var(--neu-dark), inset -4px -4px 8px var(--neu-light);
+  --neu-inset-sm: inset 2px 2px 4px var(--neu-dark), inset -2px -2px 4px var(--neu-light);
+  --neu-inset-xs: inset 1px 1px 2px var(--neu-dark), inset -1px -1px 2px var(--neu-light);
+}
+
+/* ---------- room for the light ----------
+   A raised card's shadow reaches about 14px past its edge: with the stock 8px grid gap one card's shadow lands on
+   its neighbour's highlight and both flatten. These are defaults only: Appearance › Widget spacing and Page edge
+   padding are written inline on the page, so a chosen value still wins. */
+html[data-theme="neumorphism"] .grid { gap: 16px; }
+html[data-theme="neumorphism"] .page { padding-top: 16px; padding-bottom: 22px; }
+
+/* the ambient glow behind the pages would light the cards from below and break the single light source */
+html[data-theme="neumorphism"] body::before { display: none; }
+
+/* ---------- cards: raised out of the page ----------
+   Glass and borderless surfaces (Settings › Appearance) keep their own look; the containers that are transparent by
+   design (Shortcuts, Processes, AI quotas) raise their keys, rows and cards instead. */
+html[data-theme="neumorphism"] .card:not([data-widget-surface="glass"]):not([data-widget-surface="borderless"]):not(.w-shortcuts):not(.w-processes):not(.w-quotas) {
+  /* --tile-card carries Appearance › Widget fill; at 100% it is the page colour, which is the point of the theme */
+  background: var(--tile-card, var(--card));
+  background-image: none;
+  border-color: transparent;
+  border-radius: 20px;
+  border-radius: clamp(14px, 8cqmin, 24px);
+  box-shadow: var(--neu-raised);
+}
+/* Appearance › Widget shadow "on" draws a generic drop shadow with !important: here "on" means the theme's light */
+html[data-theme="neumorphism"] .w[data-widget-shadow="true"]:not([data-widget-surface="glass"]):not([data-widget-surface="borderless"]) {
+  box-shadow: var(--neu-raised) !important;
+}
+html[data-theme="neumorphism"] .w[data-widget-surface="flat"] { background: var(--card); }
+
+html[data-theme="neumorphism"] .w-title { color: var(--muted); }
+html[data-theme="neumorphism"] .w-stat .t-val,
+html[data-theme="neumorphism"] .w-stat .t-sub { text-shadow: none; }
+html[data-theme="neumorphism"] .mini-btn { background: var(--card); box-shadow: var(--neu-raised-xs); }
+html[data-theme="neumorphism"] .mini-btn:active { box-shadow: var(--neu-inset-sm); }
+
+/* ---------- AI quotas and process rows: each its own raised card ---------- */
+html[data-theme="neumorphism"] .q-card {
+  border-color: transparent;
+  background: var(--card);
+  box-shadow: var(--neu-raised-sm);
+}
+html[data-theme="neumorphism"] .proc {
+  border-color: transparent;
+  background: var(--card);
+  box-shadow: var(--neu-raised-sm);
+}
+
+/* ---------- shortcut keys: raised caps that sink when pressed; a toggle that is on stays pressed ----------
+   The shortcut's colour moves from the whole cap to its icon and a small lamp, so the caps stay one material. */
+html[data-theme="neumorphism"] .key {
+  border-radius: 16px;
+  background: var(--card);
+  border-color: transparent;
+  box-shadow: var(--neu-raised-sm);
+  transition: box-shadow .12s ease, transform .12s ease;
+}
+html[data-theme="neumorphism"] .key .k-icon { color: var(--k, var(--text)); }
+html[data-theme="neumorphism"] .key .k-label { color: var(--muted); }
+html[data-theme="neumorphism"] .key:active {
+  filter: none;
+  transform: scale(.985);
+  box-shadow: var(--neu-inset);
+}
+html[data-theme="neumorphism"] .key.toggle.on { box-shadow: var(--neu-inset); }
+html[data-theme="neumorphism"] .key.toggle.on .k-label { color: var(--text); }
+html[data-theme="neumorphism"] .key.k-cover { box-shadow: var(--neu-raised-sm); }
+
+/* ---------- AI sessions: rows are wells in the card; one waiting for you keeps its red ---------- */
+html[data-theme="neumorphism"] .sess {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: var(--neu-inset-sm);
+}
+html[data-theme="neumorphism"] .sess.waiting {
+  border-color: rgba(239, 68, 68, .45);
+  background: rgba(239, 68, 68, .08);
+}
+
+/* ---------- tracks: media progress, volume, memory and disk bars are grooves cut into the card ---------- */
+html[data-theme="neumorphism"] .bar::before {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--card);
+  box-shadow: var(--neu-inset-sm);
+}
+html[data-theme="neumorphism"] .fill { height: 4px; margin-inline-start: 2px; background: var(--accent, var(--text)); }
+html[data-theme="neumorphism"] .fill::after {
+  top: -6px;
+  right: -8px;
+  width: 16px;
+  height: 16px;
+  background: var(--card);
+  box-shadow: var(--neu-raised-xs);
+}
+html[data-theme="neumorphism"] .bar.scrubbing .fill::after { transform: scale(1.3); box-shadow: var(--neu-raised-sm); }
+/* its own rule: Chromium < 86 drops a whole rule with a selector it cannot parse, and :focus-visible is one */
+html[data-theme="neumorphism"] .bar:focus-visible .fill::after { transform: scale(1.3); box-shadow: var(--neu-raised-sm); }
+
+html[data-theme="neumorphism"] .track {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--card);
+  box-shadow: var(--neu-inset-sm);
+}
+html[data-theme="neumorphism"] .track i { border-radius: 4px; }
+
+html[data-theme="neumorphism"] input[type="range"]::-webkit-slider-runnable-track {
+  background: var(--card);
+  box-shadow: var(--neu-inset-sm);
+}
+html[data-theme="neumorphism"] input[type="range"]::-webkit-slider-thumb {
+  background: var(--card);
+  border: 0;
+  box-shadow: var(--neu-raised-xs);
+}
+
+/* ---------- dials: a groove for the track, no halo on the value ---------- */
+html[data-theme="neumorphism"] .g-dial .bg,
+html[data-theme="neumorphism"] .q-dial .bg { stroke: var(--neu-dark); }
+html[data-theme="neumorphism"] .g-dial .fg,
+html[data-theme="neumorphism"] .q-dial .fg { filter: none; }
+
+/* ---------- page dots: wells, the current page raised ---------- */
+html[data-theme="neumorphism"] #dots i { background: var(--card); box-shadow: var(--neu-inset-sm); }
+html[data-theme="neumorphism"] #dots i.on { background: var(--accent, var(--text)); box-shadow: var(--neu-raised-xs); }
+
+/* ---------- permission prompt: a raised sheet; Deny and Allow are raised buttons, the colour stays in the text ----------
+   Allow keeps its solid green: it is the one action on the card that must not be mistaken for anything else. */
+html[data-theme="neumorphism"] #approval { background: rgba(31, 33, 37, .92); }
+html[data-theme="neumorphism"] .ap-card {
+  background: var(--card);
+  border: 0;
+  box-shadow: var(--neu-raised), 0 0 0 2px rgba(217, 119, 87, .35);
+}
+html[data-theme="neumorphism"] .ap-detail {
+  background: var(--card);
+  border: 0;
+  box-shadow: var(--neu-inset);
+}
+html[data-theme="neumorphism"] .ap-btn { box-shadow: var(--neu-raised-sm); transition: box-shadow .12s ease; }
+html[data-theme="neumorphism"] .ap-btn.deny,
+html[data-theme="neumorphism"] .ap-btn.always { background: var(--card); border-color: transparent; }
+html[data-theme="neumorphism"] .ap-btn:active { box-shadow: var(--neu-inset); }
+
+/* ---------- the widgets' own controls ----------
+   Most widgets draw their buttons, chips, tracks and list rows with the same translucent white fill and no shadow,
+   which reads as flat stickers on a soft surface. They follow the two rules of the theme here: what you press is
+   raised and sinks while pressed; what holds a value (a track, a segmented switch, a list row) is a well. */
+
+/* raised: buttons, chips and tiles */
+html[data-theme="neumorphism"] .chip,
+html[data-theme="neumorphism"] .chip-btn,
+html[data-theme="neumorphism"] .pb,
+html[data-theme="neumorphism"] .nv-btn,
+html[data-theme="neumorphism"] .cal-nav,
+html[data-theme="neumorphism"] .gh-bell,
+html[data-theme="neumorphism"] .ps-btn,
+html[data-theme="neumorphism"] .mq-btn,
+html[data-theme="neumorphism"] .obs-pill,
+html[data-theme="neumorphism"] .obs-sc,
+html[data-theme="neumorphism"] .dc-btn,
+html[data-theme="neumorphism"] .dc-favbtn,
+html[data-theme="neumorphism"] .dc-mic,
+html[data-theme="neumorphism"] .dcf-chip,
+html[data-theme="neumorphism"] .dcf-pick,
+html[data-theme="neumorphism"] .dcf-open,
+html[data-theme="neumorphism"] .dcp-btn,
+html[data-theme="neumorphism"] .kp-tool,
+html[data-theme="neumorphism"] .ha-tile,
+html[data-theme="neumorphism"] .dk-btn,
+html[data-theme="neumorphism"] .ru-pause,
+html[data-theme="neumorphism"] .ac-key,
+html[data-theme="neumorphism"] .ap-tile,
+html[data-theme="neumorphism"] .deck-button,
+html[data-theme="neumorphism"] .deck-hold {
+  background: var(--card);
+  border-color: transparent;
+  box-shadow: var(--neu-raised-xs);
+  transition: box-shadow .12s ease;
+}
+html[data-theme="neumorphism"] .chip:active,
+html[data-theme="neumorphism"] .chip-btn:active,
+html[data-theme="neumorphism"] .pb:active,
+html[data-theme="neumorphism"] .nv-btn:active,
+html[data-theme="neumorphism"] .cal-nav:active,
+html[data-theme="neumorphism"] .ps-btn:active,
+html[data-theme="neumorphism"] .mq-btn:active,
+html[data-theme="neumorphism"] .obs-sc:active,
+html[data-theme="neumorphism"] .dc-btn:active,
+html[data-theme="neumorphism"] .dcp-btn:active,
+html[data-theme="neumorphism"] .kp-tool:active,
+html[data-theme="neumorphism"] .ha-tile:active,
+html[data-theme="neumorphism"] .dk-btn:active,
+html[data-theme="neumorphism"] .ru-pause:active,
+html[data-theme="neumorphism"] .ac-key:active,
+html[data-theme="neumorphism"] .ap-tile:active,
+html[data-theme="neumorphism"] .deck-button:active,
+html[data-theme="neumorphism"] .deck-hold.held {
+  background: var(--card);
+  color: inherit;
+  box-shadow: var(--neu-inset-sm);
+}
+/* chosen: stays pressed, and the accent marks it instead of a coloured border */
+html[data-theme="neumorphism"] .deck-button.selected,
+html[data-theme="neumorphism"] .deck-button[aria-pressed=true],
+html[data-theme="neumorphism"] .obs-pill.on,
+html[data-theme="neumorphism"] .ap-tile.armed {
+  background: var(--card);
+  border-color: transparent;
+  color: var(--accent, var(--text));
+  box-shadow: var(--neu-inset-sm);
+}
+
+/* the one main action of a widget (play, start the timer) keeps its colour in the glyph, not in a bright disc that
+   would sit on the soft surface like a sticker */
+html[data-theme="neumorphism"] .ic.play,
+html[data-theme="neumorphism"] .pb.main {
+  background: var(--card);
+  color: var(--q, var(--accent, var(--text)));
+  box-shadow: var(--neu-raised-sm);
+}
+html[data-theme="neumorphism"] .ic.play:active,
+html[data-theme="neumorphism"] .pb.main:active { box-shadow: var(--neu-inset); }
+
+/* wells: tracks, segmented switches and meters */
+html[data-theme="neumorphism"] .seg,
+html[data-theme="neumorphism"] .vb,
+html[data-theme="neumorphism"] .p-bar,
+html[data-theme="neumorphism"] .bt-bar,
+html[data-theme="neumorphism"] .kp-bar,
+html[data-theme="neumorphism"] .bb-bar,
+html[data-theme="neumorphism"] .dcf-tabs,
+html[data-theme="neumorphism"] .deck-meter {
+  background: var(--card);
+  border-color: transparent;
+  box-shadow: var(--neu-inset-sm);
+}
+html[data-theme="neumorphism"] .vb i { background: var(--accent, var(--text)); }
+html[data-theme="neumorphism"] .deck-slider::-webkit-slider-runnable-track { background: var(--card); box-shadow: var(--neu-inset-sm); }
+/* inside a segmented well the chosen segment rises out of it */
+html[data-theme="neumorphism"] .seg button.on,
+html[data-theme="neumorphism"] .dcf-tab.on { background: var(--card); box-shadow: var(--neu-raised-xs); }
+
+/* native controls inside widgets (the water progress, typed amounts and the like): the browser draws them itself, so
+   they are reset first and then cut into the card like the other tracks and fields */
+html[data-theme="neumorphism"] .w progress {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 8px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--card);
+  box-shadow: var(--neu-inset-sm);
+  overflow: hidden;
+}
+html[data-theme="neumorphism"] .w progress::-webkit-progress-bar { background: transparent; }
+html[data-theme="neumorphism"] .w progress::-webkit-progress-value { background: var(--accent, var(--text)); border-radius: 4px; }
+html[data-theme="neumorphism"] .w input[type="text"],
+html[data-theme="neumorphism"] .w input[type="number"],
+html[data-theme="neumorphism"] .w input:not([type]),
+html[data-theme="neumorphism"] .w textarea {
+  background: var(--card);
+  border-color: transparent;
+  border-radius: 9px;
+  box-shadow: var(--neu-inset-sm);
+}
+
+/* list rows: shallow wells, so a list reads as engraved lines rather than a stack of pills */
+html[data-theme="neumorphism"] .ru-row,
+html[data-theme="neumorphism"] .cb-row,
+html[data-theme="neumorphism"] .dk-row,
+html[data-theme="neumorphism"] .dc-chan,
+html[data-theme="neumorphism"] .dcf-prow {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: var(--neu-inset-xs);
+}
+html[data-theme="neumorphism"] .ru-row.on,
+html[data-theme="neumorphism"] .dk-row.open { background: transparent; box-shadow: var(--neu-inset-sm); }
+
+/* ---------- Display › Disable shadows ----------
+   That switch removes every shadow with !important, and here a card is the colour of the page, so without its light
+   it would vanish. A hairline takes the place of the relief; it is not drawn while shadows are on. */
+html[data-theme="neumorphism"] body.no-shadows .card:not([data-widget-surface="glass"]):not([data-widget-surface="borderless"]):not(.w-shortcuts):not(.w-processes):not(.w-quotas),
+html[data-theme="neumorphism"] body.no-shadows .key,
+html[data-theme="neumorphism"] body.no-shadows .q-card,
+html[data-theme="neumorphism"] body.no-shadows .proc,
+html[data-theme="neumorphism"] body.no-shadows .ap-card { border: 1px solid rgba(255, 255, 255, .1); }
+
+/* ---------- e-ink: no soft shadows on a screen that cannot draw greys smoothly ---------- */
+html[data-theme="neumorphism"] body.e-ink .card,
+html[data-theme="neumorphism"] body.e-ink .key,
+html[data-theme="neumorphism"] body.e-ink .q-card,
+html[data-theme="neumorphism"] body.e-ink .proc,
+html[data-theme="neumorphism"] body.e-ink .sess,
+html[data-theme="neumorphism"] body.e-ink .track,
+html[data-theme="neumorphism"] body.e-ink .bar::before,
+html[data-theme="neumorphism"] body.e-ink .ap-card { box-shadow: none; border: 1px solid var(--muted); }
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme="neumorphism"] .key,
+  html[data-theme="neumorphism"] .ap-btn { transition: none; }
+  html[data-theme="neumorphism"] .key:active { transform: none; }
+}

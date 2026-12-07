@@ -117,6 +117,31 @@ test('shows launchable apps with shared styling and same-origin icons; an app wi
   await saveScreenshot(page, 'phoneapps-list.png');
 });
 
+test('"Apps to show" keeps only the named apps, by any part of the name and without case or accents, in the order given', async ({ page }) => {
+  const apps = [
+    { id: 'com.google.android.apps.chromecast.app', name: 'Google Home' },
+    { id: 'com.xiaomi.smarthome', name: 'Xiaomi Home' },
+    { id: 'com.google.android.apps.googleassistant', name: 'Asistente' },
+    { id: 'org.mozilla.firefox', name: 'Firefox' },
+    { id: 'com.anran.app', name: 'ANRAN' },
+  ];
+  const widget = await openWidget(page, { apps, options: { only: 'asístente, google home ,anran,  xiaomi, ,nothing-matches' } });
+  await expect(widget.locator('.ap-name')).toHaveText(['Asistente', 'Google Home', 'ANRAN', 'Xiaomi Home']);
+  await expect(widget.locator('.ap-count')).toHaveText('4');
+  // the search box filters within the chosen apps
+  await widget.getByRole('searchbox', { name: 'Search apps' }).fill('home');
+  await expect(widget.locator('.ap-tile:visible .ap-name')).toHaveText(['Google Home', 'Xiaomi Home']);
+  await expect(widget.locator('.ap-count')).toHaveText('2/4');
+  await widget.locator('[title="Xiaomi Home"]').click();
+  await expect.poll(() => page.evaluate(() => window.__launched)).toEqual(['com.xiaomi.smarthome']);
+});
+
+test('"Apps to show" matching nothing says no apps were found', async ({ page }) => {
+  const widget = await openWidget(page, { options: { only: 'not installed' } });
+  await expect(widget.locator('.empty')).toHaveText('No apps found');
+  await expect(widget.locator('.ap-tile')).toHaveCount(0);
+});
+
 test('while the phone reads the list it says so, and the list appears on the phone event', async ({ page }) => {
   const widget = await openWidget(page, { ready: false });
   await expect(widget.locator('.empty')).toHaveText('Loading…');

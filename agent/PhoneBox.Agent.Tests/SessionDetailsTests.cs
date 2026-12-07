@@ -51,6 +51,46 @@ public sealed class SessionDetailsTests : IDisposable
     }
 
     [Fact]
+    public void AutoReviewRolloutsDoNotLookLikeCompletedChats()
+    {
+        var chat = Rollout();
+        var directory = Path.GetDirectoryName(chat)!;
+        File.WriteAllText(chat, Line("session_meta", new { cwd = "/work/codex-auto-review", source = "vscode" })
+            + Line("event_msg", new { type = "task_started" }));
+        var currentReview = Path.Combine(directory, "rollout-current-review-12345678.jsonl");
+        File.WriteAllText(currentReview, Line("session_meta", new { thread_source = "guardian_review" })
+            + Line("event_msg", new { type = "task_started" }));
+        var legacyReview = Path.Combine(directory, "rollout-legacy-review-12345678.jsonl");
+        File.WriteAllText(legacyReview, Line("session_meta", new { source = new { subagent = new { other = "guardian" } } })
+            + Line("event_msg", new { type = "task_started" }));
+
+        var session = Assert.Single(_monitor.ReadCodex(_root));
+        Assert.Equal("codex-auto-review", session.Project);
+        Assert.Equal("busy", session.Status);
+        foreach (var review in new[] { currentReview, legacyReview })
+            File.AppendAllText(review, Line("event_msg", new { type = "task_complete" }));
+        Assert.Equal("busy", Assert.Single(_monitor.ReadCodex(_root)).Status);
+
+        File.AppendAllText(chat, Line("event_msg", new { type = "task_complete" }));
+        Assert.Equal("completed", Assert.Single(_monitor.ReadCodex(_root)).Outcome);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(512)]
+    public void ARewrittenReviewRolloutIsClassifiedAgain(int reviewPadding)
+    {
+        var file = Rollout();
+        File.WriteAllText(file, Line("session_meta", new { thread_source = "guardian_review", instructions = new string('x', reviewPadding) }));
+        var reviewLength = new FileInfo(file).Length;
+        Assert.Empty(_monitor.ReadCodex(_root));
+        File.WriteAllText(file, Line("session_meta", new { cwd = "/work/project", source = "vscode" })
+            + Line("event_msg", new { type = "task_started" }));
+        Assert.Equal(reviewPadding == 0, new FileInfo(file).Length > reviewLength);
+        Assert.Equal("busy", Assert.Single(_monitor.ReadCodex(_root)).Status);
+    }
+
+    [Fact]
     public void ALargeRolloutIsReadWithABoundedBuffer()
     {
         // #1048: the first read of a rollout held the whole file several times over (bytes, string, lines); a few

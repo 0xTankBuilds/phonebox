@@ -17,6 +17,10 @@ W.phoneapps = {
     box.classList.add('w-apps');
     const confirm = o.confirm === true; // A launcher opens on one tap unless confirmation is enabled.
     const sortLocale = LOCALE || undefined;
+    // "Apps to show": names or parts of names, comma-separated. An app is shown when its name contains one of them,
+    // in the order they are given, so a small launcher of chosen apps keeps the order the user wrote.
+    const only = String(o.only || '').split(',').map((s) => foldName(s.trim())).filter(Boolean);
+    const rank = (a) => only.findIndex((part) => foldName(a.name).includes(part));
     // null: not read yet (or the phone is still reading the list); [] : no launcher apps
     let apps = null, raw = '', q = '', busy = null, armed = null, armTimer = 0, destroyed = false, shown = '';
     // id -> { key, el, img, name, fold }: tiles are built once per app and reused, so a search, a tap or a refresh with
@@ -124,7 +128,8 @@ W.phoneapps = {
         if (!Array.isArray(list)) return false; // still reading; a "phoneapps" event follows
         apps = list.filter((a) => a && typeof a.id === 'string' && a.id)
           .map((a) => ({ id: a.id, name: String(a.name || a.id), iconVersion: a.iconVersion }))
-          .sort((x, y) => x.name.localeCompare(y.name, sortLocale, { sensitivity: 'base', numeric: true }));
+          .filter((a) => !only.length || rank(a) >= 0)
+          .sort((x, y) => (only.length ? rank(x) - rank(y) : 0) || x.name.localeCompare(y.name, sortLocale, { sensitivity: 'base', numeric: true }));
         build();
         return true;
       } catch (_) {

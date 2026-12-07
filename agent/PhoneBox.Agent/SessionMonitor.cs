@@ -36,7 +36,7 @@ public sealed record AgentSession(string Id, string Tool, string Name, string Pr
 public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigStore? config = null) : BackgroundService
 {
     private static readonly string Home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-    private readonly ConcurrentDictionary<string, string> _codexCwd = new();
+    private readonly ConcurrentDictionary<string, (DateTime LastWrite, long Length, string Cwd, bool AutoReview)> _codexMetadata = new();
     private readonly ConcurrentDictionary<string, (DateTime LastWrite, long Length, CodexDetails Details)> _codexDetails = new();
     // the rows and the extra Claude Code folder each was read from (session id -> folder), published together so a
     // conversation is read from the folder that produced its row
@@ -800,8 +800,8 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
         }
         var files = _candidateFiles.Select(path => new FileInfo(path)).Where(f => f.Exists && f.LastWriteTimeUtc > cutoff).ToArray();
         var active = files.Select(f => f.FullName).ToHashSet();
-        foreach (var old in _codexDetails.Keys.Where(p => !active.Contains(p)))
-        { _codexDetails.TryRemove(old, out _); _codexCwd.TryRemove(old, out _); }
+        foreach (var old in _codexDetails.Keys.Where(p => !active.Contains(p))) _codexDetails.TryRemove(old, out _);
+        foreach (var old in _codexMetadata.Keys.Where(p => !active.Contains(p))) _codexMetadata.TryRemove(old, out _);
 
         foreach (var f in files)
         {
@@ -811,12 +811,19 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
                 var hasCached = _codexDetails.TryGetValue(f.FullName, out var cached);
                 var unchanged = hasCached && cached.LastWrite == f.LastWriteTimeUtc && cached.Length == f.Length;
                 var appended = hasCached && f.Length > cached.Length;
-                if (!_codexCwd.TryGetValue(f.FullName, out var cwd) || cwd.Length == 0 || (!unchanged && !appended))
+                var hasMetadata = _codexMetadata.TryGetValue(f.FullName, out var metadata);
+                var metadataStampChanged = f.Length != metadata.Length || f.LastWriteTimeUtc != metadata.LastWrite;
+                // A replaced review can grow too. Recheck its first record before continuing to hide it.
+                if (!hasMetadata || (metadataStampChanged && (metadata.AutoReview || f.Length <= metadata.Length)))
                 {
-                    cwd = ReadCodexCwd(f.FullName);
-                    if (cwd.Length > 0) _codexCwd[f.FullName] = cwd;
-                    else _codexCwd.TryRemove(f.FullName, out _);
+                    var (cwd, autoReview) = ReadCodexMetadata(f.FullName);
+                    metadata = (f.LastWriteTimeUtc, f.Length, cwd, autoReview);
+                    if (!autoReview && cwd.Length == 0) _codexMetadata.TryRemove(f.FullName, out _);
                 }
+                if (metadata.AutoReview || metadata.Cwd.Length > 0)
+                    _codexMetadata[f.FullName] = (f.LastWriteTimeUtc, f.Length, metadata.Cwd, metadata.AutoReview);
+                // Internal approval reviews have their own lifecycle events.
+                if (metadata.AutoReview) continue;
                 var details = unchanged
                     ? cached.Details : ReadCodexDetails(f.FullName,
                         appended ? cached.Details : null,
@@ -824,7 +831,7 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
                 _codexDetails[f.FullName] = (f.LastWriteTimeUtc, f.Length, details);
                 var age = DateTime.UtcNow - f.LastWriteTimeUtc;
                 var status = details.Lifecycle == "task_started" && age < TimeSpan.FromMinutes(3) ? "busy" : "idle";
-                var project = Path.GetFileName(cwd.TrimEnd('\\', '/'));
+                var project = Path.GetFileName(metadata.Cwd.TrimEnd('\\', '/'));
                 var id = f.Name.Length > 8 ? f.Name[^14..^6] : f.Name;
                 s = new AgentSession("codex:" + f.Name, "codex", $"{project.ToLowerInvariant()}-{id[..4]}", project,
                     status, null, details.LastActivityAt ?? new DateTimeOffset(f.LastWriteTimeUtc).ToUnixTimeMilliseconds(),
@@ -845,8 +852,8 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
     // the first record carries the base instructions and tool definitions, so it can be far longer than one read
     private const int MaxCodexMetaBytes = 4 * 1024 * 1024;
 
-    /// <summary>The project folder from a rollout's first record; "" while that record is still being written.</summary>
-    private static string ReadCodexCwd(string path)
+    /// <summary>The project folder and review marker from a rollout's first record; "" while that record is still being written.</summary>
+    private static (string Cwd, bool AutoReview) ReadCodexMetadata(string path)
     {
         using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         var buf = new byte[64 * 1024];
@@ -855,24 +862,30 @@ public sealed partial class SessionMonitor(ILogger<SessionMonitor> log, ConfigSt
         {
             if (len == buf.Length)
             {
-                if (buf.Length >= MaxCodexMetaBytes) return "";
+                if (buf.Length >= MaxCodexMetaBytes) return ("", false);
                 Array.Resize(ref buf, Math.Min(buf.Length * 2, MaxCodexMetaBytes));
             }
             var n = fs.Read(buf, len, buf.Length - len);
-            if (n <= 0) return ""; // no complete record yet: the next poll reads it again
+            if (n <= 0) return ("", false); // no complete record yet: the next poll reads it again
             nl = Array.IndexOf(buf, (byte)'\n', len, n);
             len += n;
         }
         var record = buf.AsMemory(0, nl);
         // JsonDocument.Parse on bytes refuses a UTF-8 BOM (a StreamReader used to drop it)
         if (record.Span.StartsWith("﻿"u8)) record = record[3..];
-        if (record.IsEmpty) return "";
+        if (record.IsEmpty) return ("", false);
         try
         {
             using var doc = JsonDocument.Parse(record);
-            return doc.RootElement.TryGetProperty("payload", out var p) ? Str(p, "cwd") ?? "" : "";
+            if (!doc.RootElement.TryGetProperty("payload", out var p) || p.ValueKind != JsonValueKind.Object)
+                return ("", false);
+            var autoReview = Str(p, "thread_source") == "guardian_review"
+                || (p.TryGetProperty("source", out var source) && source.ValueKind == JsonValueKind.Object
+                    && source.TryGetProperty("subagent", out var subagent)
+                    && Str(subagent, "other") == "guardian");
+            return (Str(p, "cwd") ?? "", autoReview);
         }
-        catch (JsonException) { return ""; }
+        catch (JsonException) { return ("", false); }
     }
 
     private sealed record CodexDetails(string? Model, string? Effort, long? TotalTokens, long? InputTokens,
