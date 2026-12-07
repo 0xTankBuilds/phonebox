@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **Crypto widget on a phone without its own internet**: the agent's feed proxy now sends a User-Agent. CoinGecko refused requests without one (403), so a phone that reaches the internet only through the computer (USB) kept showing the prices it cached days ago.
+- **Crypto, exchange and air quality widgets**: a panel that starts before its network is up no longer keeps showing the prices, rates or air reading it cached last time for the whole refresh interval (5 minutes for crypto, an hour for exchange rates). The widget shows the old copy and tries again within a minute.
 
 ## 0.10.15 — 2026-12-07
 
