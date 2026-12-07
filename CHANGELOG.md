@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.10.17 — 2026-12-07
+
+- **Neumorphism theme (#1371)**: soft raised and inset surfaces lit from the top left, available in Display › Theme.
+- **Apps to show (#1404)**: optional package filter in the Apps (this device) widget so only chosen apps are shown.
+- **Session completion chimes (#1403)**: prevent duplicate completion notifications triggered by Codex automatic approval reviews.
+
 ## 0.10.16 — 2026-12-07
 
 - **Android 5.0 x86 / WebView 86 crash (#1402)**: avoid in-place CSSOM edits on active `<link>` stylesheets in `cq-units.js` and `appearance.js` on older Android WebViews (replace with a `<style>` copy instead), preventing the renderer SIGSEGV a few seconds after launch.

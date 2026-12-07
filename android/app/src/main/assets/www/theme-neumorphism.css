@@ -41,7 +41,7 @@ html[data-theme="neumorphism"] body::before { display: none; }
 /* ---------- cards: raised out of the page ----------
    Glass and borderless surfaces (Settings › Appearance) keep their own look; the containers that are transparent by
    design (Shortcuts, Processes, AI quotas) raise their keys, rows and cards instead. */
-html[data-theme="neumorphism"] .card:not([data-widget-surface="glass"]):not([data-widget-surface="borderless"]):not(.w-shortcuts):not(.w-processes):not(.w-quotas) {
+html[data-theme="neumorphism"] .card:not([data-widget-surface="glass"]):not([data-widget-surface="borderless"]):not(.w-shortcuts):not(.w-processes):not(.w-quotas):not(.bare-html) {
   /* --tile-card carries Appearance › Widget fill; at 100% it is the page colour, which is the point of the theme */
   background: var(--tile-card, var(--card));
   background-image: none;
@@ -51,10 +51,10 @@ html[data-theme="neumorphism"] .card:not([data-widget-surface="glass"]):not([dat
   box-shadow: var(--neu-raised);
 }
 /* Appearance › Widget shadow "on" draws a generic drop shadow with !important: here "on" means the theme's light */
-html[data-theme="neumorphism"] .w[data-widget-shadow="true"]:not([data-widget-surface="glass"]):not([data-widget-surface="borderless"]) {
+html[data-theme="neumorphism"] body:not(.no-shadows):not(.e-ink) .w[data-widget-shadow="true"]:not([data-widget-surface="glass"]):not([data-widget-surface="borderless"]) {
   box-shadow: var(--neu-raised) !important;
 }
-html[data-theme="neumorphism"] .w[data-widget-surface="flat"] { background: var(--card); }
+html[data-theme="neumorphism"] .w[data-widget-surface="flat"] { background: var(--tile-card, var(--card)); }
 
 html[data-theme="neumorphism"] .w-title { color: var(--muted); }
 html[data-theme="neumorphism"] .w-stat .t-val,
@@ -324,7 +324,7 @@ html[data-theme="neumorphism"] body.e-ink .proc,
 html[data-theme="neumorphism"] body.e-ink .sess,
 html[data-theme="neumorphism"] body.e-ink .track,
 html[data-theme="neumorphism"] body.e-ink .bar::before,
-html[data-theme="neumorphism"] body.e-ink .ap-card { box-shadow: none; border: 1px solid var(--muted); }
+html[data-theme="neumorphism"] body.e-ink .ap-card { box-shadow: none !important; border: 1px solid var(--muted) !important; }
 
 @media (prefers-reduced-motion: reduce) {
   html[data-theme="neumorphism"] .key,
