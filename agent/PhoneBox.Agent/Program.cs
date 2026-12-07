@@ -785,9 +785,15 @@ app.MapGet("/api/photos/{id}/name", (string id, string? widget, HttpRequest req,
 // Camera widget: the latest picture of the camera a widget shows, as a JPEG. Pulling a camera starts with these requests
 // and stops a few seconds after the last one; without a fresh picture the answer is a state, never an older picture.
 // "fresh" is read as text, not bound as a bool: a value the bool binder can't parse ("1") would answer 400 instead
-app.MapGet("/api/camera", (string? widget, string? fresh, HttpRequest req, HttpResponse res, CameraFeeds cameras) =>
+app.MapGet("/api/camera", (string? widget, string? fresh, string? screen, HttpRequest req, HttpResponse res, CameraFeeds cameras) =>
 {
-    var (status, jpeg, state) = cameras.Frame(req.Headers["X-PhoneBox-Device"].ToString(), widget, fresh is "true" or "1");
+    // the screen goes over Wi-Fi only when allowed (#1131): the port says the route, and on the adb tunnel the phone's own
+    // key says whether it is on a cable or on Wireless debugging. An iPhone's USB link arrives on the Wi-Fi port
+    // (IosUsbBridge), so it counts as Wi-Fi here, the stricter side
+    var port = req.HttpContext.Connection.LocalPort;
+    var route = CameraFeeds.RouteOf(port, usb.Port, Port, port == usb.Port ? usb.SerialsOf(req.Headers.Authorization) : []);
+    // "screen=1": the panel shows the Screen sign over this camera's pictures, so it may be sent the screen (and only then)
+    var (status, jpeg, state) = cameras.Frame(req.Headers["X-PhoneBox-Device"].ToString(), widget, fresh is "true" or "1", route, screenSign: screen is "1");
     res.Headers.CacheControl = "no-store";
     res.Headers["X-Content-Type-Options"] = "nosniff";
     if (status == 204) return Results.NoContent(); // no newer picture than the one this widget has

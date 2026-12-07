@@ -743,6 +743,12 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
           <input type="text" data-bind="cameras.ffmpeg" placeholder="C:\ffmpeg\bin\ffmpeg.exe" spellcheck="false" autocomplete="off"></div>
         <div id="cameraList"></div>
         <button class="btn sm" id="cameraAdd" data-i18n="s.camera.add">＋ Add a camera</button>
+        <div id="cameraScreen" hidden style="margin-top:16px">
+          <div class="row" style="margin-bottom:4px"><label class="switch"><input type="checkbox" data-bind="cameras.desktop" aria-labelledby="cameraDesktopLabel"><span></span></label> <span id="cameraDesktopLabel" data-i18n="s.camera.desktop">Show this computer’s screen in Camera widgets</span></div>
+          <p class="hint" style="margin:0 0 8px" data-i18n="s.camera.desktopHint">Everything on the screen reaches the phone while a Camera widget shows it: messages, passwords, notifications. The panel marks it with a pulsing “Screen” sign. Sound stays on this computer.</p>
+          <label class="check" style="margin-bottom:8px"><input type="checkbox" data-bind="cameras.desktopOverWifi"> <span data-i18n="s.camera.desktopWifi">Also to a phone over Wi-Fi (otherwise over USB only)</span></label>
+          <button class="btn sm" id="cameraAddScreen" data-i18n="s.camera.addScreen">＋ Add this computer’s screen</button>
+        </div>
       </div>
 
       <div class="card" data-area="connections">
@@ -1377,6 +1383,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 <script src="../panel/locale-zz-pet.js"></script>
 <script src="../panel/locale-zz-spotify.js"></script>
 <script src="../panel/locale-zz-phone-oled.js"></script>
+<script src="../panel/locale-zz-screen-camera.js"></script>
 <script src="../panel/i18n.js"></script>
 <script src="../panel/appearance.js"></script>
 <script src="../panel/tones.js"></script>
@@ -2870,7 +2877,8 @@ function optionField(w, o, onValChange) {
         h('div', { class: 'swatches' }, ...COLORS.map((c) => h('button', { style: { background: c }, onclick: () => { set(o.key, c); renderInspector(); } })))));
     case 'camera':
       return field(h('select', { onchange: (e) => set(o.key, e.target.value) }, h('option', { value: '' }, t('s.camera.pick')),
-        ...(cfg.cameras?.sources || []).map((c) => h('option', { value: c.id, selected: c.id === v }, c.name || (c.url || '').replace(/\/\/[^/@]*@/, '//')))));
+        ...(cfg.cameras?.sources || []).map((c) => h('option', { value: c.id, selected: c.id === v },
+          c.name || (c.kind === 'desktop' ? t('s.camera.screenName') : (c.url || '').replace(/\/\/[^/@]*@/, '//'))))));
     case 'shortcut':
       return field(h('select', { onchange: (e) => set(o.key, e.target.value) }, h('option', { value: '' }, t('s.js.firstShortcut')),
         ...cfg.shortcuts.map((s) => h('option', { value: s.id, selected: s.id === v }, plain(`${s.icon} ${s.label}`) || s.id))),
@@ -4266,16 +4274,28 @@ const cameraId = () => Array.from({ length: 12 }, () => '0123456789abcdefghijklm
 function renderCameras() {
   cfg.cameras ??= { ffmpeg: '', sources: [] };
   cfg.cameras.sources ??= [];
+  // this computer's screen (#1131) has no address: its row says what it is instead, and has no RTSP transport
+  const screen = (c) => c.kind === 'desktop';
   $('cameraList').replaceChildren(...cfg.cameras.sources.map((c, i) => h('div', { class: 'cal-row cam-row' },
-    h('input', { type: 'text', value: c.name || '', maxlength: '60', placeholder: t('s.camera.name'), oninput: (e) => { c.name = e.target.value; changed(); } }),
-    h('input', { type: 'text', class: 'cal-url', value: c.url || '', placeholder: 'rtsp://user:password@192.168.1.20:554/stream1', spellcheck: 'false', autocomplete: 'off',
-      oninput: (e) => { c.url = e.target.value.trim(); changed(); } }),
+    h('input', { type: 'text', value: c.name || '', maxlength: '60', placeholder: screen(c) ? t('s.camera.screenName') : t('s.camera.name'), oninput: (e) => { c.name = e.target.value; changed(); } }),
+    screen(c) ? h('span', { class: 'cal-url hint' }, t('s.camera.screenName'))
+      : h('input', { type: 'text', class: 'cal-url', value: c.url || '', placeholder: 'rtsp://user:password@192.168.1.20:554/stream1', spellcheck: 'false', autocomplete: 'off',
+        oninput: (e) => { c.url = e.target.value.trim(); changed(); } }),
     h('select', { title: 'Pictures a second', onchange: (e) => { c.fps = +e.target.value; changed(); } },
       ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => h('option', { value: n, selected: (c.fps || 5) === n }, tcv('{n} fps', { n })))),
-    h('select', { title: 'RTSP transport', onchange: (e) => { c.transport = e.target.value; changed(); } },
+    screen(c) ? null : h('select', { title: 'RTSP transport', onchange: (e) => { c.transport = e.target.value; changed(); } },
       ...[['tcp', 'TCP'], ['udp', 'UDP']].map(([v, l]) => h('option', { value: v, selected: (c.transport || 'tcp') === v }, l))),
     h('button', { class: 'btn sm danger', onclick: () => { cfg.cameras.sources.splice(i, 1); renderCameras(); changed(); } }, t('s.js.remove')))));
+  // there is one screen
+  $('cameraAddScreen').disabled = cfg.cameras.sources.some(screen);
 }
+$('cameraAddScreen').onclick = () => {
+  cfg.cameras ??= { ffmpeg: '', sources: [] };
+  cfg.cameras.sources ??= [];
+  if (cfg.cameras.sources.some((c) => c.kind === 'desktop')) return;
+  cfg.cameras.sources.push({ id: cameraId(), kind: 'desktop', name: '', url: '', transport: 'tcp', fps: 5 });
+  renderCameras(); changed();
+};
 $('cameraAdd').onclick = () => {
   cfg.cameras ??= { ffmpeg: '', sources: [] };
   cfg.cameras.sources ??= [];
@@ -5767,6 +5787,7 @@ async function loadInfo() {
     const lhmText = t(lhmKey);
     lhmStatus.dataset.i18n = lhmKey;
     if (lhmStatus.textContent !== lhmText) lhmStatus.textContent = lhmText;
+    $('cameraScreen').hidden = osName !== 'windows'; // ffmpeg's gdigrab: Windows only
     if ($('phoneMicCard')) { $('phoneMicCard').hidden = osName !== 'windows'; if (osName === 'windows') renderPhoneMicState(); }
     $('deviceBatteriesCard').hidden = osName !== 'windows'; // the Corsair reader is Windows only
     $('followComputerLockOption').style.display = osName === 'macos' ? '' : 'none';

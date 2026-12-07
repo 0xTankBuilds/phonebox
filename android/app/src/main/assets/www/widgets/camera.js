@@ -1,4 +1,4 @@
-import { API, PANEL_HEADERS, cfg, curPage, h, pages, t } from '../main.js';
+import { API, PANEL_HEADERS, cfg, curPage, h, loadConfig, pages, t } from '../main.js';
 import { W } from '../registry.js';
 
 // ---------------------------------------------------------------- camera
@@ -7,11 +7,16 @@ import { W } from '../registry.js';
 // pulls a camera while a widget keeps asking, so the widget asks only while it is really on screen: its page, its
 // Smart Stack card, and no night screen. Two image layers: the next picture is decoded in the hidden one and only then
 // swapped in, so the picture never goes blank between frames.
+// The camera can also be the computer's own screen (#1131): then a pulsing "Screen" sign is up while its picture is,
+// because everything on that screen reaches this phone.
 const DEFAULT_FPS = 5; // CameraFeeds.DefaultFps
 const STATES = {
   pick: 'w.camera.pick', starting: 'w.camera.starting', 'no-ffmpeg': 'w.camera.noFfmpeg', unreachable: 'w.camera.unreachable',
   login: 'w.camera.login', 'no-picture': 'w.camera.noPicture', busy: 'w.camera.busy', unknown: 'w.camera.save',
+  'screen-off': 'w.camera.screenOff', 'screen-wifi': 'w.camera.screenWifi', 'screen-changed': 'w.camera.starting',
 };
+// states that only a change in the settings ends: asked again less often
+const SETTLED = ['pick', 'unknown', 'screen-off', 'screen-wifi'];
 
 W.camera = {
   needs: ['tick'],
@@ -22,13 +27,24 @@ W.camera = {
     const note = h('div', 'empty cam-note', t('w.camera.starting'));
     box.append(...layers);
     if (o.caption) box.append(h('div', 'cam-cap', String(o.caption)));
-    box.append(note);
+    const live = h('div', 'cam-live', [h('span', 'cam-dot'), h('span', null, t('w.camera.screenLive'))]);
+    live.hidden = true;
+    box.append(live, note);
 
     const wq = 'widget=' + encodeURIComponent(`${page.id}/${w.id}`);
     let alive = true, running = false, inflight = null, front = 0;
     const urls = [null, null]; // the picture in each layer
-    // how often to ask: the camera's own rate (its settings), from the public config
-    const every = () => 1000 / Math.max(1, Math.min(10, +(Array.isArray(cfg.cameras) ? cfg.cameras : []).find((c) => c.id === o.camera)?.fps || DEFAULT_FPS));
+    const screens = [false, false]; // whether that picture is the computer's screen
+    // this widget's camera in the public config: how often to ask (its own rate) and whether it is the screen
+    const source = () => (Array.isArray(cfg.cameras) ? cfg.cameras : []).find((c) => c.id === o.camera);
+    const every = () => 1000 / Math.max(1, Math.min(10, +source()?.fps || DEFAULT_FPS));
+    // the screen's sign follows the picture on show: up while a picture of the screen is, gone with it. Each picture
+    // carries what its source was when it was asked for, so a change of camera mid-download can't mislabel it
+    const mark = () => {
+      const on = !!(screens[front] && urls[front]);
+      live.hidden = !on;
+      live.classList.toggle('on', on);
+    };
 
     // document.hidden: the app went to the background (another app, screen off)
     const visible = () => alive && box.isConnected && !document.hidden && !document.body.classList.contains('night')
@@ -39,7 +55,9 @@ W.camera = {
         layers[i].classList.remove('on');
         layers[i].removeAttribute('src');
         if (urls[i]) { URL.revokeObjectURL(urls[i]); urls[i] = null; }
+        screens[i] = false;
       }
+      mark();
     };
     // decoded before it is shown: swapping a src in place blanks the picture until the new one is ready
     const decoded = (img) => (img.decode ? img.decode() : new Promise((done, fail) => { img.onload = done; img.onerror = fail; }));
@@ -55,7 +73,9 @@ W.camera = {
         // nothing on screen (just shown again, or the last download failed): ask for the latest picture even if this widget
         // was sent it before, instead of an "unchanged" 204
         const fresh = urls[front] ? '' : '&fresh=true';
-        const r = await Promise.race([fetch(`${API}/camera?${wq}${fresh}`, { cache: 'no-store', headers: PANEL_HEADERS, signal: ctl.signal }), deadline]);
+        // the agent sends the screen only to a widget that marks it, so a picture and its sign always match
+        const screen = !!source()?.screen;
+        const r = await Promise.race([fetch(`${API}/camera?${wq}${fresh}${screen ? '&screen=1' : ''}`, { cache: 'no-store', headers: PANEL_HEADERS, signal: ctl.signal }), deadline]);
         if (r.status === 204) return every(); // the agent has nothing newer than what is shown
         if (r.ok) {
           const url = URL.createObjectURL(await Promise.race([r.blob(), deadline]));
@@ -71,9 +91,11 @@ W.camera = {
           if (!visible()) { next.removeAttribute('src'); URL.revokeObjectURL(url); return 0; }
           if (urls[back]) URL.revokeObjectURL(urls[back]);
           urls[back] = url;
+          screens[back] = screen;
           next.classList.add('on');
           layers[front].classList.remove('on');
           front = back;
+          mark();
           say('');
           return every();
         }
@@ -81,7 +103,9 @@ W.camera = {
         // no fresh picture: never leave an old one up as if it were live
         clear();
         say(t(STATES[body.state] || 'w.camera.noPicture'));
-        return body.state === 'pick' || body.state === 'unknown' ? 5000 : 1500;
+        // this camera became the screen since the panel read the settings: read them again, then ask
+        if (body.state === 'screen-changed') { await loadConfig().catch(() => {}); return 1500; }
+        return SETTLED.includes(body.state) ? 5000 : 1500;
       } catch (_) {
         clear();
         say(t('w.offline'));

@@ -328,6 +328,15 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   `parec`, never moved or first linked to a microphone. It goes to that phone only, over your USB or Wi-Fi connection,
   at most to two phones at once. Nothing is recorded or kept, and silence is not sent. On Linux, KDE Plasma's tray shows
   it as microphone use.
+- **This computer's screen in a Camera widget** (Windows): off until **Show this computer’s screen in Camera
+  widgets** is turned on in **Settings › General › Cameras** and the screen is added there as a camera. Then, only while
+  an enabled page shows a Camera widget for it, ffmpeg on this computer captures the whole desktop (gdigrab) and the
+  phone gets JPEG pictures of it (5 a second by default, 1 to 10): **everything on the screen reaches the phone**,
+  messages, passwords and notifications included, and the panel shows a pulsing "Screen" sign over the picture. It goes
+  over USB only, unless **Also to a phone over Wi-Fi** is on too (a phone on Android's Wireless debugging and an
+  iPhone's cable link count as Wi-Fi here). Turning the switch off stops it at once; otherwise it stops about 10 seconds
+  after the widget last asked for a picture. No sound is captured, nothing is recorded or kept, and no connection
+  leaves this computer for it.
 - **Sound for the Spectrum bars widget** (Windows, and Linux with **Show sound levels on Linux** on): while an enabled page with the widget is on the phone's screen,
   the agent captures what the default output device plays, analyzes it in memory and sends only 48 loudness levels
   per frame to the phone. Audio is never stored or sent; capture stops a few seconds after the widget leaves the

@@ -154,3 +154,125 @@ test('settings: a camera added in General can be chosen in the widget, and its a
   await expect(select.locator('option', { hasText: 'Front door' })).toHaveCount(1);
   await expect(page.locator('#inspector')).not.toContainText('hunter2');
 });
+
+// This computer's screen as a camera (#1131): its own switch, a pulsing sign while its picture is up, and over Wi-Fi
+// only when allowed.
+const SCREEN = { id: 'screen00001', kind: 'desktop', name: '', url: '', transport: 'tcp', fps: 5 };
+
+async function showScreen(page, { desktop = true, overWifi = false, transport } = {}) {
+  if (transport) await page.addInitScript((tr) => { window.__demoTransport = tr; }, transport);
+  await show(page, { widget: { camera: SCREEN.id }, cameras: [SCREEN, CAM] });
+  if (desktop || overWifi) {
+    await page.evaluate(({ desktop, overWifi }) => {
+      const c = JSON.parse(localStorage.getItem('pb-demo-config'));
+      c.cameras.desktop = desktop; c.cameras.desktopOverWifi = overWifi;
+      localStorage.setItem('pb-demo-config', JSON.stringify(c));
+    }, { desktop, overWifi });
+    await page.reload();
+  }
+}
+
+test('the screen shows with a pulsing sign that goes with its picture', async ({ page }) => {
+  const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
+  await showScreen(page);
+  await expect(page.locator('.cam-img.on')).toHaveCount(1);
+  const sign = page.locator('.cam-live');
+  await expect(sign).toBeVisible();
+  await expect(sign).toHaveClass(/on/);
+  await expect(sign).toHaveText('Screen');
+  // the picture goes (another page): so does the sign
+  await page.evaluate(() => { const c = JSON.parse(localStorage.getItem('pb-demo-config')); c.cameras.desktop = false; localStorage.setItem('pb-demo-config', JSON.stringify(c)); });
+  await expect(page.locator('.cam-note')).toHaveText('Turn on “Show this computer’s screen” in Settings › General › Cameras', { timeout: 10000 });
+  await expect(sign).toBeHidden();
+  await expect(page.locator('.cam-img.on')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('an RTSP camera has no screen sign', async ({ page }) => {
+  await show(page);
+  await expect(page.locator('.cam-img.on')).toHaveCount(1);
+  await expect(page.locator('.cam-live')).toBeHidden();
+});
+
+test('a camera that becomes the screen under the same id is never shown without its sign', async ({ page }) => {
+  const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
+  await show(page);
+  await expect(page.locator('.cam-img.on')).toHaveCount(1);
+  expect(await page.evaluate(() => window.__camUrls.some((u) => u.includes('screen=1')))).toBe(false);
+  // the agent's settings change behind the panel's back: the same id is now the screen
+  await page.evaluate(() => {
+    const c = JSON.parse(localStorage.getItem('pb-demo-config'));
+    c.cameras.desktop = true;
+    c.cameras.sources[0] = { ...c.cameras.sources[0], kind: 'desktop', url: '' };
+    localStorage.setItem('pb-demo-config', JSON.stringify(c));
+  });
+  // the panel that still calls it an RTSP camera is refused the screen, reads the settings again, and then shows the
+  // screen with its sign; no picture is ever up without it
+  await expect(page.locator('.cam-live')).toBeVisible({ timeout: 10000 });
+  await expect(page.locator('.cam-img.on')).toHaveCount(1);
+  expect(await page.evaluate(() => window.__camUrls.some((u) => u.includes('screen=1')))).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('a screen that becomes an RTSP camera under the same id loses its sign', async ({ page }) => {
+  const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
+  await showScreen(page);
+  await expect(page.locator('.cam-live')).toBeVisible();
+  await page.evaluate(() => {
+    const c = JSON.parse(localStorage.getItem('pb-demo-config'));
+    c.cameras.sources[0] = { ...c.cameras.sources[0], kind: 'rtsp', url: 'rtsp://u:p@10.0.0.9/live' };
+    localStorage.setItem('pb-demo-config', JSON.stringify(c));
+  });
+  // the panel that still calls it the screen is refused, reads the settings again, and shows the camera without the sign
+  await expect(page.locator('.cam-live')).toBeHidden({ timeout: 10000 });
+  await expect(page.locator('.cam-img.on')).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
+test('the screen is off by default, and over Wi-Fi only when allowed', async ({ page, context }) => {
+  await showScreen(page, { desktop: false });
+  await expect(page.locator('.cam-note')).toHaveText('Turn on “Show this computer’s screen” in Settings › General › Cameras');
+  await expect(page.locator('.cam-img.on')).toHaveCount(0);
+
+  const wifi = await context.newPage();
+  await showScreen(wifi, { transport: 'wifi' });
+  await expect(wifi.locator('.cam-note')).toHaveText('The screen goes to the phone over USB only. Allow Wi-Fi in Settings › General › Cameras');
+  await expect(wifi.locator('.cam-live')).toBeHidden();
+
+  const allowed = await context.newPage();
+  await showScreen(allowed, { transport: 'wifi', overWifi: true });
+  await expect(allowed.locator('.cam-img.on')).toHaveCount(1);
+  await expect(allowed.locator('.cam-live')).toBeVisible();
+});
+
+test('settings: the screen is added once, with no address, and named in the widget', async ({ page }) => {
+  await show(page, { widget: {}, cameras: [] });
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  await page.goto('/settings/#general');
+  await expect(page.locator('#cameraScreen')).toBeVisible();
+  await page.locator('#cameraScreen .switch').click();
+  await page.locator('#cameraAddScreen').click();
+  await expect(page.locator('#cameraAddScreen')).toBeDisabled();       // one screen
+  const row = page.locator('#cameraList .cam-row').first();
+  await expect(row).toContainText('This computer’s screen');
+  await expect(row.locator('input')).toHaveCount(1);                    // a name, no address
+  await expect(row.locator('select')).toHaveCount(1);                   // the rate, no RTSP transport
+  await page.locator('#save').click();
+  await expect(page.locator('#save')).toBeDisabled();
+  const saved = await page.evaluate(async () => (await (await fetch('/api/settings')).json()).cameras);
+  expect(saved.desktop).toBe(true);
+  expect(saved.desktopOverWifi).toBeFalsy();
+  expect(saved.sources).toEqual([expect.objectContaining({ kind: 'desktop', url: '' })]);
+  await page.goto('/settings/#pages');
+  await page.locator('#canvas [title="Camera"]').click();
+  await expect(page.locator('#inspector select').first().locator('option', { hasText: 'This computer’s screen' })).toHaveCount(1);
+});
+
+test('settings: the screen is offered on Windows only', async ({ page }) => {
+  await page.addInitScript(() => { window.__demoOs = 'linux'; });
+  await show(page, { widget: {}, cameras: [] });
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  await page.goto('/settings/#general');
+  await expect(page.locator('#cameraAdd')).toBeVisible();
+  await expect(page.locator('#cameraScreen')).toBeHidden();
+});

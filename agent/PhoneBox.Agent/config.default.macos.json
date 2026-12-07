@@ -124,7 +124,9 @@
   "photos": { "source": "folder", "folder": "", "subfolders": true, "immichUrl": "", "immichKey": "", "immichAlbum": "", "immichAlbumName": "" },
   // IP cameras for the Camera widget: { "id", "name", "url": "rtsp://user:password@host:554/…", "transport": "tcp" | "udp", "fps": 1 to 10 (5) }.
   // "ffmpeg": its full path, or empty to find it in PATH. The addresses never go to the phone.
-  "cameras": { "ffmpeg": "", "sources": [] },
+  // "desktop": this computer's screen may be a camera ({ "kind": "desktop" }, Windows; everything on the screen reaches the
+  // phone), off by default; "desktopOverWifi": it also goes over Wi-Fi, not only USB.
+  "cameras": { "ffmpeg": "", "sources": [], "desktop": false, "desktopOverWifi": false },
 
   // Pages in the order they appear on the phone. Each page is a 12 x 6 grid of widgets; the settings page has a
   // visual editor. { "template": "<id>" } creates a page from templates.json (home, ai, work, system, procs, deck,
