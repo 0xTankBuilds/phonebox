@@ -891,9 +891,6 @@ public sealed class MediaMonitor : BackgroundService
 
     internal async Task<bool> ControlMacSystemMedia(string action, long? ms, Func<string, string[], string?>? runTool = null)
     {
-        var streamed = _macStreamAvailable ? await _macMedia.ControlAsync(action, ms) : default;
-        _macStreamAvailable = streamed.Available;
-        if (streamed.Available) return streamed.Ok;
         string[]? args = action switch
         {
             "playpause" => ["togglePlayPause"],
@@ -903,7 +900,14 @@ public sealed class MediaMonitor : BackgroundService
             "seek" when ms is { } m => ["seek", (m / 1000.0).ToString(CultureInfo.InvariantCulture)],
             _ => null,
         };
-        return args is not null && (runTool ?? Sh.Run)("nowplaying-cli", args) is not null;
+        if (args is null) return false;
+        if (_macStreamAvailable)
+        {
+            var streamed = await _macMedia.ControlAsync(action, ms);
+            _macStreamAvailable = streamed.Available;
+            if (streamed.Available || streamed.Dispatched) return streamed.Ok;
+        }
+        return (runTool ?? Sh.Run)("nowplaying-cli", args) is not null;
     }
 
     public async Task<bool> Control(string action, long? ms)

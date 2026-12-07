@@ -10,21 +10,35 @@ public sealed class MacMediaStreamTests
     {
         private readonly Channel<(bool End, string? Text)> _lines = Channel.CreateUnbounded<(bool, string?)>();
         internal readonly Channel<string> Writes = Channel.CreateUnbounded<string>();
+        private int _readCalls;
+        private readonly SemaphoreSlim _readEntered = new(0);
         internal int Stops;
 
         internal MacMediaStream.Session Session => new(
-            async ct => (await _lines.Reader.ReadAsync(ct)) is { End: false } line ? line.Text : null,
+            async ct =>
+            {
+                Interlocked.Increment(ref _readCalls);
+                _readEntered.Release();
+                return (await _lines.Reader.ReadAsync(ct)) is { End: false } line ? line.Text : null;
+            },
             (line, ct) => Writes.Writer.WriteAsync(line, ct).AsTask(),
             _ => { Interlocked.Increment(ref Stops); _lines.Writer.TryWrite((true, null)); return Task.CompletedTask; });
 
         internal void Reply(long sequence, string media = "null", bool available = true, bool ok = true) =>
             _lines.Writer.TryWrite((false, available
                 ? $$"""{"sequence":{{sequence}},"available":true,"ok":{{ok.ToString().ToLowerInvariant()}},"media":{{media}}}"""
-                : $$"""{"sequence":{{sequence}},"available":false,"ok":false}"""));
+                : $$"""{"sequence":{{sequence}},"available":false,"ok":{{ok.ToString().ToLowerInvariant()}}}"""));
 
         internal void Update(string media) => Reply(0, media);
         internal void Raw(string line) => _lines.Writer.TryWrite((false, line));
         internal void Close() => _lines.Writer.TryWrite((true, null));
+
+        internal async Task WaitForReadsAsync(int count, TimeSpan timeout)
+        {
+            using var cts = new CancellationTokenSource(timeout);
+            while (Volatile.Read(ref _readCalls) < count)
+                await _readEntered.WaitAsync(cts.Token);
+        }
     }
 
     private static long Sequence(string request)
@@ -115,12 +129,14 @@ public sealed class MacMediaStreamTests
         Assert.False(fake.Writes.Reader.TryRead(out _));
 
         fake.Update("{\"title\":\"Track\"}");
-        Assert.False(await updated.WaitAsync(TimeSpan.FromMilliseconds(50)));
+        await fake.WaitForReadsAsync(4, TimeSpan.FromSeconds(1));
+        Assert.Equal(0, updated.CurrentCount);
 
         // Once TTL elapses since the last update, ReadAsync sends one fresh heartbeat.
         now = 19_000;
         var resync = stream.ReadAsync();
-        var resyncRequest = await fake.Writes.Reader.ReadAsync();
+        using var heartbeatTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+        var resyncRequest = await fake.Writes.Reader.ReadAsync(heartbeatTimeout.Token);
         fake.Reply(Sequence(resyncRequest), "{\"title\":\"Track 2\"}");
         Assert.Equal("{\"title\":\"Track 2\"}", (await resync).Json);
         Assert.Equal(1, starts);
@@ -419,5 +435,99 @@ public sealed class MacMediaStreamTests
         Assert.Equal(2, fallbacks.Count);
         Assert.Equal("nowplaying-cli", fallbacks[1].Tool);
         Assert.Equal(["pause"], fallbacks[1].Args);
+    }
+
+    [Fact]
+    public async Task ControlMacSystemMediaRejectsUnknownActionsAndDoesNotReplayAfterDispatch()
+    {
+        var fallbacks = new List<(string Tool, string[] Args)>();
+        string? RunFallback(string tool, string[] args) { fallbacks.Add((tool, args)); return ""; }
+
+        // Unknown actions and null seek return false without touching the stream, and dispatched controls never replay.
+        var fake = new FakeSession();
+        var stream = new MacMediaStream(NullLogger.Instance, () => fake.Session, cacheTtlMs: 0);
+        using (var monitor = new MediaMonitor(NullLogger<MediaMonitor>.Instance, stream) { AppPosition = _ => null })
+        {
+            var seed = monitor.ReadMac(CancellationToken.None);
+            fake.Reply(Sequence(await fake.Writes.Reader.ReadAsync()),
+                """{"title":"Track","bundleIdentifier":"com.apple.Music","playing":true}""");
+            Assert.NotNull((await seed).Item1);
+
+            Assert.False(await monitor.ControlMacSystemMedia("quit", null, RunFallback));
+            Assert.False(await monitor.ControlMacSystemMedia("unknown", null, RunFallback));
+            Assert.False(await monitor.ControlMacSystemMedia("seek", null, RunFallback));
+            Assert.False(fake.Writes.Reader.TryRead(out _));
+            Assert.Empty(fallbacks);
+
+            // Stream stays available after rejected actions; helper dispatch followed by refresh failure returns ok without replay.
+            var dispatched = monitor.ControlMacSystemMedia("next", null, RunFallback);
+            var nextReq = await fake.Writes.Reader.ReadAsync();
+            fake.Reply(Sequence(nextReq), available: false, ok: true);
+            Assert.True(await dispatched);
+            Assert.Empty(fallbacks);
+        }
+
+        // Mid-flight EOF after write must not replay the control via nowplaying-cli.
+        var dropFake = new FakeSession();
+        var dropStream = new MacMediaStream(NullLogger.Instance, () => dropFake.Session, cacheTtlMs: 0);
+        using (var monitor = new MediaMonitor(NullLogger<MediaMonitor>.Instance, dropStream) { AppPosition = _ => null })
+        {
+            var seed = monitor.ReadMac(CancellationToken.None);
+            dropFake.Reply(Sequence(await dropFake.Writes.Reader.ReadAsync()),
+                """{"title":"Track","bundleIdentifier":"com.apple.Music","playing":true}""");
+            Assert.NotNull((await seed).Item1);
+
+            var dropControl = monitor.ControlMacSystemMedia("playpause", null, RunFallback);
+            await dropFake.Writes.Reader.ReadAsync();
+            dropFake.Close();
+            Assert.False(await dropControl);
+            Assert.Empty(fallbacks);
+        }
+
+        // Reply timeout after write must not replay the control via nowplaying-cli.
+        var silentFake = new FakeSession();
+        var silentStream = new MacMediaStream(
+            NullLogger.Instance, () => silentFake.Session, replyTimeout: TimeSpan.FromMilliseconds(50), cacheTtlMs: 0);
+        using (var monitor = new MediaMonitor(NullLogger<MediaMonitor>.Instance, silentStream) { AppPosition = _ => null })
+        {
+            var seed = monitor.ReadMac(CancellationToken.None);
+            silentFake.Reply(Sequence(await silentFake.Writes.Reader.ReadAsync()),
+                """{"title":"Track","bundleIdentifier":"com.apple.Music","playing":true}""");
+            Assert.NotNull((await seed).Item1);
+
+            var timeoutControl = monitor.ControlMacSystemMedia("playpause", null, RunFallback);
+            await silentFake.Writes.Reader.ReadAsync();
+            Assert.False(await timeoutControl);
+            Assert.Empty(fallbacks);
+        }
+
+        // A write failure before dispatch safely falls back to nowplaying-cli.
+        var readLines = Channel.CreateUnbounded<(bool End, string? Text)>();
+        var writes = 0;
+        var writeFailSession = new MacMediaStream.Session(
+            async ct => (await readLines.Reader.ReadAsync(ct)) is { End: false } line ? line.Text : null,
+            (line, ct) =>
+            {
+                if (Interlocked.Increment(ref writes) == 1)
+                {
+                    using var doc = JsonDocument.Parse(line);
+                    var seq = doc.RootElement.GetProperty("sequence").GetInt64();
+                    readLines.Writer.TryWrite((false,
+                        $$$"""{"sequence":{{{seq}}},"available":true,"ok":true,"media":{"title":"Track","bundleIdentifier":"com.apple.Music","playing":true}}"""));
+                    return Task.CompletedTask;
+                }
+                return Task.FromException(new IOException("broken pipe"));
+            },
+            _ => { readLines.Writer.TryWrite((true, null)); return Task.CompletedTask; });
+
+        var failStream = new MacMediaStream(NullLogger.Instance, () => writeFailSession, cacheTtlMs: 0);
+        using (var monitor = new MediaMonitor(NullLogger<MediaMonitor>.Instance, failStream) { AppPosition = _ => null })
+        {
+            Assert.NotNull((await monitor.ReadMac(CancellationToken.None)).Item1);
+            Assert.True(await monitor.ControlMacSystemMedia("playpause", null, RunFallback));
+            Assert.Single(fallbacks);
+            Assert.Equal("nowplaying-cli", fallbacks[0].Tool);
+            Assert.Equal(["togglePlayPause"], fallbacks[0].Args);
+        }
     }
 }

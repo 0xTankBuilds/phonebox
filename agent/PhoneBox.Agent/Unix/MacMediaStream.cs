@@ -28,7 +28,7 @@ internal sealed class MacMediaStream : IDisposable, IAsyncDisposable
     private static readonly Encoding Utf8NoBom = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
     internal const long DefaultCacheTtlMs = 10_000;
 
-    internal readonly record struct Reading(bool Available, string? Json, bool Ok = true);
+    internal readonly record struct Reading(bool Available, string? Json, bool Ok = true, bool Dispatched = false);
 
     internal sealed class Session(
         Func<CancellationToken, ValueTask<string?>> readLine,
@@ -100,7 +100,9 @@ internal sealed class MacMediaStream : IDisposable, IAsyncDisposable
 
     /// <summary>Sends a playback control (<c>playpause</c>, <c>pause</c>, <c>next</c>, <c>prev</c>, <c>seek</c>) to the helper.</summary>
     internal Task<Reading> ControlAsync(string command, long? value = null, CancellationToken ct = default) =>
-        RequestAsync(command, value, ct);
+        command is "playpause" or "pause" or "next" or "prev" || (command == "seek" && value is not null)
+            ? RequestAsync(command, value, ct)
+            : Task.FromResult(new Reading(false, null, false));
 
     private async Task<Reading> RequestAsync(string command, long? value, CancellationToken ct)
     {
@@ -123,9 +125,11 @@ internal sealed class MacMediaStream : IDisposable, IAsyncDisposable
             var request = value is { } number
                 ? JsonSerializer.Serialize(new { sequence, command, value = number })
                 : JsonSerializer.Serialize(new { sequence, command });
+            var sent = false;
             try
             {
                 await session.WriteLineAsync(request, linked.Token);
+                sent = true;
                 return await waiter.Task.WaitAsync(_replyTimeout, linked.Token);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested || _stop.IsCancellationRequested)
@@ -137,7 +141,7 @@ internal sealed class MacMediaStream : IDisposable, IAsyncDisposable
             {
                 lock (_gate) _waiters.Remove(sequence);
                 DropSession(session, ex);
-                return new(false, null, false);
+                return new(false, null, false, Dispatched: sent);
             }
         }
         finally { _requests.Release(); }
@@ -223,7 +227,7 @@ internal sealed class MacMediaStream : IDisposable, IAsyncDisposable
                 }
                 if (sequence > 0 && _waiters.Remove(sequence, out waiter)) { }
             }
-            waiter?.TrySetResult(new(available, json, ok));
+            waiter?.TrySetResult(new(available, json, ok, Dispatched: available || ok));
             if (sequence == 0 && changed) Updated?.Invoke();
             return true;
         }
@@ -244,7 +248,7 @@ internal sealed class MacMediaStream : IDisposable, IAsyncDisposable
             if (!_disposed) ScheduleRetry();
         }
         if (failure is not null) _log.LogDebug("mac media helper: {Message}", failure.Message);
-        foreach (var waiter in waiters) waiter.TrySetResult(new(false, null, false));
+        foreach (var waiter in waiters) waiter.TrySetResult(new(false, null, false, Dispatched: true));
         _ = StopSessionAsync(session);
     }
 
