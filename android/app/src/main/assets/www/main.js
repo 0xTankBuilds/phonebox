@@ -1450,28 +1450,49 @@ export const S_ORDER = { waiting: 0, failed: 1, busy: 2, shell: 3, completed: 4,
 export const prevStatus = new Map();
 export let workLoaded = false;
 let workBuddyBusyAt = new Map();
+const codexCompletedAt = new Map();
+let workStartedAt = 0;
 const validAgentTime = (ms) => Number.isFinite(ms) && ms > 0;
 
 /** Vibrates and shows a toast when a session finishes or starts waiting for input; the finish toast can be turned off. */
 export function notifyTransitions(sessions, changes = null) {
+  if (!workLoaded) workStartedAt = agentClock();
   let finished = 0;
   const nextBusyAt = new Map();
   for (const s of sessions) {
     const before = prevStatus.get(s.id);
+    let codexFinished = false;
+    const becameIdle = (before === 'busy' || before === 'shell') && s.status === 'idle';
+    if (s.tool === 'codex') {
+      // Older agents report the latest outcome and activity time only. Remember an
+      // announced completion so an agent update cannot announce it again.
+      const legacyFinish = s.codexCompletedAt == null && becameIdle && s.outcome === 'completed';
+      const at = s.codexCompletedAt ?? (legacyFinish ? s.since : null);
+      if (validAgentTime(at)) {
+        // A session can first appear after a short turn is already over.
+        const last = codexCompletedAt.get(s.id) ?? workStartedAt;
+        codexFinished = workLoaded && at > last;
+        if (!workLoaded || at > last) codexCompletedAt.set(s.id, at);
+      } else if (at === 0 && !codexCompletedAt.has(s.id)) {
+        codexCompletedAt.set(s.id, 0);
+      } else {
+        codexFinished = legacyFinish;
+      }
+    }
     if (s.tool === 'workbuddy' && s.id && s.status === 'busy') {
       // Keep the first busy frame's agent time, even if it is missing: later heartbeats can advance `since`.
       const at = workBuddyBusyAt.has(s.id) ? workBuddyBusyAt.get(s.id)
         : validAgentTime(s.turnStartedAt) ? s.turnStartedAt : s.since;
       nextBusyAt.set(s.id, at);
     }
-    if (workLoaded && before && before !== s.status) {
+    if (workLoaded && (codexFinished || (s.tool !== 'codex' && becameIdle))) {
+      buzz('0,70,110,70');
+      if (cfg.display?.finishToast !== false) toast(t('panel.sessionFinished', { name: s.name }), 'ok', '', finishToastSeconds());
+      finished++;
+    } else if (workLoaded && before && before !== s.status) {
       if (s.status === 'waiting') {
         buzz('0,90,90,90,90,160');
         toast(s.waitingFor || t('panel.needsInput'), 'err', s.name);
-      } else if (s.status === 'idle' && (before === 'busy' || before === 'shell')) {
-        buzz('0,70,110,70');
-        if (cfg.display?.finishToast !== false) toast(t('panel.sessionFinished', { name: s.name }), 'ok', '', finishToastSeconds());
-        finished++;
       }
       // WorkBuddy has no idle: its busy turn ends as completed, stopped or failed. A failed turn
       // reads as a failure (the error buzz and toast, shown like a waiting prompt even with the
