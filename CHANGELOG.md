@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Linux, Now Playing: the volume row now changes the playing app's own volume on Linux too, as it already did on Windows (#1178).
+  Before, Linux always changed the whole computer's volume, so turning down a YouTube video also turned down Discord. The agent now matches the MPRIS player
+  name (firefox, spotify, vlc) with the app's PulseAudio / PipeWire streams. For KDE's browser integration it uses
+  the browser that started it. If the browser was started through the desktop portal, it uses the one browser that has a
+  player of its own. A player with no stream of its own, or a browser that can't be told apart from another one, still changes the master volume.
+
 ## 0.10.14 — 2026-12-07
 
 - **Custom notification sounds (#1339, #1355)**: upload MP3, WAV or OGG files in Settings and pick them as notification or chime sounds on the phone panel.

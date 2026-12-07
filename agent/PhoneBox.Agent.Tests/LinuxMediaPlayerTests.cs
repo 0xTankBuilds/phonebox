@@ -143,4 +143,50 @@ public sealed class LinuxMediaPlayerTests
 
     [Fact]
     public void AMissingToolKeepsNoOutput() => Assert.Null(Sh.RunKeepingOutput("/nonexistent/playerctl", "metadata"));
+
+    // Now Playing's volume row finds the player's own stream by this name (ControlDeck.MediaSessions)
+    private static string[] Fields(string line) => line.Split('\t');
+
+    [Theory]
+    [InlineData("spotify", "spotify")]
+    [InlineData("firefox", "firefox")]
+    [InlineData("vlc", "vlc")]
+    [InlineData("Sidra", "sidra")]
+    public void ThePlayersNameIsWhatItsStreamsAreCalled(string name, string expected) =>
+        Assert.Equal(expected, MediaMonitor.LinuxSourceId(Fields(Line(name + ".instance_1_9", "Playing", "T", name)), null, _ => null));
+
+    [Fact]
+    public void KdesBrowserIntegrationSpeaksForTheBrowserThatStartedIt()
+    {
+        var kde = Fields(Line("plasma-browser-integration", "Playing", "Video", "plasma-browser-integration") + "\t4006");
+        Assert.Equal("firefox", MediaMonitor.LinuxSourceId(kde, null, pid => pid == 4006 ? "firefox" : null));
+        Assert.Equal("chrome", MediaMonitor.LinuxSourceId(kde, null, _ => "chrome"));
+    }
+
+    [Fact]
+    public void StartedThroughThePortalItFallsBackToTheOneBrowserWithAPlayer()
+    {
+        // a Firefox that starts the add-on's host through the desktop portal: kde:pid is the portal, not the browser
+        var kde = Line("plasma-browser-integration", "Playing", "Video", "plasma-browser-integration") + "\t4006";
+        var portal = (Func<int, string?>)(_ => "xdg-desktop-portal");
+        var lines = NoLength("firefox.instance_1_9", "Playing", "Video", "firefox") + "\n" + kde + "\n" + Line("spotify", "Paused", "Song", "spotify");
+        Assert.Equal("firefox", MediaMonitor.LinuxSourceId(Fields(kde), lines, portal));
+        // two browsers: which one plays is unknown, so the row keeps the master volume
+        var two = lines + "\n" + Line("chromium.instance42", "Paused", "Tab", "chromium");
+        Assert.Null(MediaMonitor.LinuxSourceId(Fields(kde), two, portal));
+        Assert.Null(MediaMonitor.LinuxSourceId(Fields(kde), kde, portal));
+    }
+
+    [Fact]
+    public void TheNameFindsTheStreamsInTheLinuxMixer()
+    {
+        // PulseDeckAudio's sessions: application.name as the name, application.process.binary as the process
+        DeckSession S(string id, string name, string binary, int pid) => new(id, name, pid, "sink", 50, false, 0, binary);
+        DeckSession[] mixer = [S("1006024", "Firefox", "firefox", 2610358), S("2", "Sidra", "sidra", 3828798), S("3", "Spotify", "spotify", 77)];
+        Assert.Equal(["1006024"], ControlDeck.MediaSessions("firefox", "Firefox", mixer).Select(s => s.Id));
+        Assert.Equal(["2"], ControlDeck.MediaSessions("sidra", "Sidra", mixer).Select(s => s.Id));
+        Assert.Equal(["3"], ControlDeck.MediaSessions("spotify", "Spotify", mixer).Select(s => s.Id));
+        Assert.Empty(ControlDeck.MediaSessions("vlc", "VLC", mixer));
+    }
 }
+
