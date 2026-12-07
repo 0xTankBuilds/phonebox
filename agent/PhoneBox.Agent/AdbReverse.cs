@@ -717,6 +717,7 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
             .Select(p => p[0])
             .ToArray();
         _all = devices;
+        usb?.Attached(devices); // before Retain below drops an unchosen Wireless-debugging phone's key
         foreach (var gone in _setHere.Keys.Except(devices).ToList()) _setHere.Remove(gone); // unplugged: adb dropped its rule
         var settings = cfg.Get();
         var serial = settings.DeviceSerial;

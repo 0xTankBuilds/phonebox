@@ -32,6 +32,12 @@ public sealed partial class UsbLink(int port, string pin)
     public const string PinUri = "content://net.oxog.phonebox.deskpanel.usb/pin";
 
     private readonly ConcurrentDictionary<string, string> _keys = new(); // adb serial -> the key its app made
+    /// <summary>
+    /// Network (Wireless debugging) serial -> its key, kept while adb still lists that serial, even after "Phone to use"
+    /// moved away and <see cref="Retain"/> dropped it from <see cref="_keys"/>: its reverse rule can outlive the key, and
+    /// the same phone on a cable has the same key, so a request with that key may still come over the air.
+    /// </summary>
+    private readonly ConcurrentDictionary<string, string> _wireless = new();
     private int _unknownKey;
 
     /// <summary>A free loopback port for the tunnel, picked at start.</summary>
@@ -49,11 +55,23 @@ public sealed partial class UsbLink(int port, string pin)
     /// <summary>
     /// The adb serials whose key a tunnel request carries: which phone the request really came from, whatever "Phone to
     /// use" says now (a rule set for the phone chosen before stays until adb's next round). Usually one; a phone reached
-    /// both on a cable and by Wireless debugging has one key under both serials.
+    /// both on a cable and by Wireless debugging has one key under both serials. Keys of Wireless-debugging serials adb
+    /// still lists count too (see <see cref="_wireless"/>).
     /// </summary>
     internal string[] SerialsOf(string? authorization) =>
-        _keys.Where(k => Lan.Matches(authorization, k.Value)).Select(k => k.Key).ToArray(); // every key compared, as in Authorize
-    public void SetKey(string serial, string key) => _keys[serial] = key;
+        _keys.Concat(_wireless).Where(k => Lan.Matches(authorization, k.Value)).Select(k => k.Key).Distinct().ToArray(); // every key compared, as in Authorize
+    public void SetKey(string serial, string key)
+    {
+        _keys[serial] = key;
+        if (AgentConfig.IsNetworkSerial(serial)) _wireless[serial] = key;
+    }
+
+    /// <summary>Every serial adb lists now, chosen or not: a Wireless-debugging key is forgotten only once its serial is gone.</summary>
+    public void Attached(IReadOnlyCollection<string> serials)
+    {
+        foreach (var serial in _wireless.Keys)
+            if (!serials.Contains(serial)) _wireless.TryRemove(serial, out _);
+    }
     public void Forget(string serial) => _keys.TryRemove(serial, out _);
 
     /// <summary>Forgets the keys of phones that are no longer attached.</summary>

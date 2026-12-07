@@ -155,6 +155,29 @@ public sealed class DesktopCameraTests : IDisposable
         Assert.Equal(CameraRoute.Wifi, CameraFeeds.RouteOf(9100, 9100, 8765, usb.SerialsOf("Bearer cable-key")));
         // a key no phone has, the Wi-Fi port, and this computer
         Assert.Equal(CameraRoute.Wifi, CameraFeeds.RouteOf(9100, 9100, 8765, usb.SerialsOf("Bearer nobody")));
+    }
+
+    [Fact]
+    public void APhoneMovedFromWirelessDebuggingToItsCableStaysWifiWhileAdbStillListsItsWirelessSerial()
+    {
+        // one phone, one app key: chosen by its Wireless-debugging serial first
+        const string wireless = "adb-R58M12345-AbCdEf._adb-tls-connect._tcp", cable = "R58M12345";
+        var usb = new UsbLink(9100, "pin");
+        usb.SetKey(wireless, "phone-key");
+        // "Phone to use" moves to the cable: adb's round drops the wireless key, then registers the cable's (the same key),
+        // while the old wireless reverse rule may still be up
+        usb.Attached([wireless, cable]);
+        usb.Retain([cable]);
+        usb.SetKey(cable, "phone-key");
+        Assert.Equal(CameraRoute.Wifi, CameraFeeds.RouteOf(9100, 9100, 8765, usb.SerialsOf("Bearer phone-key")));
+        // once adb no longer lists the wireless serial, its rule is gone with it: the cable is USB
+        usb.Attached([cable]);
+        Assert.Equal(CameraRoute.Usb, CameraFeeds.RouteOf(9100, 9100, 8765, usb.SerialsOf("Bearer phone-key")));
+    }
+
+    [Fact]
+    public void TheWifiPortAndThisComputerAreTheirOwnRoutes()
+    {
         Assert.Equal(CameraRoute.Wifi, CameraFeeds.RouteOf(8766, 9100, 8765, []));
         Assert.Equal(CameraRoute.Local, CameraFeeds.RouteOf(8765, 9100, 8765, []));
     }
