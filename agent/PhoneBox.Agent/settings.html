@@ -361,6 +361,16 @@ dd { margin: 0; word-break: break-all; }
 .dirty { display: none; align-items: center; gap: 7px; font-size: 12px; color: var(--muted); white-space: nowrap; }
 .is-dirty .dirty { display: inline-flex; animation: pb-in .18s var(--ease) backwards; }
 @media (max-width: 1000px) { .dirty span { display: none; } }
+.split { position: relative; display: inline-flex; }
+.split #openPhonePick { padding-inline: 8px; margin-inline-start: -1px; border-start-start-radius: 0; border-end-start-radius: 0; }
+.split:has(#openPhonePick:not([hidden])) #openPhone { border-start-end-radius: 0; border-end-end-radius: 0; }
+.split #openPhonePick[hidden] { display: none; }
+.split-menu { position: absolute; top: calc(100% + 6px); inset-inline-end: 0; z-index: 20; min-width: 220px; padding: 10px 12px;
+  display: flex; flex-direction: column; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0,0,0,.25); }
+.split-menu[hidden] { display: none; }
+.split-menu .check { margin: 0; }
+.split-menu .hint { margin: 0; font-size: 12px; }
 /* a waiting update sits in the header, seen from every section: the Updates card is far down General */
 .upd-top { display: inline-flex; align-items: center; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--panel)); border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); font-weight: 600; }
 .upd-top[hidden] { display: none; }
@@ -558,7 +568,11 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
   <select id="langSel" data-i18n-title="lang.label" title="Language" aria-label="Language" style="padding:5px 8px;border-radius:8px;border:1px solid var(--line);background:var(--panel-2);color:var(--text);font-size:12.5px;max-width:160px"></select>
   <span class="dirty" role="status" data-i18n-title="s.unsavedChanges" title="Unsaved changes"><i class="dirty-dot"></i><span data-i18n="s.unsavedChanges">Unsaved changes</span></span>
   <button class="btn primary" id="restartBtn" hidden title="Wi-Fi settings change after a restart" data-i18n="s.restartApply" data-i18n-title="s.restartApplyTitle">Restart to apply</button>
-  <button class="btn" id="openPhone" data-i18n="s.openOnPhone">Open on phone</button>
+  <span class="split" id="openPhoneSplit">
+    <button class="btn" id="openPhone" data-i18n="s.openOnPhone">Open on phone</button>
+    <button class="btn" id="openPhonePick" hidden aria-haspopup="true" aria-expanded="false" aria-controls="openPhoneMenu" data-i18n-title="s.openOnPhone.pick" data-i18n-aria="s.openOnPhone.pick" title="Choose phones" aria-label="Choose phones"></button>
+    <div class="split-menu" id="openPhoneMenu" role="group" data-i18n-aria="s.openOnPhone.pick" aria-label="Choose phones" hidden></div>
+  </span>
   <button class="btn" id="revert" disabled data-i18n="s.revert">Revert</button>
   <button class="btn primary" id="save" disabled data-i18n="s.save">Save</button>
 </header>
@@ -3233,6 +3247,7 @@ async function loadPhones(renderList = true) {
   if (!previewPhones.some(p => p.id === automaticPreviewDeviceId))
     automaticPreviewDeviceId = previewPhones[0]?.id ?? '';
   syncPreviewViewports();
+  if ($('openPhoneMenu').hidden) renderOpenPhonePick();
   if (renderList) renderPhones();
 }
 
@@ -5949,13 +5964,55 @@ async function doSave() {
 
 $('save').onclick = save;
 $('revert').onclick = () => { cfg = JSON.parse(saved); forgetDeckPics(); renderPages(); renderDeck(); renderRules(); renderCalendars(); renderFeeds(); renderCameras(); renderConsole(); renderNetAdapters(); renderPhones(); renderCharge(); bindForm(); changed(); };
+// With two or more phones connected, the arrow next to Open on phone lists them (#1320). The ticks last until the page
+// is reloaded and are never saved: nothing ticked opens on every phone, as before.
+let openPhoneIds = new Set();
+const connectedPhones = () => phonesSeen.filter((p) => p.lastSeen && Date.now() - p.lastSeen < 45_000);
+function renderOpenPhonePick() {
+  const phones = connectedPhones();
+  const pick = $('openPhonePick'), menu = $('openPhoneMenu');
+  openPhoneIds = new Set([...openPhoneIds].filter((id) => phones.some((p) => p.id === id)));
+  if (!pick.firstChild) pick.append(icon('chevron-down'));
+  pick.hidden = phones.length < 2;
+  if (pick.hidden) { menu.hidden = true; pick.setAttribute('aria-expanded', 'false'); return; }
+  const name = (p) => cfg?.phones?.find((x) => x.id === p.id)?.name || p.name || p.model || p.id;
+  menu.replaceChildren(
+    ...phones.map((p) => h('label', { class: 'check' },
+      h('input', { type: 'checkbox', checked: openPhoneIds.has(p.id), 'data-phone': p.id, onchange: (e) => {
+        if (e.target.checked) openPhoneIds.add(p.id); else openPhoneIds.delete(p.id);
+        menu.querySelector('.hint').hidden = openPhoneIds.size > 0;
+      } }), plain(name(p)))),
+    h('p', { class: 'hint', hidden: openPhoneIds.size > 0 }, t('s.openOnPhone.all')));
+}
+// the list follows phones that connect or leave while the page is open, without touching the editor's previews
+async function refreshOpenPhonePick() {
+  try { phonesSeen = await (await fetch('/api/phones')).json(); } catch (_) { return; }
+  renderOpenPhonePick();
+}
+$('openPhonePick').onclick = async () => {
+  const menu = $('openPhoneMenu');
+  if (menu.hidden) await refreshOpenPhonePick();
+  menu.hidden = !menu.hidden || $('openPhonePick').hidden;
+  $('openPhonePick').setAttribute('aria-expanded', String(!menu.hidden));
+};
+document.addEventListener('click', (e) => {
+  if (!$('openPhoneMenu').hidden && !$('openPhoneSplit').contains(e.target)) {
+    $('openPhoneMenu').hidden = true;
+    $('openPhonePick').setAttribute('aria-expanded', 'false');
+  }
+});
+setInterval(() => { if ($('openPhoneMenu').hidden) refreshOpenPhonePick(); }, 10_000);
+
 // Over USB this also wakes the phone and brings the panel to the front (adb); over Wi-Fi the phone switches to the
 // page selected in the editor through the live stream.
 $('openPhone').onclick = async () => {
   let info = null;
   try { info = await (await fetch('/api/info')).json(); } catch (_) { }
   if (!info?.connected) { toast(t('s.noPhoneConnected'), true); return; }
-  if (info.via === 'USB') await fetch('/api/phone/open', { method: 'POST' });
+  // adb cannot tell which phone is which: with phones picked, wake over USB only when no phone left out is on USB
+  const picked = [...openPhoneIds];
+  const leftOutOnUsb = picked.length > 0 && connectedPhones().some((p) => !openPhoneIds.has(p.id) && p.via === 'USB');
+  if (info.via === 'USB' && !leftOutOnUsb) await fetch('/api/phone/open', { method: 'POST' });
   const p = cfg?.pages?.[selPage];
   // the phone only has the saved pages: a page that is new or hidden in unsaved edits is not there yet
   let onPhone = null;
@@ -5965,7 +6022,8 @@ $('openPhone').onclick = async () => {
     return;
   }
   if (p?.id && p.enabled !== false) {
-    await fetch('/api/goto/' + encodeURIComponent(p.id) + '?countdown=0', { method: 'POST' });
+    const only = picked.map((id) => '&device=' + encodeURIComponent(id)).join('');
+    await fetch('/api/goto/' + encodeURIComponent(p.id) + '?countdown=0' + only, { method: 'POST' });
     toast(tcv('Showing {title} on the phone', { title: p.title || tc('this page') }));
   } else toast(t('s.js.openingPanel'));
 };

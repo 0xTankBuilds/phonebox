@@ -16903,6 +16903,37 @@
     PANEL[lang] = { ...PANEL[lang], Session: session, Monthly: monthly, '${n} left': left, 'Purchased ${n}': purchased };
   }
 
+  // Open on phone: the arrow that lists the connected phones, and the line under the list while none is ticked (#1320)
+  const openOnPhonePick = {
+    en: ['Choose phones', 'With none ticked, it opens on every connected phone.'],
+    tr: ['Telefonları seç', 'Hiçbiri işaretli değilse bağlı tüm telefonlarda açılır.'],
+    de: ['Telefone auswählen', 'Ist keines angehakt, öffnet es sich auf allen verbundenen Telefonen.'],
+    fr: ['Choisir les téléphones', 'Si aucun n’est coché, la page s’ouvre sur tous les téléphones connectés.'],
+    es: ['Elegir teléfonos', 'Si no marcas ninguno, se abre en todos los teléfonos conectados.'],
+    it: ['Scegli i telefoni', 'Se non ne selezioni nessuno, si apre su tutti i telefoni collegati.'],
+    pt: ['Escolher telemóveis', 'Sem nenhum assinalado, abre em todos os telemóveis ligados.'],
+    'pt-BR': ['Escolher celulares', 'Sem nenhum marcado, abre em todos os celulares conectados.'],
+    ro: ['Alege telefoanele', 'Dacă nu bifezi niciunul, se deschide pe toate telefoanele conectate.'],
+    nl: ['Telefoons kiezen', 'Als er geen is aangevinkt, opent het op alle verbonden telefoons.'],
+    pl: ['Wybierz telefony', 'Gdy żaden nie jest zaznaczony, otwiera się na wszystkich połączonych telefonach.'],
+    ru: ['Выбрать телефоны', 'Если ничего не отмечено, страница откроется на всех подключённых телефонах.'],
+    el: ['Επιλογή τηλεφώνων', 'Αν δεν επιλέξεις κανένα, ανοίγει σε όλα τα συνδεδεμένα τηλέφωνα.'],
+    vi: ['Chọn điện thoại', 'Nếu không chọn máy nào, trang sẽ mở trên mọi điện thoại đang kết nối.'],
+    zh: ['选择手机', '未勾选任何手机时，将在所有已连接的手机上打开。'],
+    ja: ['スマートフォンを選択', '何も選択しない場合は、接続中のすべてのスマートフォンで開きます。'],
+    ko: ['휴대폰 선택', '아무것도 선택하지 않으면 연결된 모든 휴대폰에서 열립니다.'],
+    id: ['Pilih ponsel', 'Jika tidak ada yang dicentang, halaman dibuka di semua ponsel yang terhubung.'],
+    th: ['เลือกโทรศัพท์', 'หากไม่ได้เลือกเครื่องใด จะเปิดบนโทรศัพท์ทุกเครื่องที่เชื่อมต่ออยู่'],
+    uk: ['Вибрати телефони', 'Якщо нічого не позначено, сторінка відкриється на всіх під’єднаних телефонах.'],
+    hi: ['फ़ोन चुनें', 'कोई भी न चुना हो तो यह हर जुड़े हुए फ़ोन पर खुलता है।'],
+    cs: ['Vybrat telefony', 'Když není zaškrtnutý žádný, otevře se na všech připojených telefonech.'],
+    ar: ['اختيار الهواتف', 'إذا لم تحدد أي هاتف، تُفتح على كل الهواتف المتصلة.'],
+    'zh-Hant': ['選擇手機', '未勾選任何手機時，會在所有已連線的手機上開啟。'],
+  };
+  for (const [lang, [pick, all]] of Object.entries(openOnPhonePick)) {
+    STRINGS[lang] = Object.assign(STRINGS[lang] || {}, { 's.openOnPhone.pick': pick, 's.openOnPhone.all': all });
+  }
+
   delete window.PhoneBoxLocaleData;
 
   let pref = 'auto';
